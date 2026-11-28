@@ -1,14 +1,27 @@
 # Vorführfälle
 
-Die Demo liefert 132 fiktive Vorgänge ein (`scripts/demo/seed.py`): die zehn hier ausgearbeiteten Vorgänge und alle Fälle der bisherigen NormaCase-Demo aus `legacy/examples/document-cases`.
+Die Demo liefert 135 fiktive Vorgänge ein (`scripts/demo/seed.py`): drei Aufträge zur Krankenhausabrechnungsprüfung, die zehn hier ausgearbeiteten Vorgänge und alle Fälle der bisherigen NormaCase-Demo aus `legacy/examples/document-cases`.
 
 | Herkunft | Anzahl | Arbeitslisten |
 |---|---|---|
+| Aufträge zur Krankenhausabrechnungsprüfung (DRG-…) mit Aktensichtung | 3 | Unterlagensichtung |
 | Ausgearbeitete Vorgänge (PG-…, KT-…) | 10 | Zur Freigabe vorbereitet, Informationen nachfordern, Gegenprüfung |
 | Referenzfälle der bisherigen Demo (NC-2026-4101 bis 4122): Krankenfahrt und Pflege mit Regelwerk | 10 | alle bewertenden Listen |
 | Referenzfälle ohne Regelwerk: Reha, Onkologie, Arbeitsunfall, Überleitung, Arzneimittel, Hilfsmittel | 12 | Unterlagensichtung |
 | Technischer Eingang (NC-2026-4190, unbekannte Angabe, `Prefer: handling=lenient`) | 1 | Technische Klärung |
 | Plattformfälle (Massenfälle PF-2026-…, nur mit „Plattformfälle einbeziehen“) | 99 | alle Listen, 4 davon technische Klärung |
+
+### Krankenhausabrechnungsprüfung (DRG) mit Aktensichtung
+
+Drei fiktive Aufträge zeigen die Aktensichtung (`scripts/demo/drg_cases.py`, beim Einliefern erzeugt, fest geseedet). Jeder Auftrag trägt Prüfgegenstand, Bezugszeitraum und angeforderte Unterlagen; die Dokumente tragen ihre Dokumentklasse nach der KDL und sind Textexporte aus dem Krankenhausinformationssystem.
+
+| Vorgang | Auftrag | Zeigt |
+|---|---|---|
+| DRG-2026-300101 | Erstauftrag, primäre Fehlbelegung, 3 Tage | Entlassungsbericht kommt nach Frist und doppelt (Fax), Notaufnahmebericht fehlt, Vorbefund von 2025 außerhalb des Zeitraums |
+| DRG-2026-300214 | Kodierprüfung und Verweildauer, 12 Tage | zwei Fragen, OP-Bericht und Bildgebung zur Kodierung, Dokumente ohne Klasse oder Datum |
+| DRG-2026-300417 | große Akte, 74 Tage, 3.000 Dokumente | erste Lieferung mit 100 Dokumenten, 29 Nachlieferungen; 420 Vorbefunde außerhalb des Zeitraums, 250 Laborbefunde doppelt per Fax |
+
+Die Zuordnung, welche Dokumentklassen je Prüfgegenstand zuerst gezeigt werden, steht im Aktenprofil `knowledge/public-reference/drg-akte` und ist fachlich nicht freigegeben.
 
 Ausgearbeitet sind zehn Vorgänge für Vorführung, Screenshots und Case Study: fünf Pflegebegutachtungen und fünf Anträge auf Krankenbeförderung. Jede Fallakte enthält fünf bis neun Dokumente in den Formaten, die in der Begutachtung tatsächlich ankommen:
 
