@@ -80,9 +80,9 @@ describe('CaseFile', () => {
     expect(actions).toEqual([{ kind: 'reject', reason: 'CRITERIA_UNCLEAR' }]);
   });
 
-  it('zeigt bei der Unterlagensichtung die Dokumente und erklärt, dass keine Regel hinterlegt ist', () => {
+  it('beginnt die Unterlagensichtung mit der Aktensichtung und erklärt, dass keine Regel hinterlegt ist', () => {
     const { fixture, el } = render(detail({ state: 'DOCUMENT_REVIEW', outcome: 'NOT_ASSESSED', assessment: null, knowledgeRelease: null, actions: [] }), 'gutachterin.a');
-    expect(el.querySelector('[role=tab][aria-selected=true]')!.textContent).toContain('Dokumente');
+    expect(el.querySelector('[role=tab][aria-selected=true]')!.textContent).toContain('Aktensichtung');
     expect(el.querySelector('.next-step')!.textContent).toContain('kein Regelwerk');
     Array.from(el.querySelectorAll<HTMLButtonElement>('[role=tab]')).find((b) => b.textContent!.includes('Prüfung'))!.click();
     fixture.detectChanges();

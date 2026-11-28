@@ -33,6 +33,39 @@ export interface DocumentMeta {
   readonly issuedOn?: string | null;
   /** Angaben der Falleingabe, die laut Fachsystem aus diesem Dokument stammen (Feld und Seite). */
   readonly references?: readonly DocumentReference[];
+  /** Dokumentklasse als KDL-Code, z. B. AD010103. */
+  readonly documentClass?: string | null;
+  readonly receivedAt?: string | null;
+}
+
+/** Aktensichtung: Akte nach dem Auftrag geordnet (GET /api/v1/processes/{id}/dossier). */
+export interface Dossier {
+  readonly profile: {
+    readonly id: string; readonly releaseId: string; readonly label: string;
+    readonly validationLevel: string; readonly reviewState: string;
+    readonly documentClasses: Record<string, string>; readonly topics: Record<string, string>;
+  } | null;
+  readonly order: {
+    readonly periodFrom: string | null; readonly periodTo: string | null;
+    readonly questions: readonly DossierQuestion[];
+    readonly requestedDocuments: readonly DossierRequest[];
+  } | null;
+  readonly counts: Record<string, number>;
+  readonly entries: readonly DossierEntry[];
+}
+export interface DossierQuestion {
+  readonly id: string; readonly topic: string; readonly text: string;
+  readonly documentClasses: readonly string[]; readonly missingClasses: readonly string[];
+}
+export interface DossierRequest {
+  readonly documentClass: string; readonly requestedOn: string | null; readonly dueOn: string | null;
+  readonly state: 'RECEIVED' | 'LATE' | 'MISSING'; readonly documentId: string | null; readonly receivedOn: string | null;
+}
+export interface DossierEntry {
+  readonly documentId: string;
+  readonly level: 'QUESTION' | 'CASE' | 'OUTSIDE_PERIOD' | 'UNASSIGNED' | 'DUPLICATE';
+  readonly reasons: readonly { kind: string; value: string | null }[];
+  readonly duplicateOf: string | null;
 }
 
 export interface DocumentReference { readonly field: string; readonly page: number }
@@ -123,6 +156,10 @@ export class WorkbenchApi {
         return { ...plain, assessment: parsed['assessment'], caseInput: parsed['caseInput'] };
       }),
     );
+  }
+
+  dossier(id: string): Observable<Dossier> {
+    return this.http.get<Dossier>(`/api/v1/processes/${encodeURIComponent(id)}/dossier`);
   }
 
   presentation(releaseId: string): Observable<Presentation> {

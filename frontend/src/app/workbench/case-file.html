@@ -22,7 +22,7 @@
 </section>
 
 <div class="tabs" role="tablist" [attr.aria-label]="de.wb.readingPane">
-  @for (tb of tabs; track tb) {
+  @for (tb of tabs(); track tb) {
     <button type="button" role="tab" class="tab" [id]="'tab-' + tb" [attr.aria-selected]="tab() === tb" [attr.aria-controls]="'panel-' + tb"
       [attr.tabindex]="tab() === tb ? 0 : -1" (click)="select(tb)" (keydown)="tabKeys($event)">
       {{ t.tabs[tb] }}@if (tb === 'documents') { <span class="count">{{ d.documents.length }}</span> }
@@ -72,6 +72,9 @@
       } @else {
         <p class="notice-box" [attr.data-state]="detail().state">{{ noAssessment() }}</p>
       }
+    }
+    @case ('dossier') {
+      <nc-dossier [processId]="d.processId" [documents]="d.documents" (openDocument)="openFromDossier($event)" />
     }
     @case ('documents') {
       <nc-pdf-reader [processId]="d.processId" [documents]="d.documents" [fieldLabels]="fieldLabels()" [missing]="missingProofs()" [target]="readerTarget()" />

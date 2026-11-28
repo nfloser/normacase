@@ -658,3 +658,28 @@ details.raw pre { margin: 0; max-height: 340px; overflow: auto; padding: .7rem; 
 .matrix td.num strong { position: relative; z-index: 1; }
 .match, .plain-table .link { white-space: nowrap; }
 .case-table thead tr:first-child th { box-shadow: inset 0 -1px 0 var(--nc-border), 0 -8px 0 var(--nc-surface); }
+
+/* ---------- Aktensichtung ---------- */
+.dossier { display: grid; gap: 1rem; padding: 1rem; }
+.dossier-profile, .dossier-period { margin: 0; }
+.dossier-questions { display: grid; gap: .75rem; }
+.dossier-question { border: 1px solid var(--nc-border); border-radius: var(--nc-radius); padding: .6rem .8rem; }
+.dossier-question p { margin: .35rem 0 0; }
+.dossier-question-head { display: flex; gap: .5rem; align-items: center; }
+.dossier-missing { color: var(--nc-warn); }
+.status-pill[data-request='RECEIVED'] { background: var(--nc-good-bg); color: var(--nc-good); }
+.status-pill[data-request='LATE'] { background: var(--nc-warn-bg); color: var(--nc-warn); }
+.status-pill[data-request='MISSING'] { background: var(--nc-bad-bg); color: var(--nc-bad); }
+.dossier-toolbar { display: flex; gap: 1rem; align-items: center; justify-content: space-between; flex-wrap: wrap; }
+.dossier-toolbar h3 { margin: 0; }
+.dossier-filter { min-width: min(320px, 100%); }
+.dossier-group { border-top: 1px solid var(--nc-border); padding: .4rem 0; }
+.dossier-group-head { display: flex; gap: .5rem; align-items: center; width: 100%; background: none; border: none; padding: .35rem 0; font: inherit; font-weight: 600; color: var(--nc-text); cursor: pointer; text-align: left; }
+.dossier-list { list-style: none; margin: 0; padding: 0; display: grid; }
+.dossier-item { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .1rem .75rem; width: 100%; background: none; border: none; border-radius: 6px; padding: .4rem .5rem; font: inherit; color: inherit; text-align: left; cursor: pointer; }
+.dossier-item:hover, .dossier-item:focus-visible { background: var(--nc-muted-bg); }
+.dossier-item-title { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dossier-item-meta { display: flex; gap: .6rem; color: var(--nc-text-2); font-size: .82rem; white-space: nowrap; }
+.dossier-item-reason { grid-column: 1 / -1; color: var(--nc-text-2); font-size: .8rem; }
+.dossier-list li.read .dossier-item-title { font-weight: 400; color: var(--nc-text-2); }
+.dossier-group[data-level='DUPLICATE'] .dossier-item-title { font-weight: 400; }

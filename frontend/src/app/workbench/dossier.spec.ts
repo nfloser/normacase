@@ -1,0 +1,79 @@
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { TestBed } from '@angular/core/testing';
+import { DocumentMeta, Dossier } from './api';
+import { DossierView } from './dossier';
+
+const docs: DocumentMeta[] = [
+  { id: 'entlassung', title: 'Entlassungsbericht', mediaType: 'application/pdf', sha256: 'a', sizeBytes: 1, pageCount: 2, issuedOn: '2026-04-06', documentClass: 'AD010103' },
+  { id: 'kopie', title: 'Entlassungsbericht (Kopie)', mediaType: 'application/pdf', sha256: 'a', sizeBytes: 1, pageCount: 2, issuedOn: '2026-04-06', documentClass: 'AD010103' },
+  { id: 'kurve', title: 'Pflegekurve Station 4', mediaType: 'application/pdf', sha256: 'b', sizeBytes: 1, pageCount: 1, issuedOn: '2026-04-05', documentClass: 'VL160106' },
+];
+
+const dossier: Dossier = {
+  profile: {
+    id: 'public-reference.drg-akte', releaseId: 'drg-akte-2026.1', label: 'Krankenhausabrechnungsprüfung (DRG)',
+    validationLevel: 'PUBLIC_REFERENCE', reviewState: 'NEEDS_DOMAIN_REVIEW',
+    documentClasses: { AD010103: 'Entlassungsbericht intern', AU190102: 'Notaufnahmebericht', VL160106: 'Pflegekurve' },
+    topics: { PRIMAERE_FEHLBELEGUNG: 'Primäre Fehlbelegung' },
+  },
+  order: {
+    periodFrom: '2026-04-04', periodTo: '2026-04-06',
+    questions: [{ id: '01', topic: 'PRIMAERE_FEHLBELEGUNG', text: 'Bestand die Notwendigkeit der Aufnahme?', documentClasses: ['AU190102', 'AD010103'], missingClasses: ['AU190102'] }],
+    requestedDocuments: [
+      { documentClass: 'AD010103', requestedOn: '2026-10-15', dueOn: '2026-10-19', state: 'LATE', documentId: 'entlassung', receivedOn: '2026-10-20' },
+      { documentClass: 'AU190102', requestedOn: '2026-10-15', dueOn: '2026-10-19', state: 'MISSING', documentId: null, receivedOn: null },
+    ],
+  },
+  counts: { QUESTION: 1, CASE: 1, OUTSIDE_PERIOD: 0, UNASSIGNED: 0, DUPLICATE: 1 },
+  entries: [
+    { documentId: 'entlassung', level: 'QUESTION', duplicateOf: null, reasons: [{ kind: 'QUESTION', value: '01' }, { kind: 'DOCUMENT_CLASS', value: 'AD010103' }, { kind: 'IN_PERIOD', value: '2026-04-06' }] },
+    { documentId: 'kurve', level: 'CASE', duplicateOf: null, reasons: [{ kind: 'DOCUMENT_CLASS', value: 'VL160106' }, { kind: 'IN_PERIOD', value: '2026-04-05' }] },
+    { documentId: 'kopie', level: 'DUPLICATE', duplicateOf: 'entlassung', reasons: [{ kind: 'SAME_CONTENT', value: 'entlassung' }] },
+  ],
+};
+
+describe('DossierView', () => {
+  function render() {
+    TestBed.configureTestingModule({ imports: [DossierView], providers: [provideHttpClient(), provideHttpClientTesting()] });
+    const fixture = TestBed.createComponent(DossierView);
+    fixture.componentRef.setInput('processId', 'p-1');
+    fixture.componentRef.setInput('documents', docs);
+    const opened: string[] = [];
+    fixture.componentInstance.openDocument.subscribe((id) => opened.push(id));
+    fixture.detectChanges();
+    TestBed.inject(HttpTestingController).expectOne('/api/v1/processes/p-1/dossier').flush(dossier);
+    fixture.detectChanges();
+    return { fixture, el: fixture.nativeElement as HTMLElement, opened };
+  }
+
+  it('zeigt Frage, fehlende Klassen, Fristen und die Dokumente zur Frage zuerst', () => {
+    const { el } = render();
+    expect(el.textContent).toContain('fachlich nicht freigegeben');
+    expect(el.querySelector('.dossier-question')!.textContent).toContain('Primäre Fehlbelegung');
+    expect(el.querySelector('.dossier-missing')!.textContent).toContain('Notaufnahmebericht');
+    const states = Array.from(el.querySelectorAll('.dossier-requests .status-pill')).map((p) => p.textContent!.trim());
+    expect(states).toEqual(['Nach Frist eingegangen', 'Fehlt']);
+    const firstGroup = el.querySelector('.dossier-group')!;
+    expect(firstGroup.getAttribute('data-level')).toBe('QUESTION');
+    expect(firstGroup.querySelector('.dossier-item-reason')!.textContent).toContain('Frage 01');
+    // Nur die Gruppe zur Frage ist aufgeklappt.
+    expect(el.querySelectorAll('.dossier-item').length).toBe(1);
+  });
+
+  it('filtert, öffnet Dokumente und merkt sich Gelesenes nur in der Sitzung', () => {
+    const { fixture, el, opened } = render();
+    const filter = el.querySelector<HTMLInputElement>('.dossier-filter')!;
+    filter.value = 'kopie';
+    filter.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    const items = Array.from(el.querySelectorAll<HTMLButtonElement>('.dossier-item'));
+    expect(items.map((b) => b.querySelector('.dossier-item-title')!.textContent)).toEqual(['Entlassungsbericht (Kopie)']);
+    expect(items[0].textContent).toContain('gleicher Inhalt wie „Entlassungsbericht“');
+    items[0].click();
+    fixture.detectChanges();
+    expect(opened).toEqual(['kopie']);
+    expect(el.querySelector('li.read')).not.toBeNull();
+    expect(localStorage.length).toBe(0);
+  });
+});
