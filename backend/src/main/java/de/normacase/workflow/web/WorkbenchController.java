@@ -82,7 +82,8 @@ class WorkbenchController {
                 select p.process_id, p.external_system, p.external_case_id, p.knowledge_release, p.state, p.outcome,
                        p.received_at, p.expires_at, s.display_name, p.confirmed_by,
                        (select count(*) from documents.document d where d.process_id = p.process_id),
-                       jsonb_array_length(coalesce(p.assessment->'assessment'->'missingRequiredFields', '[]'::jsonb))
+                       jsonb_array_length(coalesce(p.assessment->'assessment'->'missingRequiredFields', '[]'::jsonb)),
+                       (select o.profile_id from documents.dossier_order o where o.process_id = p.process_id)
                 from workflow.process p left join workflow.process_subject s on s.process_id = p.process_id
                 where p.queue = :q order by p.received_at, p.process_id limit 500""")
                 .param("q", q.id())
@@ -99,6 +100,7 @@ class WorkbenchController {
                     o.put("confirmedBy", rs.getString(10));
                     o.put("documentCount", rs.getInt(11));
                     o.put("missingFieldCount", rs.getInt(12));
+                    o.put("dossierProfile", rs.getString(13));
                     return o;
                 }).list();
         return json(list);

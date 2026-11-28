@@ -17,8 +17,18 @@ export interface ProcessSummary {
   readonly confirmedBy: string | null;
   readonly documentCount: number;
   readonly missingFieldCount: number;
+  /** Aktenprofil des Auftrags, falls einer mitgeliefert wurde. */
+  readonly dossierProfile?: string | null;
   /** Arbeitsliste, aus der der Vorgang geladen wurde (von der Oberfläche gesetzt). */
   readonly queue?: string;
+}
+
+export interface DossierProfileSummary {
+  readonly id: string;
+  readonly releaseId: string;
+  readonly label: string;
+  readonly validationLevel: string;
+  readonly reviewState: string;
 }
 
 export interface DocumentMeta {
@@ -106,6 +116,7 @@ export interface Presentation {
 
 export interface ReleaseSummary {
   readonly releaseId: string;
+  readonly validationLevel?: string;
   readonly fields: { id: string; type: 'truth' | 'number'; required: boolean }[];
   readonly evidenceRequirements: string[];
 }
@@ -138,6 +149,7 @@ export class WorkbenchApi {
   private readonly http = inject(HttpClient);
   private readonly presentations = new Map<string, Observable<Presentation>>();
   private releasesCache?: Observable<ReleaseSummary[]>;
+  private profilesCache?: Observable<DossierProfileSummary[]>;
 
   queues(): Observable<QueueCount[]> {
     return this.http.get<QueueCount[]>('/api/v1/queues');
@@ -171,6 +183,11 @@ export class WorkbenchApi {
       this.presentations.set(releaseId, cached);
     }
     return cached;
+  }
+
+  dossierProfiles(): Observable<DossierProfileSummary[]> {
+    this.profilesCache ??= this.http.get<DossierProfileSummary[]>('/api/v1/knowledge/dossier-profiles').pipe(shareReplay(1));
+    return this.profilesCache;
   }
 
   releases(): Observable<ReleaseSummary[]> {

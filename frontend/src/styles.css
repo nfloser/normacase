@@ -683,3 +683,17 @@ details.raw pre { margin: 0; max-height: 340px; overflow: auto; padding: .7rem; 
 .dossier-item-reason { grid-column: 1 / -1; color: var(--nc-text-2); font-size: .8rem; }
 .dossier-list li.read .dossier-item-title { font-weight: 400; color: var(--nc-text-2); }
 .dossier-group[data-level='DUPLICATE'] .dossier-item-title { font-weight: 400; }
+
+/* Übersicht: Fachbereiche */
+.area-grid { list-style: none; margin: 0; padding: 0; display: grid; gap: 1rem; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); }
+.area-tile { gap: .5rem; }
+.area-head { display: flex; justify-content: space-between; align-items: baseline; gap: .75rem; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.area-head:hover .area-title, .area-head:focus-visible .area-title { text-decoration: underline; }
+.area-title { font-weight: 600; font-size: 1rem; }
+.area-open { white-space: nowrap; color: var(--nc-text-2); }
+.area-open strong { font-size: 1.4rem; color: var(--nc-text); }
+.area-tile .badge { justify-self: start; }
+.area-queues { list-style: none; margin: 0; padding: 0; display: grid; gap: .15rem; }
+.area-queues button { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: .5rem; width: 100%; text-align: left; }
+.area-queues .num { font-variant-numeric: tabular-nums; }
+.area-tile p { margin: 0; }

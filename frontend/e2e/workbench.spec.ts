@@ -220,6 +220,20 @@ test('Extras: Prüfwerkstatt mit Beispiel und Referenzfälle mit Abgleich', asyn
   await logout(page);
 });
 
+test('Übersicht: Fachbereiche mit offenen Vorgängen, Klick öffnet den Bereich gefiltert', async ({ page }) => {
+  await login(page, 'gutachterin.a');
+  await page.locator('.nav-item.overview').click();
+  await expect(page.locator('#tool-title')).toHaveText('Übersicht');
+  const drg = page.locator('.area-tile').filter({ hasText: 'Krankenhausabrechnungsprüfung (DRG)' });
+  await expect(drg.locator('.area-open strong')).toHaveText('3');
+  await expect(drg.locator('.badge')).toHaveText('Öffentliche Referenz');
+  await drg.locator('.area-head').click();
+  const rows = page.locator('.case-table tbody tr');
+  await expect(rows).toHaveCount(3);
+  for (const row of await rows.all()) await expect(row).toContainText('DRG-2026-');
+  await logout(page);
+});
+
 test('Aktensichtung: große Akte nach der Frage geordnet', async ({ page }) => {
   await login(page, 'gutachterin.a');
   await page.getByRole('button', { name: /Unterlagensichtung/ }).click();
