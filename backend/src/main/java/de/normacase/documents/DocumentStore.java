@@ -25,6 +25,22 @@ public interface DocumentStore {
     /** Zahl der Dokumente eines Vorgangs (für die Obergrenze bei Nachlieferungen). */
     int count(UUID processId);
 
+    /**
+     * Volltextsuche über den Text der Seiten (deutsche Wortstämme). Fundstellen mit Ausschnitt; die Treffer im
+     * Ausschnitt stehen zwischen {@link #MARK_START} und {@link #MARK_END}. Höchstens {@code limit} Fundstellen.
+     */
+    Search search(UUID processId, String query, int limit);
+
+    String MARK_START = "\u27E6";
+    String MARK_END = "\u27E7";
+
+    /** Ergebnis der Volltextsuche: wie viele Dokumente Text haben, und die Fundstellen nach Relevanz. */
+    record Search(int searchableDocuments, int matchedDocuments, List<Hit> hits) {
+    }
+
+    record Hit(String documentId, int page, String snippet) {
+    }
+
     /** Auftrag zur Akte (Aktenprofil, Fragen, Bezugszeitraum, angeforderte Unterlagen); einmal je Vorgang. */
     void storeOrder(UUID processId, DossierOrder order);
 
@@ -36,11 +52,17 @@ public interface DocumentStore {
      * und belegen, auf welcher Seite eine Angabe steht.
      */
     record IncomingDocument(String id, String title, String mediaType, byte[] content, List<byte[]> pages,
-            String category, LocalDate issuedOn, List<Reference> references, String documentClass) {
+            String category, LocalDate issuedOn, List<Reference> references, String documentClass, List<String> textPages) {
         public IncomingDocument {
             pages = List.copyOf(pages);
             category = category == null ? "OTHER" : category;
             references = List.copyOf(references);
+            textPages = textPages == null ? List.of() : List.copyOf(textPages);
+        }
+
+        public IncomingDocument(String id, String title, String mediaType, byte[] content, List<byte[]> pages,
+                String category, LocalDate issuedOn, List<Reference> references, String documentClass) {
+            this(id, title, mediaType, content, pages, category, issuedOn, references, documentClass, List.of());
         }
 
         public IncomingDocument(String id, String title, String mediaType, byte[] content, List<byte[]> pages,

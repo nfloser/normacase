@@ -393,6 +393,18 @@ export const de = {
     showMore: 'Weitere {0} anzeigen',
     empty: 'Keine Dokumente in dieser Gruppe.',
     noMatch: 'Kein Dokument passt zum Filter.',
+    search: 'Im Text der Akte suchen',
+    searchButton: 'Suchen',
+    searchReset: 'Suche schließen',
+    searching: 'Suche läuft …',
+    searchFailed: 'Die Suche ist fehlgeschlagen.',
+    searchTooShort: 'Mindestens zwei Zeichen eingeben.',
+    hits: 'Fundstellen',
+    hitSummary: (matched: number, searchable: number, total: number) =>
+      `${matched} ${matched === 1 ? 'Dokument' : 'Dokumente'} mit Treffer · ${searchable} von ${total} durchsuchbar`,
+    hitsLimited: 'Die 50 besten Fundstellen',
+    noHits: 'Keine Fundstelle.',
+    page: 'Seite {0}',
   },
   reader: {
     title: 'Dokumentleser',

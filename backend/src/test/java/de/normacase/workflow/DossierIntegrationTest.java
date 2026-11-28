@@ -121,6 +121,24 @@ class DossierIntegrationTest {
     }
 
     @Test
+    void searchesTheTextOfThePagesWithGermanStems() throws Exception {
+        String id = open("DOSSIER-SEARCH");
+        mvc.perform(get("/api/v1/processes/" + id + "/dossier/search").param("q", "Berichte").with(WorkflowIntegrationTest.ASSESSOR))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.searchableDocuments").value(3))
+                .andExpect(jsonPath("$.matchedDocuments").value(1))
+                .andExpect(jsonPath("$.hits[0].documentId").value("vorbefund"))
+                .andExpect(jsonPath("$.hits[0].page").value(1))
+                .andExpect(jsonPath("$.hits[0].snippet").value(org.hamcrest.Matchers.containsString("\u27E6Bericht\u27E7")));
+        mvc.perform(get("/api/v1/processes/" + id + "/dossier/search").param("q", "x").with(WorkflowIntegrationTest.ASSESSOR))
+                .andExpect(status().isBadRequest());
+        String withText = "{\"documents\": [" + doc("text", "AD010103", "2026-04-05", "Bericht").replace("}", ", \"textPages\": [\"x\"]}") + "]}";
+        mvc.perform(post("/api/v1/intake/" + id + "/documents").with(WorkflowIntegrationTest.HOST)
+                        .header("Idempotency-Key", "dossier-search-text").contentType(MediaType.APPLICATION_JSON).content(withText))
+                .andExpect(status().isUnprocessableContent());
+    }
+
+    @Test
     void rejectsUnknownProfileTopicAndForeignAppend() throws Exception {
         String docs = "[" + doc("a", "AD010103", "2026-04-06", "A") + "]";
         mvc.perform(post("/api/v1/intake").with(WorkflowIntegrationTest.HOST).header("Idempotency-Key", "dossier-bad-1")

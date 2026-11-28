@@ -222,7 +222,7 @@ class IntakeController {
     static List<IncomingDocument> documents(Obj root) {
         return root.list("documents", (node, path) -> {
             Obj d = Obj.of(node, path).allow(Set.of("id", "title", "mediaType", "contentBase64", "pagesBase64",
-                    "category", "issuedOn", "references", "documentClass"));
+                    "category", "issuedOn", "references", "documentClass", "textPages"));
             String issued = d.optString("issuedOn");
             LocalDate issuedOn;
             try {
@@ -237,7 +237,13 @@ class IntakeController {
             return new IncomingDocument(d.string("id"), d.string("title"), d.string("mediaType"),
                     base64(d.string("contentBase64"), path + ".contentBase64"),
                     d.has("pagesBase64") ? d.list("pagesBase64", (p, pp) -> base64(p.isString() ? p.stringValue() : null, pp)) : List.of(),
-                    d.has("category") ? d.string("category") : "OTHER", issuedOn, references, d.optString("documentClass"));
+                    d.has("category") ? d.string("category") : "OTHER", issuedOn, references, d.optString("documentClass"),
+                    d.has("textPages") ? d.list("textPages", (t, tp) -> {
+                        if (!t.isString()) {
+                            throw new InvalidDocumentException(tp, "Text je Seite erwartet");
+                        }
+                        return t.stringValue();
+                    }) : List.of());
         });
     }
 

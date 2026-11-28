@@ -254,6 +254,18 @@ test('Aktensichtung: große Akte nach der Frage geordnet', async ({ page }) => {
   await expect(file.getByRole('tab', { name: /Dokumente/ })).toHaveAttribute('aria-selected', 'true');
   await expect(file.locator('.file-item[aria-pressed=true]')).toContainText('Entlassungsbericht');
 
+  // Volltextsuche: ein Wort aus dem Entlassungsbericht findet genau dieses Dokument unter 3.000.
+  await file.getByRole('tab', { name: /Aktensichtung/ }).click();
+  await file.locator('.dossier-search-input').fill('Kurzzeitpflege');
+  await file.locator('.dossier-search').getByRole('button', { name: 'Suchen' }).click();
+  const hits = file.locator('.dossier-hit');
+  await expect(hits).toHaveCount(1);
+  await expect(hits.first()).toContainText('Entlassungsbericht');
+  await expect(hits.first().locator('mark')).toHaveText('Kurzzeitpflege');
+  await expect(file.locator('.dossier-hits')).toContainText('von 3000 durchsuchbar');
+  await hits.first().click();
+  await expect(file.locator('.file-item[aria-pressed=true]')).toContainText('Entlassungsbericht');
+
   // Erstauftrag: Entlassungsbericht nach Frist nachgeliefert, Notaufnahmebericht fehlt.
   await page.locator('.case-table tbody tr').filter({ hasText: 'DRG-2026-300101' }).click();
   await expect(file.locator('.dossier-requests')).toContainText('Nach Frist eingegangen');

@@ -1,7 +1,7 @@
 import { Component, DestroyRef, computed, effect, inject, input, output, signal, untracked } from '@angular/core';
 import { Subscription } from 'rxjs';
 import { de, germanDate, label } from '../de';
-import { DocumentMeta, Dossier, DossierEntry, WorkbenchApi } from './api';
+import { DocumentMeta, Dossier, DossierEntry, DossierSearch, WorkbenchApi } from './api';
 
 const LEVELS = ['QUESTION', 'CASE', 'OUTSIDE_PERIOD', 'UNASSIGNED', 'DUPLICATE'] as const;
 /** Je Gruppe zunächst so viele Zeilen; große Akten bleiben bedienbar. */
@@ -26,13 +26,14 @@ interface Row {
 export class DossierView {
   readonly processId = input.required<string>();
   readonly documents = input.required<readonly DocumentMeta[]>();
-  readonly openDocument = output<string>();
+  readonly openDocument = output<{ documentId: string; page: number }>();
 
   protected readonly t = de.dossier;
   protected readonly levels = LEVELS;
   protected readonly date = germanDate;
   private readonly api = inject(WorkbenchApi);
   private loading?: Subscription;
+  private searching?: Subscription;
 
   protected readonly dossier = signal<Dossier | null>(null);
   protected readonly failed = signal(false);
@@ -40,6 +41,28 @@ export class DossierView {
   protected readonly open = signal<Record<string, boolean>>({ QUESTION: true });
   protected readonly limit = signal<Record<string, number>>({});
   protected readonly read = signal<ReadonlySet<string>>(new Set());
+  protected readonly query = signal('');
+  protected readonly search = signal<{ state: 'idle' | 'loading' | 'failed' | 'short' } | { state: 'ready'; value: DossierSearch }>({ state: 'idle' });
+
+  /** Fundstellen mit Titel und Ausschnitt; Treffer im Ausschnitt als markierte Teile, nie als HTML. */
+  protected readonly hits = computed(() => {
+    const s = this.search();
+    if (s.state !== 'ready') return [];
+    const { markStart, markEnd } = s.value;
+    return s.value.hits.map((h) => {
+      const doc = this.byId().get(h.documentId);
+      const parts: { text: string; mark: boolean }[] = [];
+      for (const [i, chunk] of h.snippet.split(markStart).entries()) {
+        if (i === 0) { if (chunk) parts.push({ text: chunk, mark: false }); continue; }
+        const end = chunk.indexOf(markEnd);
+        if (end < 0) { parts.push({ text: chunk, mark: false }); continue; }
+        parts.push({ text: chunk.slice(0, end), mark: true });
+        if (end + markEnd.length < chunk.length) parts.push({ text: chunk.slice(end + markEnd.length), mark: false });
+      }
+      const code = doc?.documentClass ?? null;
+      return { ...h, title: doc?.title ?? h.documentId, classLabel: code ? this.classText(code) : '', parts };
+    });
+  });
 
   private readonly byId = computed(() => new Map(this.documents().map((d) => [d.id, d])));
 
@@ -68,7 +91,7 @@ export class DossierView {
       const id = this.processId();
       untracked(() => this.load(id));
     });
-    inject(DestroyRef).onDestroy(() => this.loading?.unsubscribe());
+    inject(DestroyRef).onDestroy(() => { this.loading?.unsubscribe(); this.searching?.unsubscribe(); });
   }
 
   private load(id: string): void {
@@ -77,6 +100,7 @@ export class DossierView {
     this.failed.set(false);
     this.read.set(new Set());
     this.limit.set({});
+    this.closeSearch();
     this.loading = this.api.dossier(id).subscribe({
       next: (d) => this.dossier.set(d),
       error: () => this.failed.set(true),
@@ -103,9 +127,27 @@ export class DossierView {
     this.limit.update((l) => ({ ...l, [level]: (l[level] ?? PAGE) + PAGE * 5 }));
   }
 
-  protected show(documentId: string): void {
+  protected show(documentId: string, page = 1): void {
     this.read.update((r) => new Set([...r, documentId]));
-    this.openDocument.emit(documentId);
+    this.openDocument.emit({ documentId, page });
+  }
+
+  protected runSearch(event: Event): void {
+    event.preventDefault();
+    const q = this.query().trim();
+    this.searching?.unsubscribe();
+    if (q.length < 2) { this.search.set({ state: 'short' }); return; }
+    this.search.set({ state: 'loading' });
+    this.searching = this.api.dossierSearch(this.processId(), q).subscribe({
+      next: (value) => this.search.set({ state: 'ready', value }),
+      error: () => this.search.set({ state: 'failed' }),
+    });
+  }
+
+  protected closeSearch(): void {
+    this.searching?.unsubscribe();
+    this.query.set('');
+    this.search.set({ state: 'idle' });
   }
 
   protected classText(code: string): string {

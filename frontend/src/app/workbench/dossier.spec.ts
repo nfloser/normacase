@@ -40,7 +40,7 @@ describe('DossierView', () => {
     fixture.componentRef.setInput('processId', 'p-1');
     fixture.componentRef.setInput('documents', docs);
     const opened: string[] = [];
-    fixture.componentInstance.openDocument.subscribe((id) => opened.push(id));
+    fixture.componentInstance.openDocument.subscribe((t) => opened.push(t.documentId));
     fixture.detectChanges();
     TestBed.inject(HttpTestingController).expectOne('/api/v1/processes/p-1/dossier').flush(dossier);
     fixture.detectChanges();
@@ -75,5 +75,31 @@ describe('DossierView', () => {
     expect(opened).toEqual(['kopie']);
     expect(el.querySelector('li.read')).not.toBeNull();
     expect(localStorage.length).toBe(0);
+  });
+
+  it('sucht im Text der Akte und öffnet die Fundstelle auf ihrer Seite', () => {
+    const { fixture, el } = render();
+    const pages: { documentId: string; page: number }[] = [];
+    fixture.componentInstance.openDocument.subscribe((t) => pages.push(t));
+    const input = el.querySelector<HTMLInputElement>('.dossier-search-input')!;
+    input.value = 'Sauerstoff';
+    input.dispatchEvent(new Event('input'));
+    el.querySelector<HTMLFormElement>('.dossier-search')!.dispatchEvent(new Event('submit'));
+    fixture.detectChanges();
+    const req = TestBed.inject(HttpTestingController).expectOne((r) => r.url === '/api/v1/processes/p-1/dossier/search');
+    expect(req.request.params.get('q')).toBe('Sauerstoff');
+    req.flush({ searchableDocuments: 3, matchedDocuments: 1, markStart: '\u27E6', markEnd: '\u27E7',
+      hits: [{ documentId: 'kurve', page: 2, snippet: 'unter \u27E6Sauerstoff\u27E7 2 l <b>' }] });
+    fixture.detectChanges();
+    const hit = el.querySelector<HTMLButtonElement>('.dossier-hit')!;
+    expect(el.querySelector('.dossier-hits')!.textContent).toContain('1 Dokument mit Treffer · 3 von 3 durchsuchbar');
+    expect(hit.querySelector('mark')!.textContent).toBe('Sauerstoff');
+    expect(hit.querySelector('.dossier-snippet')!.textContent).toContain('2 l <b>');
+    expect(hit.textContent).toContain('Seite 2');
+    hit.click();
+    expect(pages).toEqual([{ documentId: 'kurve', page: 2 }]);
+    el.querySelector<HTMLButtonElement>('.dossier-search .button.ghost')!.click();
+    fixture.detectChanges();
+    expect(el.querySelector('.dossier-hits')).toBeNull();
   });
 });

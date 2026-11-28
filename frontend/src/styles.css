@@ -697,3 +697,9 @@ details.raw pre { margin: 0; max-height: 340px; overflow: auto; padding: .7rem; 
 .area-queues button { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: .5rem; width: 100%; text-align: left; }
 .area-queues .num { font-variant-numeric: tabular-nums; }
 .area-tile p { margin: 0; }
+
+/* Volltextsuche in der Akte */
+.dossier-search { display: flex; gap: .5rem; align-items: center; flex-wrap: wrap; }
+.dossier-search-input { flex: 1 1 260px; min-width: 0; }
+.dossier-snippet { grid-column: 1 / -1; font-size: .85rem; color: var(--nc-text-2); }
+.dossier-snippet mark { background: var(--nc-warn-bg); color: var(--nc-text); border-radius: 2px; padding: 0 .1em; }
