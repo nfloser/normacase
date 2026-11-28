@@ -4,6 +4,9 @@ import de.normacase.assessment.AssessmentJson;
 import de.normacase.common.StrictJson;
 import de.normacase.common.StrictJson.Obj;
 import de.normacase.documents.DocumentStore;
+import de.normacase.documents.DossierTriage;
+import de.normacase.knowledge.DossierProfile;
+import de.normacase.knowledge.DossierProfiles;
 import de.normacase.identity.Actor;
 import de.normacase.identity.Roles;
 import de.normacase.workflow.ProcessState;
@@ -39,14 +42,19 @@ import tools.jackson.databind.node.ObjectNode;
 @RestController
 class WorkbenchController {
 
+    /** Fristen gelten in deutscher Zeit: ein Eingang am Abend zählt nicht als Folgetag. */
+    private static final java.time.ZoneId DEADLINE_ZONE = java.time.ZoneId.of("Europe/Berlin");
+
     private final JdbcClient jdbc;
     private final WorkflowService workflow;
     private final DocumentStore documents;
+    private final DossierProfiles profiles;
 
-    WorkbenchController(JdbcClient jdbc, WorkflowService workflow, DocumentStore documents) {
+    WorkbenchController(JdbcClient jdbc, WorkflowService workflow, DocumentStore documents, DossierProfiles profiles) {
         this.jdbc = jdbc;
         this.workflow = workflow;
         this.documents = documents;
+        this.profiles = profiles;
     }
 
     @GetMapping(path = "/api/v1/queues", produces = MediaType.APPLICATION_JSON_VALUE)
@@ -131,7 +139,9 @@ class WorkbenchController {
             ObjectNode doc = docs.addObject().put("id", d.id()).put("title", d.title())
                     .put("mediaType", d.mediaType()).put("sha256", d.sha256()).put("sizeBytes", d.sizeBytes())
                     .put("pageCount", d.pageCount()).put("category", d.category())
-                    .put("issuedOn", d.issuedOn() == null ? null : d.issuedOn().toString());
+                    .put("issuedOn", d.issuedOn() == null ? null : d.issuedOn().toString())
+                    .put("documentClass", d.documentClass())
+                    .put("receivedAt", d.receivedAt() == null ? null : d.receivedAt().toString());
             ArrayNode refs = doc.putArray("references");
             d.references().forEach(r -> refs.addObject().put("field", r.field()).put("page", r.page()));
         });
@@ -142,6 +152,65 @@ class WorkbenchController {
                 .list();
         ArrayNode actions = o.putArray("actions");
         allowedActions(row, auth).forEach(actions::add);
+        return json(o);
+    }
+
+    /**
+     * Aktensichtung: Dokumente nach Bezug zum Auftrag geordnet, mit Grund je Dokument, Dubletten und dem Stand der
+     * angeforderten Unterlagen. Ordnet nur nach Metadaten und Prüfsummen, wertet keinen Inhalt aus.
+     */
+    @GetMapping(path = "/api/v1/processes/{id}/dossier", produces = MediaType.APPLICATION_JSON_VALUE)
+    ResponseEntity<String> dossier(@PathVariable UUID id, Authentication auth) {
+        requireReader(auth);
+        workflow.find(id).orElseThrow(WorkbenchController::notFound);
+        var order = documents.order(id).orElse(null);
+        DossierProfile profile = order == null ? null : profiles.profile(order.profileId()).orElse(null);
+        var result = DossierTriage.triage(documents.list(id), order, profile, DEADLINE_ZONE);
+
+        ObjectNode o = StrictJson.object();
+        if (profile == null) {
+            o.putNull("profile");
+        } else {
+            ObjectNode p = o.putObject("profile");
+            p.put("id", profile.profileId()).put("releaseId", profile.releaseId()).put("label", profile.label())
+                    .put("validationLevel", profile.validationLevel()).put("reviewState", profile.reviewState());
+            ObjectNode classes = p.putObject("documentClasses");
+            profile.classLabels().forEach(classes::put);
+            ObjectNode topics = p.putObject("topics");
+            profile.topics().forEach(t -> topics.put(t.id(), t.label()));
+        }
+        if (order == null) {
+            o.putNull("order");
+        } else {
+            ObjectNode ord = o.putObject("order");
+            ord.put("periodFrom", order.periodFrom() == null ? null : order.periodFrom().toString());
+            ord.put("periodTo", order.periodTo() == null ? null : order.periodTo().toString());
+            ArrayNode questions = ord.putArray("questions");
+            var status = result.questions();
+            for (int i = 0; i < order.questions().size(); i++) {
+                var q = order.questions().get(i);
+                var s = status.get(i);
+                ObjectNode qn = questions.addObject().put("id", q.id()).put("topic", q.topic()).put("text", q.text());
+                s.documentClasses().forEach(qn.putArray("documentClasses")::add);
+                s.missingClasses().forEach(qn.putArray("missingClasses")::add);
+            }
+            ArrayNode requests = ord.putArray("requestedDocuments");
+            result.requests().forEach(r -> requests.addObject().put("documentClass", r.documentClass())
+                    .put("requestedOn", r.requestedOn() == null ? null : r.requestedOn().toString())
+                    .put("dueOn", r.dueOn() == null ? null : r.dueOn().toString())
+                    .put("state", r.state().name()).put("documentId", r.documentId())
+                    .put("receivedOn", r.receivedOn() == null ? null : r.receivedOn().toString()));
+        }
+        ObjectNode counts = o.putObject("counts");
+        result.counts().entrySet().stream().sorted(java.util.Map.Entry.comparingByKey())
+                .forEach(e -> counts.put(e.getKey().name(), e.getValue()));
+        ArrayNode entries = o.putArray("entries");
+        result.entries().forEach(e -> {
+            ObjectNode en = entries.addObject().put("documentId", e.documentId()).put("level", e.level().name())
+                    .put("duplicateOf", e.duplicateOf());
+            ArrayNode reasons = en.putArray("reasons");
+            e.reasons().forEach(r -> reasons.addObject().put("kind", r.kind().name()).put("value", r.value()));
+        });
         return json(o);
     }
 

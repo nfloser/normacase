@@ -77,6 +77,7 @@ export const de = {
   evidenceStatuses: { PRESENT: 'Vorhanden', MISSING: 'Fehlend', CONFLICTING: 'Widersprüchlich' } as Record<string, string>,
   historyActions: {
     RECEIVED: 'Vom Fachsystem eingegangen und bewertet',
+    DOCUMENTS_ADDED: 'Unterlagen nachgeliefert',
     CLARIFIED: 'Rückfrage beantwortet und neu bewertet',
     CONFIRMED: 'Ergebnis bestätigt',
     APPROVED: 'Freigegeben',

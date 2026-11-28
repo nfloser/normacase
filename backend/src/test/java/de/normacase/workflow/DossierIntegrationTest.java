@@ -1,0 +1,147 @@
+package de.normacase.workflow;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import de.normacase.TestcontainersConfiguration;
+import de.normacase.common.StrictJson;
+import java.nio.charset.StandardCharsets;
+import java.util.Base64;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.context.annotation.Import;
+import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.test.web.servlet.MockMvc;
+
+/** Aktensichtung: Auftrag mit Fragen, Dokumentklassen, Nachlieferung und geordnete Akte. */
+@SpringBootTest
+@AutoConfigureMockMvc
+@Import(TestcontainersConfiguration.class)
+class DossierIntegrationTest {
+
+    @Autowired
+    MockMvc mvc;
+
+    @Autowired
+    JdbcClient jdbc;
+
+    static String text(String value) {
+        return Base64.getEncoder().encodeToString(value.getBytes(StandardCharsets.UTF_8));
+    }
+
+    static String doc(String id, String documentClass, String issuedOn, String content) {
+        return """
+                {"id": "%s", "title": "Dokument %s", "mediaType": "text/plain", "contentBase64": "%s",
+                 "category": "MEDICAL", "issuedOn": "%s", "documentClass": "%s"}"""
+                .formatted(id, id, text(content), issuedOn, documentClass);
+    }
+
+    static String body(String caseId, String profile, String documents) {
+        return """
+                {"externalReference": {"system": "host-a", "caseId": "%s"},
+                 "subject": {"displayName": "Synthetische Person %s"},
+                 "order": {"profile": "%s", "period": {"from": "2026-04-04", "to": "2026-04-06"},
+                           "questions": [{"id": "01", "topic": "PRIMAERE_FEHLBELEGUNG",
+                                          "text": "Bestand die medizinische Notwendigkeit der stationären Aufnahme?"}],
+                           "requestedDocuments": [{"documentClass": "AD010103", "requestedOn": "2026-10-15", "dueOn": "2099-12-31"},
+                                                  {"documentClass": "AU190102", "requestedOn": "2026-10-15", "dueOn": "2099-12-31"}]},
+                 "documents": %s}"""
+                .formatted(caseId, caseId, profile, documents);
+    }
+
+    String open(String caseId) throws Exception {
+        String documents = "[" + doc("entlassung", "AD010103", "2026-04-06", "Entlassungsbericht") + ","
+                + doc("vorbefund", "AD010103", "2025-02-01", "Alter Bericht") + ","
+                + doc("kopie", "AD010103", "2026-04-06", "Entlassungsbericht") + "]";
+        String response = mvc.perform(post("/api/v1/intake").with(WorkflowIntegrationTest.HOST)
+                        .header("Idempotency-Key", "dossier-" + caseId).contentType(MediaType.APPLICATION_JSON)
+                        .content(body(caseId, "public-reference.drg-akte", documents)))
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
+        return StrictJson.MAPPER.readTree(response).get("processId").stringValue();
+    }
+
+    @Test
+    void ordersTheDossierAndTracksRequestedDocumentsAcrossDeliveries() throws Exception {
+        String id = open("DOSSIER-1");
+
+        mvc.perform(get("/api/v1/processes/" + id + "/dossier").with(WorkflowIntegrationTest.ASSESSOR))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.profile.reviewState").value("NEEDS_DOMAIN_REVIEW"))
+                .andExpect(jsonPath("$.profile.documentClasses.AD010103").value("Entlassungsbericht intern"))
+                .andExpect(jsonPath("$.order.questions[0].topic").value("PRIMAERE_FEHLBELEGUNG"))
+                .andExpect(jsonPath("$.order.questions[0].missingClasses[0]").exists())
+                .andExpect(jsonPath("$.entries[0].documentId").value("entlassung"))
+                .andExpect(jsonPath("$.entries[0].level").value("QUESTION"))
+                .andExpect(jsonPath("$.entries[0].reasons[0].kind").value("QUESTION"))
+                .andExpect(jsonPath("$.entries[1].documentId").value("vorbefund"))
+                .andExpect(jsonPath("$.entries[1].level").value("OUTSIDE_PERIOD"))
+                .andExpect(jsonPath("$.entries[2].level").value("DUPLICATE"))
+                .andExpect(jsonPath("$.entries[2].duplicateOf").value("entlassung"))
+                .andExpect(jsonPath("$.counts.QUESTION").value(1))
+                .andExpect(jsonPath("$.order.requestedDocuments[?(@.documentClass == 'AD010103')].state").value("RECEIVED"))
+                .andExpect(jsonPath("$.order.requestedDocuments[?(@.documentClass == 'AU190102')].state").value("MISSING"));
+
+        String more = "{\"documents\": [" + doc("notaufnahme", "AU190102", "2026-04-04", "Notaufnahme") + "]}";
+        mvc.perform(post("/api/v1/intake/" + id + "/documents").with(WorkflowIntegrationTest.HOST)
+                        .header("Idempotency-Key", "dossier-more-1").contentType(MediaType.APPLICATION_JSON).content(more))
+                .andExpect(status().isCreated());
+        // Wiederholung mit gleichem Schlüssel und Inhalt: dieselbe Antwort, kein zweites Dokument
+        mvc.perform(post("/api/v1/intake/" + id + "/documents").with(WorkflowIntegrationTest.HOST)
+                        .header("Idempotency-Key", "dossier-more-1").contentType(MediaType.APPLICATION_JSON).content(more))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.replayed").value(true));
+
+        mvc.perform(get("/api/v1/processes/" + id + "/dossier").with(WorkflowIntegrationTest.ASSESSOR))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.counts.QUESTION").value(2))
+                .andExpect(jsonPath("$.order.requestedDocuments[?(@.documentClass == 'AU190102')].state").value("RECEIVED"))
+                .andExpect(jsonPath("$.order.questions[0].missingClasses.length()").value(4));
+        mvc.perform(get("/api/v1/processes/" + id).with(WorkflowIntegrationTest.ASSESSOR))
+                .andExpect(jsonPath("$.documents.length()").value(4))
+                .andExpect(jsonPath("$.documents[?(@.id == 'notaufnahme')].documentClass").value("AU190102"))
+                .andExpect(jsonPath("$.history[?(@.action == 'DOCUMENTS_ADDED')]").exists());
+    }
+
+    @Test
+    void rejectsUnknownProfileTopicAndForeignAppend() throws Exception {
+        String docs = "[" + doc("a", "AD010103", "2026-04-06", "A") + "]";
+        mvc.perform(post("/api/v1/intake").with(WorkflowIntegrationTest.HOST).header("Idempotency-Key", "dossier-bad-1")
+                        .contentType(MediaType.APPLICATION_JSON).content(body("DOSSIER-BAD-1", "unbekannt.profil", docs)))
+                .andExpect(status().isBadRequest());
+        mvc.perform(post("/api/v1/intake").with(WorkflowIntegrationTest.HOST).header("Idempotency-Key", "dossier-bad-2")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body("DOSSIER-BAD-2", "public-reference.drg-akte", docs).replace("PRIMAERE_FEHLBELEGUNG", "ERFUNDEN")))
+                .andExpect(status().isBadRequest());
+        mvc.perform(post("/api/v1/intake").with(WorkflowIntegrationTest.HOST).header("Idempotency-Key", "dossier-bad-3")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body("DOSSIER-BAD-3", "public-reference.drg-akte", docs.replace("AD010103", "Entlassung"))))
+                .andExpect(status().isUnprocessableEntity());
+
+        String id = open("DOSSIER-2");
+        String more = "{\"documents\": [" + doc("x", "AU190102", "2026-04-04", "X") + "]}";
+        mvc.perform(post("/api/v1/intake/" + id + "/documents").with(WorkflowIntegrationTest.as("host-b", "integration"))
+                        .header("Idempotency-Key", "dossier-foreign-1").contentType(MediaType.APPLICATION_JSON).content(more))
+                .andExpect(status().isNotFound());
+        String duplicateId = "{\"documents\": [" + doc("entlassung", "AU190102", "2026-04-04", "X") + "]}";
+        mvc.perform(post("/api/v1/intake/" + id + "/documents").with(WorkflowIntegrationTest.HOST)
+                        .header("Idempotency-Key", "dossier-dup-1").contentType(MediaType.APPLICATION_JSON).content(duplicateId))
+                .andExpect(status().isUnprocessableEntity());
+    }
+
+    @Test
+    void withdrawalDeletesTheOrderWithTheDocuments() throws Exception {
+        String id = open("DOSSIER-3");
+        mvc.perform(delete("/api/v1/intake/" + id).with(WorkflowIntegrationTest.HOST)).andExpect(status().isNoContent());
+        for (String table : new String[] {"dossier_order", "order_question", "requested_document", "document"}) {
+            int rows = jdbc.sql("select count(*) from documents." + table + " where process_id = cast(:p as uuid)")
+                    .param("p", id).query(Integer.class).single();
+            assertThat(rows).as(table).isZero();
+        }
+    }
+}

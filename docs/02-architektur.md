@@ -37,7 +37,7 @@ Jedes Modul ist ein Java-Paket unter `de.normacase.<modul>` mit öffentlicher AP
 | `knowledge` | Laden, Prüfen und Aktivieren von Knowledge Releases; Abfrage „welche Regel galt am Stichtag“ | Releases, Packs, Regeln, Quellen (keine Fallbezüge) |
 | `assessment` | Deterministische Regel-Engine; reine Funktion `(Fall, Release, Stichtag) → Ergebnis` | keine |
 | `workflow` | Bearbeitungszustand, Arbeitskörbe, Bestätigung, Vier-Augen-Freigabe | Vorgänge in Bearbeitung (befristet), Review-Ereignisse |
-| `documents` | Dokumente eines Vorgangs für die Dauer der Bearbeitung bereitstellen (PDF-Leser) | befristeter Zwischenspeicher oder Durchreichen vom Fachsystem |
+| `documents` | Dokumente eines Vorgangs für die Dauer der Bearbeitung bereitstellen (PDF-Leser); Aktensichtung nach Auftrag (`DossierTriage`) | befristeter Zwischenspeicher oder Durchreichen vom Fachsystem |
 | `outbound` | Rückgabe an das Fachsystem, Wiederholung, Quittung | Ausgangsquittung |
 | `audit` | Nachweis jeder fachlich relevanten Handlung, nur anfügend | Entscheidungsnachweise (ohne Fallinhalt) |
 | `identity` | Abbildung der IdP-Rollen, Akteur, Sicherheitskonfiguration | keine |
@@ -56,6 +56,12 @@ Die Regel-Engine (`assessment`) hängt weder von Spring noch von der Datenbank a
 
    Arbeitslisten (wie im bisherigen Fallexplorer): *Zur Freigabe vorbereitet* (eindeutig bewertet), *Informationen nachfordern* (`INCOMPLETE`), *Gegenprüfung erforderlich* (`HUMAN_REVIEW`), *Technische Klärung* (Fehler vor der Bewertung, nur mit `Prefer: handling=lenient` nach RFC 7240; sonst lehnt der Eingang ab) und *Unterlagensichtung* (Einlieferung ohne Regelwerk: nur Dokumente, keine Bewertung). Nach der Bestätigung folgen *Bestätigt* (wartet auf Freigabe) und *Versendet*.
 6. Nach Freigabe gibt `outbound` das Ergebnis zurück. Mit der Quittung des Fachsystems löscht `workflow` den Fallinhalt; der Nachweis bleibt.
+
+### Aktensichtung
+
+Große Akten (bis 5.000 Dokumente je Vorgang) kommen über `POST /api/v1/intake/{processId}/documents` in Teilen an. `GET /api/v1/processes/{id}/dossier` ordnet sie nach dem Auftrag des Vorgangs: Dokumente, deren Klasse zu einem Prüfgegenstand einer Frage gehört, zuerst; dann der übrige Aufenthalt, Unterlagen außerhalb des Bezugszeitraums, Dokumente ohne Klasse und Datum und zuletzt exakte Dubletten. Jedes Dokument trägt den Grund seiner Einordnung. Welche Klassen zu welchem Prüfgegenstand gehören, steht in einem Aktenprofil (`dossier-profile.json`) im Knowledge-Verzeichnis, nicht im Code. Das Aktenprofil ist kein Regelwerk: Es bewertet nichts und blendet nichts aus.
+
+Die Sichtung wertet keine Inhalte aus. Fast gleiche Dokumente (andere Fassung, erneuter Scan) erkennt sie deshalb noch nicht; ein Bild-Hash der Seite trennt Textseiten gleichen Layouts nicht zuverlässig. Dafür ist eine Textebene je Seite nötig (Textebene des PDF oder OCR), die als eigener, befristeter Schritt folgt.
 
 ## 4. Schnittstellen
 

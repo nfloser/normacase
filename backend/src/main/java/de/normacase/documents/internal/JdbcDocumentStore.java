@@ -6,6 +6,9 @@ import de.normacase.documents.InvalidDocumentContentException;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
+import java.sql.Timestamp;
+import java.time.Clock;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashSet;
@@ -23,7 +26,10 @@ import org.springframework.stereotype.Component;
 class JdbcDocumentStore implements DocumentStore {
 
     static final int MAX_DOCUMENT_BYTES = 10 * 1024 * 1024;
-    static final int MAX_DOCUMENTS = 20;
+    /** Je Einlieferung; große Akten kommen über Nachlieferungen in Teilen. */
+    static final int MAX_DOCUMENTS = 100;
+    /** Je Vorgang insgesamt. */
+    static final int MAX_PROCESS_DOCUMENTS = 5000;
     static final int MAX_PAGES = 50;
     private static final Pattern ID = Pattern.compile("[A-Za-z0-9][A-Za-z0-9._-]{0,63}");
     /** Obergrenze je Scan-Seite gegen Dekompressionsbomben (entspricht A4 mit 600 dpi). */
@@ -38,11 +44,16 @@ class JdbcDocumentStore implements DocumentStore {
     private static final Set<String> TYPES = Set.of("application/pdf", "image/png", "image/jpeg", "image/tiff", "text/plain");
     private static final Set<String> CATEGORIES = Set.of("ORDER", "MEDICAL", "CARE", "PROOF", "OTHER");
     private static final Pattern FIELD = Pattern.compile("[a-z][a-z0-9_]{0,63}");
+    private static final Pattern DOCUMENT_CLASS = Pattern.compile("[A-Z]{2}[0-9]{6}");
+    private static final Pattern PROFILE = Pattern.compile("[a-z0-9][a-z0-9.-]{0,63}");
+    private static final Pattern TOPIC = Pattern.compile("[A-Z][A-Z0-9_]{0,63}");
 
     private final JdbcClient jdbc;
+    private final Clock clock;
 
-    JdbcDocumentStore(JdbcClient jdbc) {
+    JdbcDocumentStore(JdbcClient jdbc, Clock clock) {
         this.jdbc = jdbc;
+        this.clock = clock;
     }
 
     @Override
@@ -50,7 +61,11 @@ class JdbcDocumentStore implements DocumentStore {
         if (documents.size() > MAX_DOCUMENTS) {
             throw new InvalidDocumentContentException("*", "Zu viele Dokumente");
         }
-        Set<String> ids = new HashSet<>();
+        Set<String> ids = new HashSet<>(existingIds(processId));
+        if (ids.size() + documents.size() > MAX_PROCESS_DOCUMENTS) {
+            throw new InvalidDocumentContentException("*", "Zu viele Dokumente im Vorgang (höchstens " + MAX_PROCESS_DOCUMENTS + ")");
+        }
+        Instant receivedAt = clock.instant();
         List<List<byte[]>> previews = new ArrayList<>();
         for (IncomingDocument d : documents) {
             validate(d, ids);
@@ -68,12 +83,13 @@ class JdbcDocumentStore implements DocumentStore {
             List<byte[]> pages = previews.get(k);
             jdbc.sql("""
                     insert into documents.document (process_id, document_id, title, media_type, sha256, size_bytes, page_count,
-                        content, category, issued_on)
-                    values (:p, :d, :t, :m, :h, :s, :c, :content, :cat, :issued)""")
+                        content, category, issued_on, document_class, received_at)
+                    values (:p, :d, :t, :m, :h, :s, :c, :content, :cat, :issued, :class, :received)""")
                     .param("p", processId).param("d", d.id()).param("t", d.title()).param("m", d.mediaType())
                     .param("h", sha256(d.content())).param("s", d.content().length).param("c", pageCount(d, pages))
                     .param("content", d.content()).param("cat", d.category())
-                    .param("issued", d.issuedOn() == null ? null : java.sql.Date.valueOf(d.issuedOn())).update();
+                    .param("issued", d.issuedOn() == null ? null : java.sql.Date.valueOf(d.issuedOn()))
+                    .param("class", d.documentClass()).param("received", Timestamp.from(receivedAt)).update();
             for (int i = 0; i < pages.size(); i++) {
                 jdbc.sql("insert into documents.page (process_id, document_id, page, content) values (:p, :d, :n, :c)")
                         .param("p", processId).param("d", d.id()).param("n", i + 1).param("c", pages.get(i)).update();
@@ -105,6 +121,9 @@ class JdbcDocumentStore implements DocumentStore {
         }
         if (d.content().length == 0 || d.content().length > MAX_DOCUMENT_BYTES) {
             throw new InvalidDocumentContentException(d.id(), "Dokument leer oder zu groß");
+        }
+        if (d.documentClass() != null && !DOCUMENT_CLASS.matcher(d.documentClass()).matches()) {
+            throw new InvalidDocumentContentException(d.id(), "Dokumentklasse als KDL-Code erwartet (z. B. AD010103)");
         }
         if (!CATEGORIES.contains(d.category())) {
             throw new InvalidDocumentContentException(d.id(), "Unbekannte Dokumentart");
@@ -138,8 +157,9 @@ class JdbcDocumentStore implements DocumentStore {
                 .query((rs, n) -> refs.computeIfAbsent(rs.getString(1), k -> new ArrayList<>()).add(new Reference(rs.getString(2), rs.getInt(3))))
                 .list();
         return jdbc.sql("""
-                select document_id, title, media_type, sha256, size_bytes, page_count, category, issued_on from documents.document
-                where process_id = :p order by issued_on nulls last, document_id""")
+                select document_id, title, media_type, sha256, size_bytes, page_count, category, issued_on, document_class,
+                       received_at
+                from documents.document where process_id = :p order by issued_on nulls last, document_id""")
                 .param("p", processId)
                 .query((rs, n) -> info(rs, refs.getOrDefault(rs.getString(1), List.of())))
                 .list();
@@ -148,10 +168,11 @@ class JdbcDocumentStore implements DocumentStore {
     @Override
     public Optional<DocumentContent> content(UUID processId, String documentId) {
         return jdbc.sql("""
-                select document_id, title, media_type, sha256, size_bytes, page_count, category, issued_on, content
+                select document_id, title, media_type, sha256, size_bytes, page_count, category, issued_on, document_class,
+                       received_at, content
                 from documents.document where process_id = :p and document_id = :d""")
                 .param("p", processId).param("d", documentId)
-                .query((rs, n) -> new DocumentContent(info(rs, List.of()), rs.getBytes(9)))
+                .query((rs, n) -> new DocumentContent(info(rs, List.of()), rs.getBytes(11)))
                 .optional();
     }
 
@@ -165,12 +186,110 @@ class JdbcDocumentStore implements DocumentStore {
     @Override
     public void deleteAll(UUID processId) {
         jdbc.sql("delete from documents.document where process_id = :p").param("p", processId).update();
+        jdbc.sql("delete from documents.dossier_order where process_id = :p").param("p", processId).update();
+    }
+
+    @Override
+    public int count(UUID processId) {
+        return jdbc.sql("select count(*) from documents.document where process_id = :p").param("p", processId)
+                .query(Integer.class).single();
+    }
+
+    @Override
+    public void storeOrder(UUID processId, DossierOrder order) {
+        validateOrder(order);
+        jdbc.sql("""
+                insert into documents.dossier_order (process_id, profile_id, period_from, period_to)
+                values (:p, :profile, :from, :to)""")
+                .param("p", processId).param("profile", order.profileId())
+                .param("from", order.periodFrom() == null ? null : java.sql.Date.valueOf(order.periodFrom()))
+                .param("to", order.periodTo() == null ? null : java.sql.Date.valueOf(order.periodTo())).update();
+        for (int i = 0; i < order.questions().size(); i++) {
+            Question q = order.questions().get(i);
+            jdbc.sql("""
+                    insert into documents.order_question (process_id, question_id, position, topic, text)
+                    values (:p, :id, :pos, :topic, :text)""")
+                    .param("p", processId).param("id", q.id()).param("pos", i + 1).param("topic", q.topic())
+                    .param("text", q.text()).update();
+        }
+        for (RequestedDocument r : order.requestedDocuments()) {
+            jdbc.sql("""
+                    insert into documents.requested_document (process_id, document_class, requested_on, due_on)
+                    values (:p, :c, :req, :due)""")
+                    .param("p", processId).param("c", r.documentClass())
+                    .param("req", r.requestedOn() == null ? null : java.sql.Date.valueOf(r.requestedOn()))
+                    .param("due", r.dueOn() == null ? null : java.sql.Date.valueOf(r.dueOn())).update();
+        }
+    }
+
+    static void validateOrder(DossierOrder order) {
+        if (order.profileId() == null || !PROFILE.matcher(order.profileId()).matches()) {
+            throw new InvalidDocumentContentException("order", "Ungültiges Aktenprofil");
+        }
+        if (order.periodFrom() != null && order.periodTo() != null && order.periodFrom().isAfter(order.periodTo())) {
+            throw new InvalidDocumentContentException("order", "Zeitraum endet vor seinem Beginn");
+        }
+        if (order.questions().size() > 50 || order.requestedDocuments().size() > 200) {
+            throw new InvalidDocumentContentException("order", "Zu viele Fragen oder angeforderte Unterlagen");
+        }
+        Set<String> ids = new HashSet<>();
+        for (Question q : order.questions()) {
+            if (q.id() == null || !ID.matcher(q.id()).matches() || !ids.add(q.id())) {
+                throw new InvalidDocumentContentException("order", "Ungültige oder doppelte Fragekennung");
+            }
+            if (q.topic() == null || !TOPIC.matcher(q.topic()).matches()) {
+                throw new InvalidDocumentContentException(q.id(), "Ungültiger Prüfgegenstand");
+            }
+            if (q.text() == null || q.text().isBlank() || q.text().length() > 1000) {
+                throw new InvalidDocumentContentException(q.id(), "Fragetext fehlt oder ist zu lang");
+            }
+        }
+        Set<String> classes = new HashSet<>();
+        for (RequestedDocument r : order.requestedDocuments()) {
+            if (r.documentClass() == null || !DOCUMENT_CLASS.matcher(r.documentClass()).matches() || !classes.add(r.documentClass())) {
+                throw new InvalidDocumentContentException("order", "Ungültige oder doppelte angeforderte Dokumentklasse");
+            }
+            if (r.requestedOn() != null && r.dueOn() != null && r.dueOn().isBefore(r.requestedOn())) {
+                throw new InvalidDocumentContentException(r.documentClass(), "Frist liegt vor der Anforderung");
+            }
+        }
+    }
+
+    @Override
+    public Optional<DossierOrder> order(UUID processId) {
+        var head = jdbc.sql("select profile_id, period_from, period_to from documents.dossier_order where process_id = :p")
+                .param("p", processId)
+                .query((rs, n) -> new Object[] {rs.getString(1), date(rs.getDate(2)), date(rs.getDate(3))}).optional();
+        if (head.isEmpty()) {
+            return Optional.empty();
+        }
+        List<Question> questions = jdbc.sql("""
+                select question_id, topic, text from documents.order_question where process_id = :p order by position""")
+                .param("p", processId).query((rs, n) -> new Question(rs.getString(1), rs.getString(2), rs.getString(3))).list();
+        List<RequestedDocument> requested = jdbc.sql("""
+                select document_class, requested_on, due_on from documents.requested_document where process_id = :p
+                order by document_class""")
+                .param("p", processId)
+                .query((rs, n) -> new RequestedDocument(rs.getString(1), date(rs.getDate(2)), date(rs.getDate(3)))).list();
+        Object[] h = head.get();
+        return Optional.of(new DossierOrder((String) h[0], (java.time.LocalDate) h[1], (java.time.LocalDate) h[2], questions, requested));
+    }
+
+    private Set<String> existingIds(UUID processId) {
+        return new HashSet<>(jdbc.sql("select document_id from documents.document where process_id = :p")
+                .param("p", processId).query(String.class).list());
+    }
+
+    private static java.time.LocalDate date(java.sql.Date value) {
+        return value == null ? null : value.toLocalDate();
     }
 
     private static DocumentInfo info(java.sql.ResultSet rs, List<Reference> refs) throws java.sql.SQLException {
         java.sql.Date issued = rs.getDate(8);
+        Timestamp received = rs.getTimestamp(10);
         return new DocumentInfo(rs.getString(1), rs.getString(2), rs.getString(3), rs.getString(4), rs.getInt(5), rs.getInt(6),
-                rs.getString(7), issued == null ? null : issued.toLocalDate(), refs);
+                rs.getString(7), issued == null ? null : issued.toLocalDate(), refs, rs.getString(9),
+                received == null ? null : received.toInstant());
     }
 
     private static boolean startsWith(byte[] content, byte[] prefix) {

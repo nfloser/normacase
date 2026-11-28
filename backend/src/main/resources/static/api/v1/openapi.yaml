@@ -146,6 +146,33 @@ paths:
       responses:
         '204': { description: Zurückgezogen und gelöscht }
         '404': { $ref: '#/components/responses/Problem' }
+  /api/v1/intake/{processId}/documents:
+    post:
+      summary: Unterlagen zu einem eigenen, offenen Vorgang nachliefern (Fachsystem)
+      description: >
+        Rolle integration. Idempotent über Idempotency-Key. Große Akten kommen so in Teilen an; jede Unterlage trägt
+        ihren eigenen Eingangszeitpunkt, an dem die Aktensichtung Fristen misst. Höchstens 100 Dokumente je Aufruf und
+        5.000 je Vorgang. Nach der Rückgabe (DISPATCHED, CLOSED) nicht mehr möglich.
+      parameters:
+        - { name: processId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: Idempotency-Key, in: header, required: true, schema: { type: string, minLength: 8, maxLength: 128 } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [documents]
+              additionalProperties: false
+              properties:
+                documents: { type: array, minItems: 1, maxItems: 100, items: { $ref: '#/components/schemas/IntakeDocument' } }
+      responses:
+        '201': { description: Unterlagen angefügt }
+        '200': { description: Wiederholung mit gleichem Inhalt }
+        '400': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
   /api/v1/queues:
     get:
       summary: Arbeitskörbe mit Anzahl
@@ -165,6 +192,19 @@ paths:
         - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
       responses:
         '200': { description: Fallakte }
+        '404': { $ref: '#/components/responses/Problem' }
+  /api/v1/processes/{id}/dossier:
+    get:
+      summary: Aktensichtung – Dokumente nach Bezug zum Auftrag geordnet, mit Grund je Dokument
+      description: >
+        Ordnet nur nach Dokumentklasse, Ausstellungs- und Eingangsdatum und Prüfsumme; Inhalte werden nicht
+        ausgewertet. Stufen QUESTION, CASE, OUTSIDE_PERIOD, UNASSIGNED, DUPLICATE. Dazu der Stand der angeforderten
+        Unterlagen (RECEIVED, LATE, MISSING; Fristen in Europe/Berlin) und je Frage die Dokumentklassen, die laut
+        Aktenprofil zuerst gesichtet werden, und die davon fehlenden. Das Aktenprofil ist kein Regelwerk.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: Geordnete Akte }
         '404': { $ref: '#/components/responses/Problem' }
   /api/v1/processes/{id}/documents/{documentId}:
     get:
@@ -415,36 +455,80 @@ components:
         case: { $ref: '#/components/schemas/CaseInput' }
         documents:
           type: array
-          maxItems: 20
+          maxItems: 100
+          description: Weitere Unterlagen über POST /api/v1/intake/{processId}/documents
+          items: { $ref: '#/components/schemas/IntakeDocument' }
+        order:
+          type: object
+          required: [profile]
+          additionalProperties: false
+          description: >
+            Auftrag zur Akte für die Aktensichtung. profile verweist auf ein Aktenprofil (dossier-profile.json) im
+            Knowledge-Verzeichnis, topic auf einen Prüfgegenstand darin. Fragetexte sind Fallinhalt und gehen mit dem
+            Vorgang.
+          properties:
+            profile: { type: string, pattern: '^[a-z0-9][a-z0-9.-]{0,63}$', examples: [public-reference.drg-akte] }
+            period:
+              type: object
+              additionalProperties: false
+              description: Bezugszeitraum, z. B. Aufnahme bis Entlassung
+              properties: { from: { type: string, format: date }, to: { type: string, format: date } }
+            questions:
+              type: array
+              maxItems: 50
+              items:
+                type: object
+                additionalProperties: false
+                required: [id, topic, text]
+                properties:
+                  id: { type: string, pattern: '^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$' }
+                  topic: { type: string, pattern: '^[A-Z][A-Z0-9_]{0,63}$', examples: [PRIMAERE_FEHLBELEGUNG] }
+                  text: { type: string, maxLength: 1000 }
+            requestedDocuments:
+              type: array
+              maxItems: 200
+              items:
+                type: object
+                additionalProperties: false
+                required: [documentClass]
+                properties:
+                  documentClass: { type: string, pattern: '^[A-Z]{2}[0-9]{6}$' }
+                  requestedOn: { type: string, format: date }
+                  dueOn: { type: string, format: date }
+    IntakeDocument:
+      type: object
+      required: [id, title, mediaType, contentBase64]
+      additionalProperties: false
+      properties:
+        id: { type: string, pattern: '^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$' }
+        title: { type: string }
+        mediaType:
+          enum: [application/pdf, image/png, image/jpeg, image/tiff, text/plain]
+          description: Bei image/tiff erzeugt NormaCase die Seitenvorschauen selbst (höchstens 50 Seiten, 40 MP je Seite).
+        contentBase64: { type: string, contentEncoding: base64 }
+        pagesBase64:
+          type: array
+          maxItems: 50
+          description: Optionale PNG-Seitenvorschauen, nur für PDF. Ohne Vorschau zeigt die Fallakte das Original im Browser.
+          items: { type: string, contentEncoding: base64 }
+        category:
+          enum: [ORDER, MEDICAL, CARE, PROOF, OTHER]
+          description: Auftrag/Antrag, ärztliche Unterlagen, Pflege, Bescheide und Nachweise, Sonstiges
+        issuedOn: { type: string, format: date, description: Ausstellungsdatum des Dokuments }
+        documentClass:
+          type: string
+          pattern: '^[A-Z]{2}[0-9]{6}$'
+          description: Dokumentklasse als Code der Klinischen Dokumentenklassen-Liste (KDL, DVMD), z. B. AD010103
+        references:
+          type: array
+          description: Herkunft einzelner Angaben – Feld-ID des Regelwerks und Seite im Dokument
           items:
             type: object
-            required: [id, title, mediaType, contentBase64]
+            additionalProperties: false
+            required: [field, page]
             properties:
-              id: { type: string, pattern: '^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$' }
-              title: { type: string }
-              mediaType:
-                enum: [application/pdf, image/png, image/jpeg, image/tiff, text/plain]
-                description: Bei image/tiff erzeugt NormaCase die Seitenvorschauen selbst (höchstens 50 Seiten, 40 MP je Seite).
-              contentBase64: { type: string, contentEncoding: base64 }
-              pagesBase64:
-                type: array
-                maxItems: 50
-                description: Optionale PNG-Seitenvorschauen, nur für PDF. Ohne Vorschau zeigt die Fallakte das Original im Browser.
-                items: { type: string, contentEncoding: base64 }
-              category:
-                enum: [ORDER, MEDICAL, CARE, PROOF, OTHER]
-                description: Auftrag/Antrag, ärztliche Unterlagen, Pflege, Bescheide und Nachweise, Sonstiges
-              issuedOn: { type: string, format: date, description: Ausstellungsdatum des Dokuments }
-              references:
-                type: array
-                description: Herkunft einzelner Angaben – Feld-ID des Regelwerks und Seite im Dokument
-                items:
-                  type: object
-                  additionalProperties: false
-                  required: [field, page]
-                  properties:
-                    field: { type: string, pattern: '^[a-z][a-z0-9_]{0,63}$' }
-                    page: { type: integer, minimum: 1 }
+              field: { type: string, pattern: '^[a-z][a-z0-9_]{0,63}$' }
+              page: { type: integer, minimum: 1 }
     CaseInput:
       type: object
       required: [formatVersion, assessmentDate, facts]
