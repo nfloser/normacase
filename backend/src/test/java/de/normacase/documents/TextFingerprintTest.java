@@ -78,11 +78,11 @@ public class TextFingerprintTest {
     @Test
     void triageNamesTheEarlierVersionButKeepsTheLevel() {
         var result = DossierTriage.triage(List.of(
-                doc("vorlaeufig", "AD010103", "2026-09-11", "sha256:a", VORLAEUFIG),
-                doc("endgueltig", "AD010103", "2026-09-12", "sha256:b", BERICHT),
-                doc("pflege", "VL160105", "2026-09-12", "sha256:c", ANDERS),
-                doc("anderer-typ", "VL160105", "2026-09-13", "sha256:d", BERICHT),
-                doc("kopie", "AD010103", "2026-09-12", "sha256:b", BERICHT)),
+                doc("vorlaeufig", "AD010103", "2026-04-05", "sha256:a", VORLAEUFIG),
+                doc("endgueltig", "AD010103", "2026-04-06", "sha256:b", BERICHT),
+                doc("pflege", "VL160105", "2026-04-06", "sha256:c", ANDERS),
+                doc("anderer-typ", "VL160105", "2026-04-06", "sha256:d", BERICHT),
+                doc("kopie", "AD010103", "2026-04-06", "sha256:b", BERICHT)),
                 StatementCheckTest.ORDER, StatementCheckTest.PROFILE, ZoneId.of("Europe/Berlin"));
         Map<String, Entry> byId = result.entries().stream().collect(Collectors.toMap(Entry::documentId, Function.identity()));
         assertThat(byId.get("endgueltig").similarTo()).isEqualTo("vorlaeufig");
