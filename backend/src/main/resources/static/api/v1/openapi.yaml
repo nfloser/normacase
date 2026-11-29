@@ -196,7 +196,7 @@ paths:
       parameters:
         - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
       responses:
-        '200': { description: Fallakte }
+        '200': { description: 'Fallakte; hasOrder sagt, ob ein Auftrag zur Akte vorliegt (dann gibt es eine Stellungnahme), actions enthält completeStatement, solange sie abgeschlossen werden kann' }
         '404': { $ref: '#/components/responses/Problem' }
   /api/v1/processes/{id}/dossier:
     get:
