@@ -192,7 +192,7 @@ class DossierIntegrationTest {
                 .andExpect(jsonPath("$.entries[?(@.documentId == 'endgueltig')].similarTo").value("vorlaeufig"))
                 .andExpect(jsonPath("$.entries[?(@.documentId == 'endgueltig')].level").value("QUESTION"))
                 .andExpect(jsonPath("$.entries[?(@.documentId == 'kurz')].similarTo").value(org.hamcrest.Matchers.contains((Object) null)));
-        assertThat(jdbc.sql("select count(*) from documents.document where process_id = cast(:id as uuid) and text_fingerprint is not null")
+        assertThat(jdbc.sql("select count(*) from documents.document where process_id = cast(:id as uuid) and text_shingles is not null")
                 .param("id", id).query(Integer.class).single()).isEqualTo(2);
     }
 }
