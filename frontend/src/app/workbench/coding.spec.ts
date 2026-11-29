@@ -87,6 +87,36 @@ describe('CodingView', () => {
     ]);
   });
 
+  it('tauscht Haupt- und Nebendiagnose in einem Schritt und nimmt den Tausch ganz zurück', () => {
+    const { fixture, el, http } = render();
+    const n39 = Array.from(el.querySelectorAll('tbody[data-target=SECONDARY_DIAGNOSIS] tr')).find((r) => r.textContent!.includes('N39.0'))!;
+    Array.from(n39.querySelectorAll<HTMLButtonElement>('button')).find((b) => b.textContent === 'Als Hauptdiagnose')!.click();
+    const swap = [
+      { kind: 'REPLACE', target: 'MAIN_DIAGNOSIS', fromCode: 'M16.1', toCode: 'N39.0' },
+      { kind: 'REPLACE', target: 'SECONDARY_DIAGNOSIS', fromCode: 'N39.0', toCode: 'M16.1' },
+    ] as const;
+    expect(http.expectOne('/api/v1/processes/p-1/coding/changes').request.body.changes).toEqual(swap);
+    // Ersetzen der Hauptdiagnose durch eine vorhandene Nebendiagnose ergibt denselben Tausch.
+    const main = el.querySelector('tbody[data-target=MAIN_DIAGNOSIS] tr')!;
+    (main.querySelector('button') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    const input = el.querySelector<HTMLInputElement>('#coding-main_diagnosis-M16\\.1')!;
+    input.value = 'n39.0';
+    input.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    el.querySelector<HTMLFormElement>('.coding-editor')!.dispatchEvent(new Event('submit'));
+    const req = http.expectOne('/api/v1/processes/p-1/coding/changes');
+    expect(req.request.body.changes).toEqual(swap);
+    req.flush(base({ changes: [...swap], assessor: { mainDiagnosis: 'N39.0', secondaryDiagnoses: ['M16.1', 'T84.5'], procedures: ['5-820.00'],
+      grouping: { status: 'UNKNOWN', drg: null, label: null, relativeWeight: null, amount: null } }, impact: null }));
+    fixture.detectChanges();
+    expect(Array.from(el.querySelectorAll('.coding-tag')).map((t) => t.textContent)).toEqual(['getauscht', 'getauscht']);
+    // Kein zweiter Tausch, solange die Hauptdiagnose geändert ist.
+    expect(Array.from(el.querySelectorAll('.coding-table button')).map((b) => b.textContent)).not.toContain('Als Hauptdiagnose');
+    el.querySelector<HTMLButtonElement>('tbody[data-target=SECONDARY_DIAGNOSIS] tr[data-kind=REPLACE] button')!.click();
+    expect(http.expectOne('/api/v1/processes/p-1/coding/changes').request.body.changes).toEqual([]);
+  });
+
   it('zeigt die Meldung des Servers, wenn eine Änderung nicht passt, und behält den Stand', () => {
     const { fixture, el, http } = render();
     Array.from(el.querySelectorAll<HTMLButtonElement>('tbody[data-target=PROCEDURE] button')).find((b) => b.textContent!.includes('Hinzufügen'))!.click();
