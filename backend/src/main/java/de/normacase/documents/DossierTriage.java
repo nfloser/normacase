@@ -199,32 +199,11 @@ public final class DossierTriage {
         return new Result(entries, counts, requests, questionStatus);
     }
 
-    /**
-     * Fast gleiche Dokumente: gleiche Klasse (oder beide ohne), beide mit Fingerabdruck, mindestens
-     * {@link TextFingerprint#MIN_EQUAL} von 64 gleichen Werten. Bezug ist das früheste solche Dokument in zeitlicher
-     * Reihenfolge, das selbst keine exakte Dublette ist. Paarweiser Vergleich je Klasse; bei 5.000 Dokumenten einer
-     * Klasse sind das gut zwölf Millionen Vergleiche von je 64 Werten, gut eine Sekunde.
-     */
+    /** Fast gleiche Dokumente nach {@link TextFingerprint}; exakte Dubletten sind schon zugeordnet und zählen nicht mit. */
     private static Map<String, String> similar(List<DocumentInfo> chronological, Map<String, String> duplicateOf) {
-        Map<String, List<DocumentInfo>> byClass = new LinkedHashMap<>();
-        for (DocumentInfo d : chronological) {
-            if (d.textFingerprint() != null && !duplicateOf.containsKey(d.id())) {
-                byClass.computeIfAbsent(String.valueOf(d.documentClass()), k -> new ArrayList<>()).add(d);
-            }
-        }
-        Map<String, String> result = new HashMap<>();
-        for (List<DocumentInfo> docs : byClass.values()) {
-            for (int i = 1; i < docs.size(); i++) {
-                long[] f = docs.get(i).textFingerprint();
-                for (int j = 0; j < i; j++) {
-                    if (TextFingerprint.similar(f, docs.get(j).textFingerprint())) {
-                        result.put(docs.get(i).id(), docs.get(j).id());
-                        break;
-                    }
-                }
-            }
-        }
-        return result;
+        List<TextFingerprint.Doc> docs = chronological.stream().filter(d -> !duplicateOf.containsKey(d.id()))
+                .map(d -> new TextFingerprint.Doc(d.id(), d.documentClass(), d.textShingles())).toList();
+        return TextFingerprint.similar(docs);
     }
 
     private static List<String> topicClasses(DossierProfile profile, String topic) {
