@@ -78,9 +78,11 @@
       }
     }
     @case ('statement') {
-      <div class="split-reader"><nc-pdf-reader [processId]="d.processId" [documents]="d.documents" [target]="readerTarget()" (position)="readerPosition.set($event)" /></div>
-      <div class="split-questions"><nc-statement [processId]="d.processId" [documents]="d.documents" [position]="readerPosition()" [state]="d.state"
-        (openEvidence)="showEvidence($event)" (status)="statementStatus.set($event)" /></div>
+      <div class="statement-layout">
+        <div class="split-reader"><nc-pdf-reader [processId]="d.processId" [documents]="d.documents" [target]="readerTarget()" (position)="readerPosition.set($event)" /></div>
+        <div class="split-questions"><nc-statement [processId]="d.processId" [documents]="d.documents" [position]="readerPosition()" [state]="d.state"
+          (openEvidence)="showEvidence($event)" (status)="statementStatus.set($event)" /></div>
+      </div>
     }
     @case ('dossier') {
       <nc-dossier [processId]="d.processId" [documents]="d.documents" (openDocument)="openFromDossier($event)" />
