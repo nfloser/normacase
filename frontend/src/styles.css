@@ -744,3 +744,35 @@ details.raw pre { margin: 0; max-height: 340px; overflow: auto; padding: .7rem; 
 .statement-evidence-list { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: .35rem; }
 .statement-evidence-list .chip-button { display: inline-flex; align-items: center; gap: .1rem; padding: 0 .1rem 0 .55rem; border: 1px solid var(--nc-border); border-radius: 999px; background: var(--nc-muted-bg); }
 .statement-evidence-list .icon-button { min-width: 24px; height: 24px; font-size: .9rem; }
+
+/* Kodiervergleich: Krankenhaus | Medizinischer Dienst, Auswirkung oben. */
+.coding { border: 1px solid var(--nc-border); border-radius: var(--nc-radius); padding: .7rem .9rem; }
+.coding-head { display: flex; gap: .6rem; align-items: center; justify-content: space-between; }
+.coding-head h3 { margin: 0; }
+.coding-synthetic { background: var(--nc-warn-bg); color: var(--nc-warn); }
+.coding-impact { display: grid; grid-template-columns: 1fr 1fr auto; gap: .6rem; align-items: stretch; }
+.coding-side { display: grid; gap: .1rem; align-content: start; padding: .5rem .65rem; border-radius: var(--nc-radius); background: var(--nc-muted-bg); }
+.coding-side[data-changed='true'] { box-shadow: inset 3px 0 0 var(--nc-accent); }
+.coding-side small { color: var(--nc-text-2); font-weight: 600; }
+.coding-side strong { font-size: 1.05rem; }
+.coding-delta { display: grid; align-content: center; justify-items: end; padding: .5rem .65rem; border-radius: var(--nc-radius); white-space: nowrap; }
+.coding-delta[data-direction='down'] { background: var(--nc-bad-bg); color: var(--nc-bad); }
+.coding-delta[data-direction='up'] { background: var(--nc-good-bg); color: var(--nc-good); }
+.coding-delta[data-direction='none'] { background: var(--nc-muted-bg); color: var(--nc-text-2); }
+@container (max-width: 520px) { .coding-impact { grid-template-columns: 1fr; } .coding-delta { justify-items: start; } }
+.coding-table th[scope='row'] { width: 8.5rem; vertical-align: top; }
+.coding-table tbody + tbody { border-top: 2px solid var(--nc-border); }
+.coding-table tr[data-kind='REPLACE'] td:nth-child(3), .coding-table tr[data-kind='ADD'] td:nth-child(3) { background: var(--nc-accent-soft); }
+.coding-table tr[data-kind='REMOVE'] td:nth-child(3) { background: var(--nc-bad-bg); }
+.coding-removed { text-decoration: line-through; color: var(--nc-text-2); }
+.coding-tag { margin-left: .45rem; font-size: .75rem; font-weight: 600; color: var(--nc-text-2); }
+.coding-tag[data-kind='REMOVE'] { color: var(--nc-bad); }
+.coding-actions { white-space: nowrap; text-align: right; }
+.coding-actions .link + .link { margin-left: .6rem; }
+.coding-add-row td, .coding-add-row th { border-bottom: none; }
+.coding-editor { display: flex; gap: .35rem; align-items: center; flex-wrap: wrap; }
+.coding-editor input { width: 9rem; text-transform: uppercase; }
+.coding .error-text { margin: 0; color: var(--nc-bad); font-size: .85rem; }
+.statement-layout > .split-questions { container-type: inline-size; }
+.split-questions > nc-coding { display: block; padding: 1rem 1rem 0; }
+.split-questions > nc-coding:empty { display: none; }

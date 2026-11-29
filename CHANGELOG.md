@@ -24,6 +24,14 @@
 - Rückgabe an das Fachsystem enthält die Antworten; gelöscht wird mit der Quittung
 - `GET /api/v1/processes/{id}/statement`, `PUT …/statement/questions/{questionId}`, `POST …/statement/completion`
 
+**Kodiervergleich**
+- Kodierung des Krankenhauses im Auftrag (`order.hospitalCoding`): abgerechnete DRG, Haupt- und Nebendiagnosen, Prozeduren; Prüfung nur im Format
+- Änderungen des Gutachters getrennt als Ersetzen, Hinzufügen, Streichen; die Kodierung des MD folgt daraus, Unstimmiges wird abgelehnt
+- Schnittstelle `Grouper` (Modul `grouping`), mitgeliefert nur ein synthetischer Stub mit erfundenen Werten; Unbekanntes heißt „nicht gruppierbar“
+- Gegenüberstellung Krankenhaus | MD mit DRG, Relativgewicht, Betrag und Differenz im Reiter Stellungnahme
+- Änderungen gehen mit der Stellungnahme zurück; `GET /api/v1/processes/{id}/coding`, `PUT …/coding/changes`
+- Vorführfälle DRG-2026-300214 und DRG-2026-300417 mit Kodierung
+
 **Übersicht**
 - Fachbereiche als Kacheln: offene Vorgänge je Arbeitsliste, Prüfstand des Regelwerks oder Aktenprofils; ein Klick öffnet den Bereich gefiltert
 - Spalte „Auftrag“ nennt bei Vorgängen mit Auftrag das Aktenprofil

@@ -284,9 +284,26 @@ test('Stellungnahme: offene Angaben laufend sehen, Beleg aus dem Leser, abschlie
   const complete = file.locator('.next-step').getByRole('button', { name: /Stellungnahme abschließen/ });
   await expect(complete).toBeDisabled();
 
+  // Kodiervergleich: T84.5 streichen; der synthetische Grouper zeigt die Auswirkung.
+  const coding = file.locator('.coding');
+  await expect(coding.locator('.coding-synthetic')).toContainText('erfundene Werte');
+  await expect(coding.locator('.coding-side[data-side=hospital]')).toContainText('SYN-I11');
+  await expect(coding.locator('.coding-delta')).toContainText('Keine Auswirkung');
+  await coding.locator('tbody[data-target=SECONDARY_DIAGNOSIS] tr').filter({ hasText: 'T84.5' }).getByRole('button', { name: 'Streichen' }).click();
+  await expect(coding.locator('.coding-side[data-side=assessor]')).toContainText('SYN-I12');
+  await expect(coding.locator('.coding-delta')).toContainText('−1.880,00 €');
+  await expect(coding.locator('tr[data-kind=REMOVE]')).toContainText('gestrichen');
+  // Ersetzen ist etwas anderes als Hinzufügen: unbekannte Kombination, keine Schätzung.
+  await coding.locator('tbody[data-target=PROCEDURE]').getByRole('button', { name: /Hinzufügen/ }).click();
+  await coding.locator('#coding-procedure-new').fill('8-930');
+  await coding.getByRole('button', { name: 'Übernehmen' }).click();
+  await expect(coding.locator('.coding-side[data-side=assessor]')).toContainText('Nicht gruppierbar');
+  await coding.locator('tbody[data-target=PROCEDURE] tr[data-kind=ADD]').getByRole('button', { name: 'Rückgängig' }).click();
+  await expect(coding.locator('.coding-side[data-side=assessor]')).toContainText('SYN-I12');
+
   const q1 = file.locator('.statement-question[data-question="01"]');
-  await q1.getByLabel('Angaben des Krankenhauses bestätigt').check();
-  await q1.locator('textarea').fill('Hauptdiagnose laut Entlassungsbericht korrekt kodiert.');
+  await q1.getByLabel('Angaben des Krankenhauses nicht bestätigt').check();
+  await q1.locator('textarea').fill('T84.5 ist im Entlassungsbericht nicht belegt; nur Harnwegsinfekt (N39.0).');
   await q1.locator('textarea').blur();
   await expect(status).toContainText('Frage 01 Beleg aus der Akte fehlt');
   // Ein Klick auf den offenen Punkt springt zum Feld.
@@ -304,7 +321,7 @@ test('Stellungnahme: offene Angaben laufend sehen, Beleg aus dem Leser, abschlie
   await q2.locator('textarea').blur();
   await expect(status).toContainText('Vollständig');
   await expect(q2.locator('.statement-save')).toContainText('Gespeichert');
-  await expect(new AxeBuilder({ page }).include('.statement').analyze().then((r) => r.violations)).resolves.toEqual([]);
+  await expect(new AxeBuilder({ page }).include('.statement').include('.coding').analyze().then((r) => r.violations)).resolves.toEqual([]);
 
   await complete.click();
   await expect(page.locator('.toast')).toContainText('Stellungnahme abgeschlossen');
@@ -315,6 +332,7 @@ test('Stellungnahme: offene Angaben laufend sehen, Beleg aus dem Leser, abschlie
   await page.locator('.case-table tbody tr').filter({ hasText: 'DRG-2026-300214' }).click();
   await file.getByRole('tab', { name: /Stellungnahme/ }).click();
   await expect(file.locator('.statement-status')).toContainText('kann nicht geändert werden');
+  await expect(file.locator('.coding .coding-table button')).toHaveCount(0);
   await file.getByRole('button', { name: /Freigeben/ }).click();
   await expect(page.locator('.toast')).toContainText('Abholung');
 
@@ -324,7 +342,9 @@ test('Stellungnahme: offene Angaben laufend sehen, Beleg aus dem Leser, abschlie
   const messages = await request.get('/api/v1/outbound', { headers: { Authorization: `Bearer ${token}` } }).then((r) => r.json());
   const message = messages.find((m: { externalReference: { caseId: string } }) => m.externalReference.caseId === 'DRG-2026-300214');
   expect(message.result.confirmedBy).toBe('gutachterin.a');
-  expect(message.result.statement.answers.map((a: { finding: string }) => a.finding)).toEqual(['BESTAETIGT', 'NICHT_BEURTEILBAR']);
+  expect(message.result.statement.answers.map((a: { finding: string }) => a.finding)).toEqual(['NICHT_BESTAETIGT', 'NICHT_BEURTEILBAR']);
+  expect(message.result.statement.coding.changes).toEqual([{ kind: 'REMOVE', target: 'SECONDARY_DIAGNOSIS', fromCode: 'T84.5', toCode: null }]);
+  expect(message.result.statement.coding.assessorDrg).toBe('SYN-I12');
   expect(message.result.statement.answers[0].evidence).toEqual([{ documentId: 'entlassung', page: 1 }]);
   await logout(page);
 });
