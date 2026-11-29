@@ -721,7 +721,8 @@ details.raw pre { margin: 0; max-height: 340px; overflow: auto; padding: .7rem; 
 .statement-issues { list-style: none; margin: 0; padding: 0; display: grid; gap: .2rem; font-size: .88rem; max-height: 10rem; overflow: auto; }
 .statement-issues li[data-severity='BLOCKING'] .link { color: var(--nc-bad); }
 .statement-issues li[data-severity='HINT'] .link { color: var(--nc-text-2); }
-.statement-issues .link { text-align: left; font-weight: 400; }
+.statement-issues .link { text-align: left; font-weight: 400; text-decoration: none; }
+.statement-issues .link:hover:not(:disabled) { text-decoration: underline; }
 .statement-issues .link:disabled { text-decoration: none; cursor: default; }
 .statement-issue-where { font-weight: 600; margin-right: .35rem; }
 .statement-question { border: 1px solid var(--nc-border); border-radius: var(--nc-radius); padding: .7rem .9rem; }

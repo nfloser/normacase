@@ -168,6 +168,15 @@ export class CaseFile {
     this.readerTarget.set({ documentId: target.documentId, page: target.page, seq: (this.readerTarget()?.seq ?? 0) + 1 });
   }
 
+  /** Ohne bekannten Stand erst die Stellungnahme zeigen; dort steht, was noch fehlt. */
+  protected completeStatement(): void {
+    if (this.statementStatus() === null) {
+      this.select('statement');
+      return;
+    }
+    this.act.emit({ kind: 'completeStatement' });
+  }
+
   /** Beleg aus der Stellungnahme: im Leser daneben öffnen. */
   protected showEvidence(target: { documentId: string; page: number }): void {
     this.readerTarget.set({ documentId: target.documentId, page: target.page, seq: (this.readerTarget()?.seq ?? 0) + 1 });

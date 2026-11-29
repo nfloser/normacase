@@ -48,6 +48,15 @@ describe('CaseFile', () => {
     fixture.detectChanges();
     const complete = () => Array.from(el.querySelectorAll<HTMLButtonElement>('.next-step button')).find((b) => b.textContent!.includes('Stellungnahme abschließen'))!;
     expect(complete().disabled).toBe(true);
+    // Ohne bekannten Stand führt der Knopf zur Stellungnahme statt sofort abzuschließen.
+    fixture.componentInstance['statementStatus'].set(null);
+    el.querySelectorAll<HTMLButtonElement>('.tab')[0].click();
+    fixture.detectChanges();
+    complete().click();
+    fixture.detectChanges();
+    expect(el.querySelector('.tab[aria-selected="true"]')!.textContent).toContain('Stellungnahme');
+    expect(actions).toEqual([]);
+    http.match('/api/v1/processes/a/statement');
     fixture.componentInstance['statementStatus'].set({ complete: true, blocking: 0 });
     fixture.detectChanges();
     complete().click();

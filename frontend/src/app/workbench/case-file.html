@@ -15,7 +15,7 @@
   <div><strong>{{ t.nextStep }}</strong><p>{{ t.steps[step()] }}</p></div>
   <div class="next-step-actions">
     @if (can('completeStatement')) {
-      <button type="button" class="button primary" [disabled]="busy() || statementStatus()?.complete === false" (click)="act.emit({ kind: 'completeStatement' })"
+      <button type="button" class="button primary" [disabled]="busy() || statementStatus()?.complete === false" (click)="completeStatement()"
         [attr.title]="statementStatus()?.complete === false ? de.statement.open(statementStatus()!.blocking) : null">✓ {{ t.completeStatement }}</button>
     }
     @if (can('clarify')) { <button type="button" class="button" [class.primary]="step() === 'clarify'" [disabled]="busy()" (click)="startClarify()">{{ t.clarify }}</button> }
