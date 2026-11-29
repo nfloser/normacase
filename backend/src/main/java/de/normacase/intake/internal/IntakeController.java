@@ -6,6 +6,7 @@ import de.normacase.common.InvalidDocumentException;
 import de.normacase.common.Problems;
 import de.normacase.common.StrictJson;
 import de.normacase.common.StrictJson.Obj;
+import de.normacase.documents.DocumentStore;
 import de.normacase.documents.DocumentStore.DossierOrder;
 import de.normacase.documents.DocumentStore.IncomingDocument;
 import de.normacase.documents.DocumentStore.Question;
@@ -249,7 +250,7 @@ class IntakeController {
 
     /** Auftrag zur Akte: Aktenprofil, Bezugszeitraum, Fragen mit Prüfgegenstand, angeforderte Unterlagen. */
     static DossierOrder order(Obj o) {
-        o.allow(Set.of("profile", "period", "questions", "requestedDocuments"));
+        o.allow(Set.of("profile", "period", "questions", "requestedDocuments", "hospitalCoding"));
         Obj period = o.optObject("period");
         if (period != null) {
             period.allow(Set.of("from", "to"));
@@ -263,7 +264,25 @@ class IntakeController {
                 o.list("requestedDocuments", (n, p) -> {
                     Obj r = Obj.of(n, p).allow(Set.of("documentClass", "requestedOn", "dueOn"));
                     return new RequestedDocument(r.string("documentClass"), r.optDate("requestedOn"), r.optDate("dueOn"));
-                }));
+                }),
+                hospitalCoding(o.optObject("hospitalCoding")));
+    }
+
+    /** Kodierung des Krankenhauses: abgerechnete DRG, Haupt- und Nebendiagnosen (ICD-10-GM), Prozeduren (OPS). */
+    static DocumentStore.HospitalCoding hospitalCoding(Obj o) {
+        if (o == null) {
+            return null;
+        }
+        o.allow(Set.of("billedDrg", "mainDiagnosis", "secondaryDiagnoses", "procedures"));
+        return new DocumentStore.HospitalCoding(o.optString("billedDrg"), o.string("mainDiagnosis"),
+                o.list("secondaryDiagnoses", IntakeController::code), o.list("procedures", IntakeController::code));
+    }
+
+    private static String code(tools.jackson.databind.JsonNode n, String path) {
+        if (n == null || !n.isString()) {
+            throw new InvalidDocumentException(path, "Text erwartet");
+        }
+        return n.stringValue();
     }
 
     private static byte[] base64(String value, String path) {

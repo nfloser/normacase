@@ -1,6 +1,8 @@
 package de.normacase.documents.internal;
 
 import de.normacase.documents.DocumentStore;
+import de.normacase.documents.CodingChange;
+import de.normacase.documents.CodingChanges;
 import de.normacase.documents.DocumentStore.Answer;
 import de.normacase.documents.DocumentStore.Evidence;
 import de.normacase.documents.DocumentStore.Reference;
@@ -287,6 +289,53 @@ class JdbcDocumentStore implements DocumentStore {
                     .param("req", r.requestedOn() == null ? null : java.sql.Date.valueOf(r.requestedOn()))
                     .param("due", r.dueOn() == null ? null : java.sql.Date.valueOf(r.dueOn())).update();
         }
+        HospitalCoding coding = order.hospitalCoding();
+        if (coding != null) {
+            jdbc.sql("""
+                    insert into documents.hospital_coding (process_id, billed_drg, main_diagnosis)
+                    values (:p, :drg, :main)""")
+                    .param("p", processId).param("drg", coding.billedDrg()).param("main", coding.mainDiagnosis()).update();
+            insertCodes(processId, "SECONDARY_DIAGNOSIS", coding.secondaryDiagnoses());
+            insertCodes(processId, "PROCEDURE", coding.procedures());
+        }
+    }
+
+    private void insertCodes(UUID processId, String target, List<String> codes) {
+        for (int i = 0; i < codes.size(); i++) {
+            jdbc.sql("""
+                    insert into documents.hospital_code (process_id, target, position, code)
+                    values (:p, :t, :pos, :code)""")
+                    .param("p", processId).param("t", target).param("pos", i + 1).param("code", codes.get(i)).update();
+        }
+    }
+
+    @Override
+    public void saveCodingChanges(UUID processId, List<CodingChange> changes, String updatedBy, Instant updatedAt) {
+        HospitalCoding hospital = order(processId).map(DossierOrder::hospitalCoding)
+                .orElseThrow(() -> new InvalidDocumentContentException("coding", "Keine Kodierung im Auftrag"));
+        CodingChanges.apply(hospital, changes);
+        jdbc.sql("delete from documents.coding_change where process_id = :p").param("p", processId).update();
+        for (int i = 0; i < changes.size(); i++) {
+            CodingChange c = changes.get(i);
+            jdbc.sql("""
+                    insert into documents.coding_change (process_id, position, kind, target, from_code, to_code,
+                        updated_by, updated_at)
+                    values (:p, :pos, :kind, :target, :from, :to, :by, :at)""")
+                    .param("p", processId).param("pos", i + 1).param("kind", c.kind().name())
+                    .param("target", c.target().name()).param("from", c.fromCode()).param("to", c.toCode())
+                    .param("by", updatedBy).param("at", Timestamp.from(updatedAt)).update();
+        }
+    }
+
+    @Override
+    public List<CodingChange> codingChanges(UUID processId) {
+        return jdbc.sql("""
+                select kind, target, from_code, to_code from documents.coding_change where process_id = :p
+                order by position""")
+                .param("p", processId)
+                .query((rs, n) -> new CodingChange(CodingChange.Kind.valueOf(rs.getString(1)),
+                        CodingChange.Target.valueOf(rs.getString(2)), rs.getString(3), rs.getString(4)))
+                .list();
     }
 
     static void validateOrder(DossierOrder order) {
@@ -320,6 +369,9 @@ class JdbcDocumentStore implements DocumentStore {
                 throw new InvalidDocumentContentException(r.documentClass(), "Frist liegt vor der Anforderung");
             }
         }
+        if (order.hospitalCoding() != null) {
+            CodingChanges.validate(order.hospitalCoding());
+        }
     }
 
     @Override
@@ -339,7 +391,18 @@ class JdbcDocumentStore implements DocumentStore {
                 .param("p", processId)
                 .query((rs, n) -> new RequestedDocument(rs.getString(1), date(rs.getDate(2)), date(rs.getDate(3)))).list();
         Object[] h = head.get();
-        return Optional.of(new DossierOrder((String) h[0], (java.time.LocalDate) h[1], (java.time.LocalDate) h[2], questions, requested));
+        HospitalCoding coding = jdbc.sql("select billed_drg, main_diagnosis from documents.hospital_coding where process_id = :p")
+                .param("p", processId)
+                .query((rs, n) -> new HospitalCoding(rs.getString(1), rs.getString(2), codes(processId, "SECONDARY_DIAGNOSIS"),
+                        codes(processId, "PROCEDURE")))
+                .optional().orElse(null);
+        return Optional.of(new DossierOrder((String) h[0], (java.time.LocalDate) h[1], (java.time.LocalDate) h[2], questions,
+                requested, coding));
+    }
+
+    private List<String> codes(UUID processId, String target) {
+        return jdbc.sql("select code from documents.hospital_code where process_id = :p and target = :t order by position")
+                .param("p", processId).param("t", target).query(String.class).list();
     }
 
     @Override

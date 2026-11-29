@@ -109,12 +109,33 @@ public interface DocumentStore {
      * Prüfgegenstand ({@code topic}) aus diesem Profil.
      */
     record DossierOrder(String profileId, LocalDate periodFrom, LocalDate periodTo, List<Question> questions,
-            List<RequestedDocument> requestedDocuments) {
+            List<RequestedDocument> requestedDocuments, HospitalCoding hospitalCoding) {
         public DossierOrder {
             questions = List.copyOf(questions);
             requestedDocuments = List.copyOf(requestedDocuments);
         }
+
+        public DossierOrder(String profileId, LocalDate periodFrom, LocalDate periodTo, List<Question> questions,
+                List<RequestedDocument> requestedDocuments) {
+            this(profileId, periodFrom, periodTo, questions, requestedDocuments, null);
+        }
     }
+
+    /**
+     * Kodierung, wie das Krankenhaus abgerechnet hat. {@code billedDrg} ist die abgerechnete DRG, so wie das Fachsystem
+     * sie übermittelt; NormaCase prüft nur ihr Format.
+     */
+    record HospitalCoding(String billedDrg, String mainDiagnosis, List<String> secondaryDiagnoses, List<String> procedures) {
+        public HospitalCoding {
+            secondaryDiagnoses = List.copyOf(secondaryDiagnoses);
+            procedures = List.copyOf(procedures);
+        }
+    }
+
+    /** Änderungen des Gutachters an der Kodierung; ersetzt die bisherige Liste. Nur mit Kodierung im Auftrag. */
+    void saveCodingChanges(UUID processId, List<CodingChange> changes, String updatedBy, Instant updatedAt);
+
+    List<CodingChange> codingChanges(UUID processId);
 
     record Question(String id, String topic, String text) {
     }
