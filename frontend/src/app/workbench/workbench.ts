@@ -531,7 +531,8 @@ export class Workbench {
       action.kind === 'confirm' ? this.api.confirm(id)
         : action.kind === 'approve' ? this.api.approve(id)
           : action.kind === 'reject' ? this.api.reject(id, action.reason)
-            : this.api.clarify(id, action.caseInputJson);
+            : action.kind === 'completeStatement' ? this.api.completeStatement(id)
+              : this.api.clarify(id, action.caseInputJson);
     this.busy.set(true);
     call.pipe(takeUntilDestroyed(this.destroy)).subscribe({
       next: () => {

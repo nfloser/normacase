@@ -65,6 +65,14 @@ Die Sichtung wertet keine Inhalte aus. Fast gleiche Dokumente (andere Fassung, e
 
 **Volltextsuche.** `GET /api/v1/processes/{id}/dossier/search?q=` sucht über den Text der Seiten mit deutschen Wortstämmen (PostgreSQL `websearch_to_tsquery`, GIN-Index) und liefert höchstens 50 Fundstellen mit Ausschnitt, Dokument und Seite. Text kommt bei Textdokumenten aus dem Inhalt, bei PDF und Scans aus `textPages`, die das Fachsystem mitliefert (etwa aus der Texterkennung seines Scanners). NormaCase erkennt Text selbst noch nicht: eine eigene OCR braucht ein Modell, Rechenzeit je Seite und eine Prüfung der Erkennungsqualität, die zuerst mit echten Akten zu klären ist. Der Suchbegriff wird weder gespeichert noch protokolliert. Die Suche ordnet oder bewertet nichts, sie findet nur.
 
+### Stellungnahme je Frage
+
+Vorgänge mit Auftrag, aber ohne Regelwerk (etwa die DRG-Prüfung) enden nicht in einer Bewertung, sondern in der Stellungnahme des Gutachters. Je Frage des Auftrags gibt es ein Ergebnis, eine Stellungnahme als Text und Belege (Dokument und Blatt der Akte). Welche Ergebnisse es gibt, steht als `findings` im Aktenprofil, zusammen mit zwei Bedingungen: `requiresEvidence` (ohne Beleg nicht abschließbar) und `onlyWhenDocumentsMissing` (nur wählbar, wenn für den Prüfgegenstand der Frage Unterlagen fehlen).
+
+`StatementCheck` im Modul `documents` prüft bei jeder Änderung, ob die Stellungnahme vollständig und stimmig ist, und gibt die Punkte als Codes zurück: blockierend (Ergebnis, Stellungnahme oder Beleg fehlt; Ergebnis passt nicht zum Stand der Unterlagen) oder als Hinweis (für die Frage fehlen Unterlagen, Beleg außerhalb des Zeitraums oder Dublette, angeforderte Unterlagen fehlen). Die Prüfung liest keinen Text und entscheidet nichts; sie verhindert nur das Abschließen, solange blockierende Punkte offen sind. Die Oberfläche zeigt sie laufend und springt per Klick zum Feld, statt erst beim Abschließen pauschal „weitere Angaben erforderlich“ zu melden.
+
+`PUT /api/v1/processes/{id}/statement/questions/{questionId}` speichert eine Antwort und liefert den neuen Stand. `POST …/statement/completion` schließt ab und führt den Vorgang in die Vier-Augen-Freigabe; wer abschließt, gilt als bestätigende Person. Zurückweisen führt zurück in die Unterlagensichtung, wo die Antworten wieder änderbar sind. Nach der Freigabe enthält das Ergebnis für das Fachsystem unter `statement` die Antworten mit Ergebnis-ID, Text und Belegen.
+
 ## 4. Schnittstellen
 
 - **REST, versioniert** unter `/api/v1`. Vertrag als OpenAPI-Datei im Repository (`backend/src/main/resources/openapi/`), Abgleich zwischen Vertrag und Implementierung im Test.

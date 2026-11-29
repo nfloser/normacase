@@ -14,6 +14,10 @@
 <section class="next-step" [attr.data-step]="step() === 'approve' ? 'dispatch' : step() === 'closed' || step() === 'dispatched' ? 'complete' : step() === 'technical' || step() === 'technicalFixable' ? 'technical' : step() === 'documents' ? 'documents' : 'confirm'" [attr.aria-label]="t.nextStep">
   <div><strong>{{ t.nextStep }}</strong><p>{{ t.steps[step()] }}</p></div>
   <div class="next-step-actions">
+    @if (can('completeStatement')) {
+      <button type="button" class="button primary" [disabled]="busy() || statementStatus()?.complete === false" (click)="act.emit({ kind: 'completeStatement' })"
+        [attr.title]="statementStatus()?.complete === false ? de.statement.open(statementStatus()!.blocking) : null">✓ {{ t.completeStatement }}</button>
+    }
     @if (can('clarify')) { <button type="button" class="button" [class.primary]="step() === 'clarify'" [disabled]="busy()" (click)="startClarify()">{{ t.clarify }}</button> }
     @if (can('confirm')) { <button type="button" class="button primary" [disabled]="busy()" (click)="act.emit({ kind: 'confirm' })">✓ {{ t.confirm }}</button> }
     @if (can('approve')) { <button type="button" class="button primary" [disabled]="busy()" (click)="act.emit({ kind: 'approve' })">✓ {{ t.approve }}</button> }
@@ -31,7 +35,7 @@
 </div>
 
 @let split = wide() && tab() === 'review' && d.documents.length > 0 && !!assessment();
-<div class="tab-panel" role="tabpanel" tabindex="0" [id]="'panel-' + tab()" [attr.aria-labelledby]="'tab-' + tab()" [class.flush]="tab() === 'documents'" [class.split]="split">
+<div class="tab-panel" role="tabpanel" tabindex="0" [id]="'panel-' + tab()" [attr.aria-labelledby]="'tab-' + tab()" [class.flush]="tab() === 'documents'" [class.split]="split" [class.statement-split]="tab() === 'statement'">
   @switch (tab()) {
     @case ('review') {
       @if (assessment(); as a) {
@@ -72,6 +76,11 @@
       } @else {
         <p class="notice-box" [attr.data-state]="detail().state">{{ noAssessment() }}</p>
       }
+    }
+    @case ('statement') {
+      <div class="split-reader"><nc-pdf-reader [processId]="d.processId" [documents]="d.documents" [target]="readerTarget()" (position)="readerPosition.set($event)" /></div>
+      <div class="split-questions"><nc-statement [processId]="d.processId" [documents]="d.documents" [position]="readerPosition()"
+        (openEvidence)="showEvidence($event)" (status)="statementStatus.set($event)" /></div>
     }
     @case ('dossier') {
       <nc-dossier [processId]="d.processId" [documents]="d.documents" (openDocument)="openFromDossier($event)" />

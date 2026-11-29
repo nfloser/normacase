@@ -229,4 +229,11 @@ test('Screenshots der Aktensichtung', async ({ page }) => {
   file = await open(page, /Unterlagensichtung/, 'DRG-2026-300101');
   await expect(file.locator('.dossier-requests')).toBeVisible();
   await shot(page, 'aktensichtung-angeforderte-unterlagen');
+  await file.getByRole('tab', { name: /Stellungnahme/ }).click();
+  const q = file.locator('.statement-question[data-question="01"]');
+  await q.getByLabel('Angaben des Krankenhauses bestätigt').check();
+  await q.locator('textarea').fill('Aufnahme über die Notaufnahme; laut Entlassungsbericht war die stationäre Überwachung erforderlich.');
+  await q.locator('textarea').blur();
+  await expect(file.locator('.statement-status')).toContainText('Beleg aus der Akte fehlt');
+  await shot(page, 'stellungnahme-offene-angaben');
 });
