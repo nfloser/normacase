@@ -34,27 +34,29 @@ public class TextFingerprintTest {
             Puls im Normbereich, Temperatur unauffällig. Angehörige zu Besuch am Vormittag, Gespräch über Entlassung und
             die geplante Anschlussheilbehandlung.""";
 
+    static TextFingerprint.Doc d(String id, String text) {
+        return new TextFingerprint.Doc(id, "AD010103", TextFingerprint.shingles(text));
+    }
+
+    static final String KOPF = "Klinikum Am Weserbogen fiktiv Musterstraße 1 12345 Musterstadt Telefon 0123 456789 "
+            + "Fiktives Dokument alle Personen und Angaben frei erfunden NormaCase Demonstration ";
+
     @Test
-    void nearlyEqualTextsShareMostValuesDifferentTextsAlmostNone() {
-        long[] a = TextFingerprint.minhash(BERICHT);
-        long[] b = TextFingerprint.minhash(VORLAEUFIG);
-        long[] c = TextFingerprint.minhash(ANDERS);
-        assertThat(TextFingerprint.equal(a, b)).isGreaterThanOrEqualTo(TextFingerprint.MIN_EQUAL);
-        assertThat(TextFingerprint.equal(a, c)).isLessThan(20);
-        assertThat(TextFingerprint.similar(a, b)).isTrue();
-        assertThat(TextFingerprint.similar(a, c)).isFalse();
-        // Groß-/Kleinschreibung, Satzzeichen und Zeilenumbrüche spielen keine Rolle.
-        assertThat(TextFingerprint.minhash(BERICHT.toUpperCase(java.util.Locale.ROOT).replace("\n", "  ").replace(".", " ")))
-                .isEqualTo(a);
+    void versionsAreSimilarOtherTextsAreNot() {
+        assertThat(TextFingerprint.similar(List.of(d("vorlaeufig", VORLAEUFIG), d("endgueltig", BERICHT), d("pflege", ANDERS))))
+                .containsExactly(Map.entry("endgueltig", "vorlaeufig"));
     }
 
     @Test
-    void shortTextsGetNoFingerprintAndValuesAreStable() {
-        assertThat(TextFingerprint.minhash("Seite 2 von 3")).isNull();
-        assertThat(TextFingerprint.minhash(BERICHT)).isEqualTo(TextFingerprint.minhash(BERICHT));
-        long[] a = TextFingerprint.minhash(BERICHT);
-        assertThat(TextFingerprint.fromBytes(TextFingerprint.toBytes(a))).isEqualTo(a);
-        assertThat(TextFingerprint.fromBytes(new byte[3])).isNull();
+    void sharedLetterheadDoesNotMakeDocumentsSimilar() {
+        // Fünf Dokumente mit gleichem Kopf und kurzem, verschiedenem Inhalt: Der Kopf steht in allen und zählt nicht.
+        List<TextFingerprint.Doc> docs = new java.util.ArrayList<>();
+        for (int i = 0; i < 5; i++) {
+            docs.add(d("kurve-" + i, KOPF + "Pflegekurve Tag " + i + " Temperatur 37," + i + " Grad Puls " + (70 + i) + " ruhig geschlafen"));
+        }
+        docs.add(d("vorlaeufig", KOPF + VORLAEUFIG));
+        docs.add(d("endgueltig", KOPF + BERICHT));
+        assertThat(TextFingerprint.similar(docs)).containsExactly(Map.entry("endgueltig", "vorlaeufig"));
     }
 
     @Test
@@ -67,12 +69,24 @@ public class TextFingerprintTest {
             y.append("Uhrzeit ").append(h).append(":00 Temperatur 38,").append((h + 3) % 10).append(" Puls ").append(95 - h)
                     .append(" Blutdruck ").append(140 - h).append(" zu ").append(70 + h).append(" Atmung ").append(18 - h % 4).append('\n');
         }
-        assertThat(TextFingerprint.similar(TextFingerprint.minhash(x.toString()), TextFingerprint.minhash(y.toString()))).isFalse();
+        assertThat(TextFingerprint.similar(List.of(d("x", x.toString()), d("y", y.toString())))).isEmpty();
+    }
+
+    @Test
+    void otherClassShortTextsAndNormalisation() {
+        TextFingerprint.Doc other = new TextFingerprint.Doc("anderer-typ", "VL160105", TextFingerprint.shingles(BERICHT));
+        assertThat(TextFingerprint.similar(List.of(d("vorlaeufig", VORLAEUFIG), other))).isEmpty();
+        assertThat(TextFingerprint.shingles("Seite 2 von 3")).isNull();
+        assertThat(TextFingerprint.shingles(BERICHT.toUpperCase(java.util.Locale.ROOT).replace("\n", "  ").replace(".", " ")))
+                .isEqualTo(TextFingerprint.shingles(BERICHT));
+        int[] a = TextFingerprint.shingles(BERICHT);
+        assertThat(TextFingerprint.fromBytes(TextFingerprint.toBytes(a))).isEqualTo(a);
+        assertThat(TextFingerprint.fromBytes(new byte[3])).isNull();
     }
 
     static DocumentInfo doc(String id, String documentClass, String issued, String sha, String text) {
         return new DocumentInfo(id, id, "text/plain", sha, 100, 1, "MEDICAL", LocalDate.parse(issued), List.of(), documentClass,
-                Instant.parse("2026-10-20T10:00:00Z"), text == null ? null : TextFingerprint.minhash(text));
+                Instant.parse("2026-10-20T10:00:00Z"), text == null ? null : TextFingerprint.shingles(text));
     }
 
     @Test
@@ -81,7 +95,6 @@ public class TextFingerprintTest {
                 doc("vorlaeufig", "AD010103", "2026-04-05", "sha256:a", VORLAEUFIG),
                 doc("endgueltig", "AD010103", "2026-04-06", "sha256:b", BERICHT),
                 doc("pflege", "VL160105", "2026-04-06", "sha256:c", ANDERS),
-                doc("anderer-typ", "VL160105", "2026-04-06", "sha256:d", BERICHT),
                 doc("kopie", "AD010103", "2026-04-06", "sha256:b", BERICHT)),
                 StatementCheckTest.ORDER, StatementCheckTest.PROFILE, ZoneId.of("Europe/Berlin"));
         Map<String, Entry> byId = result.entries().stream().collect(Collectors.toMap(Entry::documentId, Function.identity()));
@@ -92,8 +105,7 @@ public class TextFingerprintTest {
             assertThat(r.value()).isEqualTo("vorlaeufig");
         });
         assertThat(byId.get("vorlaeufig").similarTo()).isNull();
-        // Andere Klasse: kein Bezug, auch bei gleichem Text. Exakte Dublette bleibt Dublette.
-        assertThat(byId.get("anderer-typ").similarTo()).isNull();
+        // Exakte Dublette bleibt Dublette und zählt beim Vergleich nicht mit.
         assertThat(byId.get("kopie").level()).isEqualTo(Level.DUPLICATE);
         assertThat(byId.get("kopie").similarTo()).isNull();
     }
