@@ -591,7 +591,8 @@ components:
                 type: string
                 enum: [FINDING_MISSING, FINDING_UNKNOWN, FINDING_NEEDS_MISSING_DOCUMENTS, STATEMENT_MISSING, EVIDENCE_MISSING,
                        DOCUMENTS_MISSING_FOR_QUESTION, EVIDENCE_OUTSIDE_PERIOD, EVIDENCE_DUPLICATE,
-                       REQUESTED_DOCUMENTS_MISSING, PROFILE_WITHOUT_FINDINGS, ORDER_WITHOUT_QUESTIONS]
+                       REQUESTED_DOCUMENTS_MISSING, CODING_CHANGED_BUT_AGREED, CODING_UNCHANGED_BUT_DISAGREED,
+                       CODING_NOT_GROUPABLE, PROFILE_WITHOUT_FINDINGS, ORDER_WITHOUT_QUESTIONS]
               severity: { type: string, enum: [BLOCKING, HINT] }
               field: { type: [string, 'null'], enum: [FINDING, STATEMENT, EVIDENCE, null] }
               values: { type: array, items: { type: string } }

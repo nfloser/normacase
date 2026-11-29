@@ -1,5 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, DestroyRef, computed, effect, inject, input, signal, untracked } from '@angular/core';
+import { Component, DestroyRef, computed, effect, inject, input, output, signal, untracked } from '@angular/core';
 import { Subscription } from 'rxjs';
 import { de } from '../de';
 import { CodingChange, CodingComparison, CodingTarget, Grouping, WorkbenchApi } from './api';
@@ -30,6 +30,8 @@ export class CodingView {
   readonly processId = input.required<string>();
   /** Bearbeitungszustand; ändert er sich, wird neu geladen. */
   readonly state = input<string>('');
+  /** Nach jeder gespeicherten Änderung; die Stellungnahme prüft dann neu. */
+  readonly changed = output<void>();
 
   protected readonly t = de.coding;
   protected readonly targets = TARGETS;
@@ -144,6 +146,7 @@ export class CodingView {
         this.busy.set(false);
         this.editing.set(null);
         this.coding.set(c);
+        this.changed.emit();
       },
       error: (err: unknown) => {
         this.busy.set(false);

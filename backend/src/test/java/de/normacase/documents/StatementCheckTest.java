@@ -26,8 +26,9 @@ class StatementCheckTest {
             List.of(new DossierProfile.DocumentClass("AD010103", "Entlassungsbericht intern", "S"),
                     new DossierProfile.DocumentClass("AU190102", "Notaufnahmebericht", "S")),
             List.of(new DossierProfile.Topic("PRIMAERE_FEHLBELEGUNG", "Primäre Fehlbelegung", "S", List.of("AD010103")),
-                    new DossierProfile.Topic("KODIERPRUEFUNG", "Kodierprüfung", "S", List.of("AU190102"))),
-            List.of(new DossierProfile.Finding("BESTAETIGT", "Bestätigt", "S", true, false),
+                    new DossierProfile.Topic("KODIERPRUEFUNG", "Kodierprüfung", "S", List.of("AU190102"), true)),
+            List.of(new DossierProfile.Finding("BESTAETIGT", "Bestätigt", "S", true, false, true),
+                    new DossierProfile.Finding("NICHT_BESTAETIGT", "Nicht bestätigt", "S", true, false),
                     new DossierProfile.Finding("NICHT_BEURTEILBAR", "Nicht beurteilbar", "S", false, true)));
 
     /** Frage 01 hat ihren Entlassungsbericht, für Frage 02 fehlt der Notaufnahmebericht. */
@@ -130,5 +131,46 @@ class StatementCheckTest {
     void sameInputGivesSameIssues() {
         List<Answer> answers = List.of(answer("01", "BESTAETIGT", "x", new Evidence("kopie", 1)));
         assertThat(check(answers)).isEqualTo(check(answers));
+    }
+
+    static Result checkWithCoding(List<Answer> answers, StatementCheck.CodingState coding) {
+        var triage = DossierTriage.triage(AKTE, ORDER, PROFILE, ZoneId.of("Europe/Berlin"));
+        return StatementCheck.check(ORDER, PROFILE, triage, answers, coding);
+    }
+
+    @Test
+    void codingTopicIsComparedWithTheCodingChanges() {
+        Evidence e = new Evidence("entlassung", 1);
+        // Frage 02 betrifft die Kodierung; Frage 01 nicht.
+        Result agreedButChanged = checkWithCoding(List.of(answer("01", "BESTAETIGT", "x", e), answer("02", "BESTAETIGT", "x", e)),
+                new StatementCheck.CodingState(2, true));
+        assertThat(codes(agreedButChanged, "02")).contains(Code.CODING_CHANGED_BUT_AGREED);
+        assertThat(codes(agreedButChanged, "01")).doesNotContain(Code.CODING_CHANGED_BUT_AGREED);
+        assertThat(agreedButChanged.issues().stream().filter(i -> i.code() == Code.CODING_CHANGED_BUT_AGREED).findFirst()
+                .orElseThrow().values()).containsExactly("2");
+
+        Result disagreedUnchanged = checkWithCoding(List.of(answer("02", "NICHT_BESTAETIGT", "x", e)),
+                new StatementCheck.CodingState(0, true));
+        assertThat(codes(disagreedUnchanged, "02")).contains(Code.CODING_UNCHANGED_BUT_DISAGREED);
+
+        Result consistent = checkWithCoding(List.of(answer("02", "NICHT_BESTAETIGT", "x", e)), new StatementCheck.CodingState(1, true));
+        assertThat(codes(consistent, "02")).doesNotContain(Code.CODING_UNCHANGED_BUT_DISAGREED, Code.CODING_CHANGED_BUT_AGREED);
+
+        // „Nicht beurteilbar“ sagt nichts über die Kodierung.
+        Result notAssessable = checkWithCoding(List.of(answer("02", "NICHT_BEURTEILBAR", "fehlt")), new StatementCheck.CodingState(0, true));
+        assertThat(codes(notAssessable, "02")).doesNotContain(Code.CODING_UNCHANGED_BUT_DISAGREED);
+    }
+
+    @Test
+    void notGroupableCodingIsAHintAndNeverBlocks() {
+        Evidence e = new Evidence("entlassung", 1);
+        Result r = checkWithCoding(List.of(answer("01", "BESTAETIGT", "x", e), answer("02", "NICHT_BESTAETIGT", "x", e)),
+                new StatementCheck.CodingState(1, false));
+        assertThat(r.issues()).extracting(Issue::code).contains(Code.CODING_NOT_GROUPABLE);
+        assertThat(r.complete()).isTrue();
+        // Ohne Kodierung im Auftrag keine Kodierungs-Hinweise.
+        Result none = checkWithCoding(List.of(answer("02", "BESTAETIGT", "x", e)), null);
+        assertThat(none.issues()).extracting(Issue::code)
+                .doesNotContain(Code.CODING_CHANGED_BUT_AGREED, Code.CODING_NOT_GROUPABLE);
     }
 }

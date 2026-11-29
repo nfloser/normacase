@@ -80,6 +80,8 @@ Der Auftrag kann unter `order.hospitalCoding` die Kodierung des Krankenhauses mi
 
 Gruppiert wird über die Schnittstelle `Grouper` im Modul `grouping`. Die einzige Umsetzung liest eine Tabelle `grouper-table.json` aus dem Knowledge-Verzeichnis, die ganze Kodierungen exakt einer DRG zuordnet. Die Tabelle muss `SYNTHETIC` sein; im Repository liegt nur `knowledge/synthetic/grouper-stub` mit erfundenen Kennungen (`SYN-…`) und Werten. Kennt die Tabelle eine Kodierung nicht, ist das Ergebnis `UNKNOWN`, ohne Betrag. Ein echter, zertifizierter Grouper wird als eigener Adapter hinter derselben Schnittstelle angebunden, wenn Spezifikation und Lizenz vorliegen. Gruppierungsergebnisse werden nicht gespeichert, sondern bei jedem Abruf berechnet; die Rückgabe an das Fachsystem nennt Änderungen, Kodierung des MD und Stand des Groupers.
 
+Die Vollständigkeitsprüfung gleicht den Kodiervergleich mit den Antworten ab, soweit das Aktenprofil es beschreibt: Prüfgegenstände mit `coding: true` betreffen die Kodierung, Ergebnisse mit `agreesWithHospital: true` stimmen dem Krankenhaus zu. Daraus entstehen nur Hinweise (Zustimmung trotz Änderung, Widerspruch ohne Änderung, Kodierung des MD nicht gruppierbar). Nach jeder Änderung am Kodiervergleich prüft die Oberfläche neu, ohne Entwürfe zu verwerfen.
+
 ## 4. Schnittstellen
 
 - **REST, versioniert** unter `/api/v1`. Vertrag als OpenAPI-Datei im Repository (`backend/src/main/resources/openapi/`), Abgleich zwischen Vertrag und Implementierung im Test.

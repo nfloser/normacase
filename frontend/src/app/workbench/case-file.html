@@ -80,7 +80,7 @@
     @case ('statement') {
       <div class="statement-layout">
         <div class="split-reader"><nc-pdf-reader [processId]="d.processId" [documents]="d.documents" [target]="readerTarget()" (position)="readerPosition.set($event)" /></div>
-        <div class="split-questions"><nc-coding [processId]="d.processId" [state]="d.state" /><nc-statement [processId]="d.processId" [documents]="d.documents" [position]="readerPosition()" [state]="d.state"
+        <div class="split-questions"><nc-coding [processId]="d.processId" [state]="d.state" (changed)="recheck.set(recheck() + 1)" /><nc-statement [processId]="d.processId" [documents]="d.documents" [position]="readerPosition()" [state]="d.state" [recheck]="recheck()"
           (openEvidence)="showEvidence($event)" (status)="statementStatus.set($event)" /></div>
       </div>
     }

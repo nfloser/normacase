@@ -52,6 +52,10 @@ class DossierProfileTest {
         assertThat(profile.finding("BESTAETIGT")).get().satisfies(f -> assertThat(f.requiresEvidence()).isTrue());
         assertThat(profile.finding("NICHT_BEURTEILBAR")).get()
                 .satisfies(f -> assertThat(f.onlyWhenDocumentsMissing()).isTrue());
+        assertThat(profile.finding("BESTAETIGT")).get().satisfies(f -> assertThat(f.agreesWithHospital()).isTrue());
+        assertThat(profile.finding("NICHT_BESTAETIGT")).get().satisfies(f -> assertThat(f.agreesWithHospital()).isFalse());
+        assertThat(profile.topic("KODIERPRUEFUNG")).get().satisfies(t -> assertThat(t.coding()).isTrue());
+        assertThat(profile.topic("PRIMAERE_FEHLBELEGUNG")).get().satisfies(t -> assertThat(t.coding()).isFalse());
     }
 
     @Test

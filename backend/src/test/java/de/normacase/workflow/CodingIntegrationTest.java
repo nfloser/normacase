@@ -91,6 +91,10 @@ class CodingIntegrationTest {
                 .andExpect(jsonPath("$.assessor.grouping.amount").isEmpty())
                 .andExpect(jsonPath("$.impact").isEmpty());
 
+        // Nicht gruppierbar ist ein Hinweis in der Stellungnahme.
+        mvc.perform(get("/api/v1/processes/" + id + "/statement").with(ASSESSOR))
+                .andExpect(jsonPath("$.issues[?(@.code == 'CODING_NOT_GROUPABLE')].severity").value("HINT"));
+
         // Unstimmig: Kode, den das Krankenhaus nicht kodiert hat; unbekannte Art; ohne Rolle.
         mvc.perform(put(path + "/changes").with(ASSESSOR).contentType(MediaType.APPLICATION_JSON)
                         .content(changes("[{\"kind\": \"REMOVE\", \"target\": \"SECONDARY_DIAGNOSIS\", \"fromCode\": \"E86\"}]")))
@@ -106,6 +110,14 @@ class CodingIntegrationTest {
         mvc.perform(put(path + "/changes").with(ASSESSOR).contentType(MediaType.APPLICATION_JSON)
                         .content(changes("[{\"kind\": \"REMOVE\", \"target\": \"SECONDARY_DIAGNOSIS\", \"fromCode\": \"T84.5\"}]")))
                 .andExpect(status().isOk());
+        // „Bestätigt“ bei geänderter Kodierung: Hinweis an der Frage zur Kodierprüfung.
+        mvc.perform(put("/api/v1/processes/" + id + "/statement/questions/01").with(ASSESSOR)
+                        .contentType(MediaType.APPLICATION_JSON).content("""
+                                {"finding": "BESTAETIGT", "statement": "Korrekt.",
+                                 "evidence": [{"documentId": "entlassung", "page": 1}]}"""))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.issues[?(@.code == 'CODING_CHANGED_BUT_AGREED')].questionId").value("01"))
+                .andExpect(jsonPath("$.issues[?(@.code == 'CODING_NOT_GROUPABLE')]").isEmpty());
         mvc.perform(put("/api/v1/processes/" + id + "/statement/questions/01").with(ASSESSOR)
                         .contentType(MediaType.APPLICATION_JSON).content("""
                                 {"finding": "NICHT_BESTAETIGT", "statement": "T84.5 nicht belegt.",

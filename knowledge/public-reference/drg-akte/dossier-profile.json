@@ -58,11 +58,12 @@
       "id": "KODIERPRUEFUNG",
       "label": "Kodierprüfung",
       "sourceId": "NC-DRG-AKTE-ENTWURF-1",
+      "coding": true,
       "documentClasses": ["AD010103", "OP150103", "DG020110", "DG020111", "LB120103", "LB120102"]
     }
   ],
   "findings": [
-    { "id": "BESTAETIGT", "label": "Angaben des Krankenhauses bestätigt", "sourceId": "NC-DRG-AKTE-ENTWURF-1", "requiresEvidence": true, "onlyWhenDocumentsMissing": false },
+    { "id": "BESTAETIGT", "label": "Angaben des Krankenhauses bestätigt", "sourceId": "NC-DRG-AKTE-ENTWURF-1", "requiresEvidence": true, "onlyWhenDocumentsMissing": false, "agreesWithHospital": true },
     { "id": "NICHT_BESTAETIGT", "label": "Angaben des Krankenhauses nicht bestätigt", "sourceId": "NC-DRG-AKTE-ENTWURF-1", "requiresEvidence": true, "onlyWhenDocumentsMissing": false },
     { "id": "NICHT_BEURTEILBAR", "label": "Nicht beurteilbar, Unterlagen fehlen", "sourceId": "NC-DRG-AKTE-ENTWURF-1", "requiresEvidence": false, "onlyWhenDocumentsMissing": true }
   ]
