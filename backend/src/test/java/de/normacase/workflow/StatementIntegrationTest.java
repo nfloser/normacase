@@ -65,8 +65,11 @@ class StatementIntegrationTest {
                 .andExpect(jsonPath("$.questions[0].answer").isEmpty())
                 .andExpect(jsonPath("$.issues[0].code").value("FINDING_MISSING"))
                 .andExpect(jsonPath("$.issues[0].field").value("FINDING"))
-                .andExpect(jsonPath("$.issues[1].code").value("STATEMENT_MISSING"));
+                .andExpect(jsonPath("$.issues[1].code").value("STATEMENT_MISSING"))
+                .andExpect(jsonPath("$.documentClasses.AD010103").value("Entlassungsbericht intern"))
+                .andExpect(jsonPath("$.topics.PRIMAERE_FEHLBELEGUNG").value("Primäre Fehlbelegung"));
         mvc.perform(get("/api/v1/processes/" + id).with(ASSESSOR))
+                .andExpect(jsonPath("$.hasOrder").value(true))
                 .andExpect(jsonPath("$.actions[?(@ == 'completeStatement')]").exists());
 
         mvc.perform(post(path(id) + "/completion").with(ASSESSOR))
@@ -180,6 +183,7 @@ class StatementIntegrationTest {
         mvc.perform(get(path(id)).with(ASSESSOR)).andExpect(status().isNotFound());
         mvc.perform(post(path(id) + "/completion").with(ASSESSOR)).andExpect(status().isConflict());
         mvc.perform(get("/api/v1/processes/" + id).with(ASSESSOR))
+                .andExpect(jsonPath("$.hasOrder").value(false))
                 .andExpect(jsonPath("$.actions[?(@ == 'completeStatement')]").doesNotExist());
     }
 

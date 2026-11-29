@@ -84,6 +84,12 @@ class StatementController {
         o.put("complete", s.check().complete());
         o.put("blocking", s.check().blocking());
         o.put("profileReviewState", s.profile() == null ? null : s.profile().reviewState());
+        ObjectNode classes = o.putObject("documentClasses");
+        ObjectNode topics = o.putObject("topics");
+        if (s.profile() != null) {
+            s.profile().classLabels().forEach(classes::put);
+            s.profile().topics().forEach(t -> topics.put(t.id(), t.label()));
+        }
         ArrayNode findings = o.putArray("findings");
         if (s.profile() != null) {
             s.profile().findings().forEach(f -> findings.addObject().put("id", f.id()).put("label", f.label())

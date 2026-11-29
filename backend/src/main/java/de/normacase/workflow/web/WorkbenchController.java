@@ -154,7 +154,9 @@ class WorkbenchController {
                 .list();
         ArrayNode actions = o.putArray("actions");
         allowedActions(row, auth).forEach(actions::add);
-        if (has(auth, Roles.ASSESSOR) && WorkflowService.statementEditable(row) && documents.order(id).isPresent()) {
+        boolean hasOrder = documents.order(id).isPresent();
+        o.put("hasOrder", hasOrder);
+        if (has(auth, Roles.ASSESSOR) && WorkflowService.statementEditable(row) && hasOrder) {
             actions.add("completeStatement");
         }
         return json(o);

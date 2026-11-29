@@ -472,6 +472,8 @@ components:
         complete: { type: boolean }
         blocking: { type: integer }
         profileReviewState: { type: [string, 'null'] }
+        documentClasses: { type: object, additionalProperties: { type: string }, description: Bezeichnung je Dokumentklasse aus dem Profil }
+        topics: { type: object, additionalProperties: { type: string }, description: Bezeichnung je Prüfgegenstand }
         findings:
           type: array
           items:
