@@ -206,6 +206,8 @@ paths:
         ausgewertet. Stufen QUESTION, CASE, OUTSIDE_PERIOD, UNASSIGNED, DUPLICATE. Dazu der Stand der angeforderten
         Unterlagen (RECEIVED, LATE, MISSING; Fristen in Europe/Berlin) und je Frage die Dokumentklassen, die laut
         Aktenprofil zuerst gesichtet werden, und die davon fehlenden. Das Aktenprofil ist kein Regelwerk.
+        Fast gleiche Dokumente (MinHash über Wort-Dreiergruppen, gleiche Klasse, mindestens 40 von 64 gleichen Werten) tragen similarTo und den Grund
+        SIMILAR_CONTENT; ihre Stufe ändert sich nicht. similarCount zählt sie.
       parameters:
         - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
       responses:

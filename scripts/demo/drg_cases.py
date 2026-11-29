@@ -162,8 +162,18 @@ def large() -> dict:
                 ["Verlegung zwischen Intensivstation und Normalstation"]))
     for n, day in enumerate(("2026-06-10", "2026-07-02", "2026-07-25")):
         add(doc(f"op-{n + 1}", f"OP-Bericht {de(day)}", "OP150103", day, ["Eingriff laut Bericht"]))
+    verlauf = [
+        "Aufnahme über die Zentrale Notaufnahme mit Fieber, Husten und zunehmender Luftnot seit drei Tagen.",
+        "Im Röntgen Thorax Infiltrat rechts basal, laborchemisch deutlich erhöhte Entzündungswerte.",
+        "Kalkulierte antibiotische Therapie, zeitweise Überwachung auf der Intensivstation wegen Sauerstoffbedarf.",
+        "Im Verlauf kardiale Dekompensation bei bekannter Herzinsuffizienz, Rekompensation unter Diuretika.",
+        "Langsame Mobilisation mit Physiotherapie, Ernährung über Trinknahrung ergänzt.",
+    ]
+    # Fast gleiche Fassungen: vorläufiger und endgültiger Entlassungsbericht (nur Verweildauer und Entlassziel anders).
+    add(doc("entlassung-vorlaeufig", "Entlassungsbericht (vorläufig)", "AD010103", "2026-08-13", [
+        "Hauptdiagnose: J18.9 Pneumonie, nicht näher bezeichnet", *verlauf, "Verweildauer voraussichtlich 73 Tage"]))
     add(doc("entlassung", "Entlassungsbericht", "AD010103", stay[1], [
-        "Hauptdiagnose: J18.9 Pneumonie, nicht näher bezeichnet", "Verweildauer 74 Tage", "Entlassung in Kurzzeitpflege"]))
+        "Hauptdiagnose: J18.9 Pneumonie, nicht näher bezeichnet", *verlauf, "Verweildauer 74 Tage", "Entlassung in Kurzzeitpflege"]))
     for day in days:
         for shift, shift_label in (("frueh", "Frühdienst"), ("spaet", "Spätdienst"), ("nacht", "Nachtdienst")):
             add(doc(f"kurve-{day}-{shift}", f"Pflegekurve {de(day)} {shift_label}",

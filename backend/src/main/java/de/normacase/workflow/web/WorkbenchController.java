@@ -235,13 +235,14 @@ class WorkbenchController {
                     .put("state", r.state().name()).put("documentId", r.documentId())
                     .put("receivedOn", r.receivedOn() == null ? null : r.receivedOn().toString()));
         }
+        o.put("similarCount", result.entries().stream().filter(e -> e.similarTo() != null).count());
         ObjectNode counts = o.putObject("counts");
         result.counts().entrySet().stream().sorted(java.util.Map.Entry.comparingByKey())
                 .forEach(e -> counts.put(e.getKey().name(), e.getValue()));
         ArrayNode entries = o.putArray("entries");
         result.entries().forEach(e -> {
             ObjectNode en = entries.addObject().put("documentId", e.documentId()).put("level", e.level().name())
-                    .put("duplicateOf", e.duplicateOf());
+                    .put("duplicateOf", e.duplicateOf()).put("similarTo", e.similarTo());
             ArrayNode reasons = en.putArray("reasons");
             e.reasons().forEach(r -> reasons.addObject().put("kind", r.kind().name()).put("value", r.value()));
         });

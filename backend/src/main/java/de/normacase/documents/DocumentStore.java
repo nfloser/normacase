@@ -94,10 +94,18 @@ public interface DocumentStore {
     record Reference(String field, int page) {
     }
 
+    /** {@code textFingerprint}: Fingerabdruck des Seitentexts ({@link TextFingerprint}), {@code null} ohne genug Text. */
     record DocumentInfo(String id, String title, String mediaType, String sha256, int sizeBytes, int pageCount,
-            String category, LocalDate issuedOn, List<Reference> references, String documentClass, Instant receivedAt) {
+            String category, LocalDate issuedOn, List<Reference> references, String documentClass, Instant receivedAt,
+            long[] textFingerprint) {
         public DocumentInfo {
             references = List.copyOf(references);
+        }
+
+        public DocumentInfo(String id, String title, String mediaType, String sha256, int sizeBytes, int pageCount,
+                String category, LocalDate issuedOn, List<Reference> references, String documentClass, Instant receivedAt) {
+            this(id, title, mediaType, sha256, sizeBytes, pageCount, category, issuedOn, references, documentClass, receivedAt,
+                    null);
         }
     }
 

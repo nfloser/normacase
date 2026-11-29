@@ -26,9 +26,10 @@ const dossier: Dossier = {
     ],
   },
   counts: { QUESTION: 1, CASE: 1, OUTSIDE_PERIOD: 0, UNASSIGNED: 0, DUPLICATE: 1 },
+  similarCount: 1,
   entries: [
     { documentId: 'entlassung', level: 'QUESTION', duplicateOf: null, reasons: [{ kind: 'QUESTION', value: '01' }, { kind: 'DOCUMENT_CLASS', value: 'AD010103' }, { kind: 'IN_PERIOD', value: '2026-04-06' }] },
-    { documentId: 'kurve', level: 'CASE', duplicateOf: null, reasons: [{ kind: 'DOCUMENT_CLASS', value: 'VL160106' }, { kind: 'IN_PERIOD', value: '2026-04-05' }] },
+    { documentId: 'kurve', level: 'CASE', duplicateOf: null, similarTo: 'entlassung', reasons: [{ kind: 'DOCUMENT_CLASS', value: 'VL160106' }, { kind: 'IN_PERIOD', value: '2026-04-05' }, { kind: 'SIMILAR_CONTENT', value: 'entlassung' }] },
     { documentId: 'kopie', level: 'DUPLICATE', duplicateOf: 'entlassung', reasons: [{ kind: 'SAME_CONTENT', value: 'entlassung' }] },
   ],
 };
@@ -59,6 +60,16 @@ describe('DossierView', () => {
     expect(firstGroup.querySelector('.dossier-item-reason')!.textContent).toContain('Frage 01');
     // Nur die Gruppe zur Frage ist aufgeklappt.
     expect(el.querySelectorAll('.dossier-item').length).toBe(1);
+  });
+
+  it('nennt fast gleiche Dokumente mit Bezug, ohne sie umzusortieren', () => {
+    const { fixture, el } = render();
+    expect(el.querySelector('.dossier-similar')!.textContent).toContain('1 fast gleich');
+    el.querySelectorAll<HTMLButtonElement>('.dossier-group-head')[1].click();
+    fixture.detectChanges();
+    const kurve = Array.from(el.querySelectorAll('.dossier-item')).find((i) => i.textContent!.includes('Pflegekurve'))!;
+    expect(kurve.textContent).toContain('fast gleich wie „Entlassungsbericht“');
+    expect(kurve.closest('.dossier-group')!.getAttribute('data-level')).toBe('CASE');
   });
 
   it('filtert, öffnet Dokumente und merkt sich Gelesenes nur in der Sitzung', () => {

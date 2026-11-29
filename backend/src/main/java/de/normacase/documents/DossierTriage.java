@@ -40,15 +40,22 @@ public final class DossierTriage {
     }
 
     public enum ReasonKind {
-        QUESTION, DOCUMENT_CLASS, IN_PERIOD, BEFORE_PERIOD, AFTER_PERIOD, NO_DATE, NO_CLASS, SAME_CONTENT
+        QUESTION, DOCUMENT_CLASS, IN_PERIOD, BEFORE_PERIOD, AFTER_PERIOD, NO_DATE, NO_CLASS, SAME_CONTENT,
+        /** Text fast gleich wie ein früheres Dokument derselben Klasse; die Einordnung bleibt unverändert. */
+        SIMILAR_CONTENT
     }
 
     public record Reason(ReasonKind kind, String value) {
     }
 
-    public record Entry(String documentId, Level level, List<Reason> reasons, String duplicateOf) {
+    /** {@code similarTo}: früheres Dokument mit fast gleichem Text; nur ein Hinweis, die Stufe bleibt. */
+    public record Entry(String documentId, Level level, List<Reason> reasons, String duplicateOf, String similarTo) {
         public Entry {
             reasons = List.copyOf(reasons);
+        }
+
+        public Entry(String documentId, Level level, List<Reason> reasons, String duplicateOf) {
+            this(documentId, level, reasons, duplicateOf, null);
         }
     }
 
@@ -113,6 +120,8 @@ public final class DossierTriage {
             }
         }
 
+        Map<String, String> similarTo = similar(sorted, duplicateOf);
+
         List<Entry> entries = new ArrayList<>();
         for (DocumentInfo d : sorted) {
             List<Reason> reasons = new ArrayList<>();
@@ -140,8 +149,11 @@ public final class DossierTriage {
                 if (period != null) {
                     reasons.add(new Reason(period, d.issuedOn() == null ? null : d.issuedOn().toString()));
                 }
+                if (similarTo.containsKey(d.id())) {
+                    reasons.add(new Reason(ReasonKind.SIMILAR_CONTENT, similarTo.get(d.id())));
+                }
             }
-            entries.add(new Entry(d.id(), level, reasons, dup));
+            entries.add(new Entry(d.id(), level, reasons, dup, similarTo.get(d.id())));
         }
         entries.sort(Comparator.comparing(Entry::level));
 
@@ -185,6 +197,34 @@ public final class DossierTriage {
             questionStatus.add(new QuestionStatus(q.id(), q.topic(), classes, missing));
         }
         return new Result(entries, counts, requests, questionStatus);
+    }
+
+    /**
+     * Fast gleiche Dokumente: gleiche Klasse (oder beide ohne), beide mit Fingerabdruck, mindestens
+     * {@link TextFingerprint#MIN_EQUAL} von 64 gleichen Werten. Bezug ist das früheste solche Dokument in zeitlicher
+     * Reihenfolge, das selbst keine exakte Dublette ist. Paarweiser Vergleich je Klasse; bei 5.000 Dokumenten einer
+     * Klasse sind das gut zwölf Millionen Vergleiche von je 64 Werten, gut eine Sekunde.
+     */
+    private static Map<String, String> similar(List<DocumentInfo> chronological, Map<String, String> duplicateOf) {
+        Map<String, List<DocumentInfo>> byClass = new LinkedHashMap<>();
+        for (DocumentInfo d : chronological) {
+            if (d.textFingerprint() != null && !duplicateOf.containsKey(d.id())) {
+                byClass.computeIfAbsent(String.valueOf(d.documentClass()), k -> new ArrayList<>()).add(d);
+            }
+        }
+        Map<String, String> result = new HashMap<>();
+        for (List<DocumentInfo> docs : byClass.values()) {
+            for (int i = 1; i < docs.size(); i++) {
+                long[] f = docs.get(i).textFingerprint();
+                for (int j = 0; j < i; j++) {
+                    if (TextFingerprint.similar(f, docs.get(j).textFingerprint())) {
+                        result.put(docs.get(i).id(), docs.get(j).id());
+                        break;
+                    }
+                }
+            }
+        }
+        return result;
     }
 
     private static List<String> topicClasses(DossierProfile profile, String topic) {

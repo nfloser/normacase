@@ -171,7 +171,7 @@ export class DossierView {
       .filter((r) => r.kind !== 'DOCUMENT_CLASS')
       .map((r) => {
         const template = label(this.t.reasons, r.kind, r.kind);
-        if (r.kind === 'SAME_CONTENT' && r.value) return this.format(template, this.byId().get(r.value)?.title ?? r.value);
+        if ((r.kind === 'SAME_CONTENT' || r.kind === 'SIMILAR_CONTENT') && r.value) return this.format(template, this.byId().get(r.value)?.title ?? r.value);
         return this.format(template, r.value ?? '');
       })
       .join(' · ');

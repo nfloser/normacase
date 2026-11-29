@@ -10,6 +10,11 @@
 - Reiter „Aktensichtung“ in der Fallakte: Fragen, fehlende Dokumentklassen, angeforderte Unterlagen mit Frist, Gruppen mit Grund je Dokument, Filter; Unterlagensichtung beginnt dort
 - Drei DRG-Vorführfälle, darunter eine große Akte mit 3.000 Dokumenten in 30 Lieferungen
 
+**Fast gleiche Dokumente**
+- Fingerabdruck des Seitentexts (MinHash über Wort-Dreiergruppen) beim Speichern
+- Aktensichtung nennt bei fast gleichen Dokumenten gleicher Klasse das frühere als Bezug („fast gleich wie …“), ohne umzusortieren; Zahl oben an der Akte
+- Vorführfall DRG-2026-300417 mit vorläufigem und endgültigem Entlassungsbericht
+
 **Volltextsuche in der Akte**
 - Text je Seite aus Textdokumenten oder aus `textPages` bei der Einreichung, Suchindex mit deutschen Wortstämmen
 - `GET /api/v1/processes/{id}/dossier/search`: bis 50 Fundstellen mit Ausschnitt, Dokument und Seite

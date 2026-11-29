@@ -9,6 +9,7 @@ import de.normacase.documents.DocumentStore.Reference;
 import de.normacase.documents.DocumentStore.Hit;
 import de.normacase.documents.DocumentStore.Search;
 import de.normacase.documents.InvalidDocumentContentException;
+import de.normacase.documents.TextFingerprint;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
@@ -93,13 +94,15 @@ class JdbcDocumentStore implements DocumentStore {
             List<byte[]> pages = previews.get(k);
             jdbc.sql("""
                     insert into documents.document (process_id, document_id, title, media_type, sha256, size_bytes, page_count,
-                        content, category, issued_on, document_class, received_at)
-                    values (:p, :d, :t, :m, :h, :s, :c, :content, :cat, :issued, :class, :received)""")
+                        content, category, issued_on, document_class, received_at, text_fingerprint)
+                    values (:p, :d, :t, :m, :h, :s, :c, :content, :cat, :issued, :class, :received, :fingerprint)""")
                     .param("p", processId).param("d", d.id()).param("t", d.title()).param("m", d.mediaType())
                     .param("h", sha256(d.content())).param("s", d.content().length).param("c", pageCount(d, pages))
                     .param("content", d.content()).param("cat", d.category())
                     .param("issued", d.issuedOn() == null ? null : java.sql.Date.valueOf(d.issuedOn()))
-                    .param("class", d.documentClass()).param("received", Timestamp.from(receivedAt)).update();
+                    .param("class", d.documentClass()).param("received", Timestamp.from(receivedAt))
+                    .param("fingerprint", fingerprint(texts(d, pageCount(d, pages))))
+                    .update();
             for (int i = 0; i < pages.size(); i++) {
                 jdbc.sql("insert into documents.page (process_id, document_id, page, content) values (:p, :d, :n, :c)")
                         .param("p", processId).param("d", d.id()).param("n", i + 1).param("c", pages.get(i)).update();
@@ -117,6 +120,11 @@ class JdbcDocumentStore implements DocumentStore {
                         .param("p", processId).param("d", d.id()).param("f", r.field()).param("n", r.page()).update();
             }
         }
+    }
+
+    private static byte[] fingerprint(List<String> pages) {
+        long[] values = TextFingerprint.minhash(String.join("\n", pages));
+        return values == null ? null : TextFingerprint.toBytes(values);
     }
 
     /**
@@ -227,10 +235,15 @@ class JdbcDocumentStore implements DocumentStore {
                 .list();
         return jdbc.sql("""
                 select document_id, title, media_type, sha256, size_bytes, page_count, category, issued_on, document_class,
-                       received_at
+                       received_at, text_fingerprint
                 from documents.document where process_id = :p order by issued_on nulls last, document_id""")
                 .param("p", processId)
-                .query((rs, n) -> info(rs, refs.getOrDefault(rs.getString(1), List.of())))
+                .query((rs, n) -> {
+                    DocumentInfo i = info(rs, refs.getOrDefault(rs.getString(1), List.of()));
+                    long[] fingerprint = TextFingerprint.fromBytes(rs.getBytes(11));
+                    return fingerprint == null ? i : new DocumentInfo(i.id(), i.title(), i.mediaType(), i.sha256(), i.sizeBytes(),
+                            i.pageCount(), i.category(), i.issuedOn(), i.references(), i.documentClass(), i.receivedAt(), fingerprint);
+                })
                 .list();
     }
 

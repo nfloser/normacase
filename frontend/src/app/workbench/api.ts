@@ -69,6 +69,8 @@ export interface Dossier {
     readonly requestedDocuments: readonly DossierRequest[];
   } | null;
   readonly counts: Record<string, number>;
+  /** Zahl der Dokumente mit fast gleichem Text wie ein früheres; fehlt bei älteren Servern. */
+  readonly similarCount?: number;
   readonly entries: readonly DossierEntry[];
 }
 export interface DossierQuestion {
@@ -84,6 +86,8 @@ export interface DossierEntry {
   readonly level: 'QUESTION' | 'CASE' | 'OUTSIDE_PERIOD' | 'UNASSIGNED' | 'DUPLICATE';
   readonly reasons: readonly { kind: string; value: string | null }[];
   readonly duplicateOf: string | null;
+  /** Früheres Dokument mit fast gleichem Text; die Stufe bleibt davon unberührt. */
+  readonly similarTo?: string | null;
 }
 
 export interface DocumentReference { readonly field: string; readonly page: number }

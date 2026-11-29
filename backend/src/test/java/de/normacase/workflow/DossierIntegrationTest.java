@@ -174,4 +174,25 @@ class DossierIntegrationTest {
             assertThat(rows).as(table).isZero();
         }
     }
+
+    @Test
+    void nearlyEqualVersionsAreNamedButNotReordered() throws Exception {
+        String text = de.normacase.documents.TextFingerprintTest.BERICHT;
+        String documents = "[" + doc("vorlaeufig", "AD010103", "2026-04-05", de.normacase.documents.TextFingerprintTest.VORLAEUFIG)
+                + "," + doc("endgueltig", "AD010103", "2026-04-06", text) + ","
+                + doc("kurz", "AD010103", "2026-04-06", "Nur kurz") + "]";
+        String response = mvc.perform(post("/api/v1/intake").with(WorkflowIntegrationTest.HOST)
+                        .header("Idempotency-Key", "dossier-similar").contentType(MediaType.APPLICATION_JSON)
+                        .content(body("DOSSIER-SIMILAR", "public-reference.drg-akte", documents)))
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
+        String id = StrictJson.MAPPER.readTree(response).get("processId").stringValue();
+        mvc.perform(get("/api/v1/processes/" + id + "/dossier").with(WorkflowIntegrationTest.ASSESSOR))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.similarCount").value(1))
+                .andExpect(jsonPath("$.entries[?(@.documentId == 'endgueltig')].similarTo").value("vorlaeufig"))
+                .andExpect(jsonPath("$.entries[?(@.documentId == 'endgueltig')].level").value("QUESTION"))
+                .andExpect(jsonPath("$.entries[?(@.documentId == 'kurz')].similarTo").value(org.hamcrest.Matchers.contains((Object) null)));
+        assertThat(jdbc.sql("select count(*) from documents.document where process_id = cast(:id as uuid) and text_fingerprint is not null")
+                .param("id", id).query(Integer.class).single()).isEqualTo(2);
+    }
 }

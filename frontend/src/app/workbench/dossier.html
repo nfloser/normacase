@@ -100,7 +100,8 @@
 
     <section class="block dossier-documents">
       <div class="dossier-toolbar">
-        <h3>{{ t.documents }} <span class="count">{{ total() }}</span></h3>
+        <h3>{{ t.documents }} <span class="count">{{ total() }}</span>
+          @if (d.similarCount) { <span class="chip subtle dossier-similar">{{ format(t.similarCount, d.similarCount) }}</span> }</h3>
         <input type="search" class="dossier-filter" [placeholder]="t.filter" [attr.aria-label]="t.filter"
           [value]="filter()" (input)="filter.set($any($event.target).value)">
       </div>
