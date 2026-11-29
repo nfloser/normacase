@@ -60,44 +60,46 @@ public final class CodingChanges {
      */
     public static HospitalCoding apply(HospitalCoding hospital, List<CodingChange> changes) {
         if (changes.size() > MAX_CHANGES) {
-            throw invalid("Zu viele Änderungen");
+            throw invalid(0, "Zu viele Änderungen");
         }
         String main = hospital.mainDiagnosis();
         LinkedHashSet<String> secondary = new LinkedHashSet<>(hospital.secondaryDiagnoses());
         LinkedHashSet<String> procedures = new LinkedHashSet<>(hospital.procedures());
         Set<String> touched = new HashSet<>();
+        int number = 0;
         for (CodingChange c : changes) {
+            number++;
             if (c == null || c.kind() == null || c.target() == null) {
-                throw invalid("Änderung unvollständig");
+                throw invalid(number, "Änderung unvollständig");
             }
             Pattern format = c.target() == Target.PROCEDURE ? OPS : ICD;
             boolean needsFrom = c.kind() != Kind.ADD;
             boolean needsTo = c.kind() != Kind.REMOVE;
             if (needsFrom != (c.fromCode() != null) || needsTo != (c.toCode() != null)) {
-                throw invalid("Alter und neuer Kode passen nicht zur Art der Änderung");
+                throw invalid(number, "Alter und neuer Kode passen nicht zur Art der Änderung");
             }
             if (needsTo && !format.matcher(c.toCode()).matches()) {
-                throw invalid("Ungültiger Kode: " + c.toCode());
+                throw invalid(number, "Neuer Kode hat kein gültiges Format");
             }
             if (needsFrom && !touched.add(c.target() + ":" + c.fromCode())) {
-                throw invalid("Kode mehrfach geändert: " + c.fromCode());
+                throw invalid(number, "Derselbe Kode ist schon geändert");
             }
             switch (c.target()) {
                 case MAIN_DIAGNOSIS -> {
                     if (c.kind() != Kind.REPLACE || !c.fromCode().equals(hospital.mainDiagnosis())) {
-                        throw invalid("Die Hauptdiagnose kann nur ersetzt werden");
+                        throw invalid(number, "Die Hauptdiagnose kann nur ersetzt werden");
                     }
                     if (secondary.contains(c.toCode()) && !isRemovedOrReplaced(changes, c.toCode())) {
-                        throw invalid("Neue Hauptdiagnose steht schon als Nebendiagnose");
+                        throw invalid(number, "Neue Hauptdiagnose steht schon als Nebendiagnose");
                     }
                     main = c.toCode();
                 }
-                case SECONDARY_DIAGNOSIS -> secondary = change(secondary, c, hospital.secondaryDiagnoses());
-                case PROCEDURE -> procedures = change(procedures, c, hospital.procedures());
+                case SECONDARY_DIAGNOSIS -> secondary = change(secondary, c, hospital.secondaryDiagnoses(), number);
+                case PROCEDURE -> procedures = change(procedures, c, hospital.procedures(), number);
             }
         }
         if (secondary.contains(main)) {
-            throw invalid("Hauptdiagnose steht zugleich als Nebendiagnose: " + main);
+            throw invalid(changes.size(), "Hauptdiagnose steht zugleich als Nebendiagnose");
         }
         return new HospitalCoding(null, main, new ArrayList<>(secondary), new ArrayList<>(procedures));
     }
@@ -108,22 +110,22 @@ public final class CodingChanges {
                 && c.kind() != Kind.ADD);
     }
 
-    private static LinkedHashSet<String> change(LinkedHashSet<String> codes, CodingChange c, List<String> original) {
+    private static LinkedHashSet<String> change(LinkedHashSet<String> codes, CodingChange c, List<String> original, int number) {
         LinkedHashSet<String> out = new LinkedHashSet<>();
         switch (c.kind()) {
             case ADD -> {
                 if (codes.contains(c.toCode())) {
-                    throw invalid("Kode ist schon vorhanden: " + c.toCode());
+                    throw invalid(number, "Neuer Kode ist schon vorhanden");
                 }
                 out.addAll(codes);
                 out.add(c.toCode());
             }
             case REMOVE, REPLACE -> {
                 if (!original.contains(c.fromCode()) || !codes.contains(c.fromCode())) {
-                    throw invalid("Kode des Krankenhauses nicht gefunden: " + c.fromCode());
+                    throw invalid(number, "Kode ist in der Kodierung des Krankenhauses nicht enthalten");
                 }
                 if (c.kind() == Kind.REPLACE && codes.contains(c.toCode())) {
-                    throw invalid("Kode ist schon vorhanden: " + c.toCode());
+                    throw invalid(number, "Neuer Kode ist schon vorhanden");
                 }
                 for (String code : codes) {
                     if (!code.equals(c.fromCode())) {
@@ -139,5 +141,13 @@ public final class CodingChanges {
 
     private static InvalidDocumentContentException invalid(String message) {
         return new InvalidDocumentContentException("coding", message);
+    }
+
+    /**
+     * Meldung zu einer Änderung. Sie nennt die Nummer der Änderung, nie den Kode: Diagnosekodes sind Fallinhalt und
+     * gehören nicht in Fehlermeldungen (siehe {@code Problems}).
+     */
+    private static InvalidDocumentContentException invalid(int number, String message) {
+        return new InvalidDocumentContentException("coding", number > 0 ? "Änderung " + number + ": " + message : message);
     }
 }

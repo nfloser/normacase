@@ -98,7 +98,7 @@ test('Screenshots der Prüfwerkstatt', async ({ page }) => {
   await page.getByRole('button', { name: 'Neu bewerten' }).click();
   await expect(page.locator('.toast')).toBeVisible();
 
-  file = await open(page, /Zur Freigabe vorbereitet/, 'PG-2026-104315');
+  await open(page, /Zur Freigabe vorbereitet/, 'PG-2026-104315');
   await shot(page, 'nach-rueckfrage-neu-bewertet');
 
   await page.getByRole('button', { name: /Zur Freigabe vorbereitet/ }).click();
@@ -259,7 +259,7 @@ test('Screenshots des Kodiervergleichs', async ({ page }) => {
   await expect(coding.locator('.coding-side[data-side=hospital]')).toContainText('SYN-E31');
   // Herzinsuffizienz statt Pneumonie als Hauptdiagnose: ein Handgriff, beide Ersetzungen.
   await coding.locator('tbody[data-target=SECONDARY_DIAGNOSIS] tr').filter({ hasText: 'I50.13' })
-    .getByRole('button', { name: 'Als Hauptdiagnose' }).click();
+    .getByRole('button', { name: 'I50.13 als Hauptdiagnose' }).click();
   await expect(coding.locator('.coding-side[data-side=assessor]')).toContainText('SYN-F32');
   await expect(coding.locator('.coding-tag')).toHaveText(['getauscht', 'getauscht']);
   await expect(coding.locator('.coding-delta')).toContainText('−3.600,00 €');

@@ -292,7 +292,7 @@ test('Stellungnahme: offene Angaben laufend sehen, Beleg aus dem Leser, abschlie
   await expect(coding.locator('.coding-synthetic')).toContainText('erfundene Werte');
   await expect(coding.locator('.coding-side[data-side=hospital]')).toContainText('SYN-I11');
   await expect(coding.locator('.coding-delta')).toContainText('Keine Auswirkung');
-  await coding.locator('tbody[data-target=SECONDARY_DIAGNOSIS] tr').filter({ hasText: 'T84.5' }).getByRole('button', { name: 'Streichen' }).click();
+  await coding.locator('tbody[data-target=SECONDARY_DIAGNOSIS] tr').filter({ hasText: 'T84.5' }).getByRole('button', { name: 'T84.5 streichen' }).click();
   await expect(coding.locator('.coding-side[data-side=assessor]')).toContainText('SYN-I12');
   await expect(coding.locator('.coding-delta')).toContainText('−1.880,00 €');
   await expect(coding.locator('tr[data-kind=REMOVE]')).toContainText('gestrichen');
@@ -302,7 +302,7 @@ test('Stellungnahme: offene Angaben laufend sehen, Beleg aus dem Leser, abschlie
   await coding.getByRole('button', { name: 'Übernehmen' }).click();
   await expect(coding.locator('.coding-side[data-side=assessor]')).toContainText('Nicht gruppierbar');
   await expect(status).toContainText('Kodierung des MD ist nicht gruppierbar');
-  await coding.locator('tbody[data-target=PROCEDURE] tr[data-kind=ADD]').getByRole('button', { name: 'Rückgängig' }).click();
+  await coding.locator('tbody[data-target=PROCEDURE] tr[data-kind=ADD]').getByRole('button', { name: 'Rückgängig: Änderung an 8-930' }).click();
   await expect(coding.locator('.coding-side[data-side=assessor]')).toContainText('SYN-I12');
   await expect(status).not.toContainText('nicht gruppierbar');
 

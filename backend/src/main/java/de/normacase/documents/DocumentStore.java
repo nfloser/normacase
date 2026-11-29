@@ -94,20 +94,18 @@ public interface DocumentStore {
     record Reference(String field, int page) {
     }
 
-    /** {@code textShingles}: Wort-Dreiergruppen des Seitentexts ({@link TextFingerprint}), {@code null} ohne genug Text. */
     record DocumentInfo(String id, String title, String mediaType, String sha256, int sizeBytes, int pageCount,
-            String category, LocalDate issuedOn, List<Reference> references, String documentClass, Instant receivedAt,
-            int[] textShingles) {
+            String category, LocalDate issuedOn, List<Reference> references, String documentClass, Instant receivedAt) {
         public DocumentInfo {
             references = List.copyOf(references);
         }
-
-        public DocumentInfo(String id, String title, String mediaType, String sha256, int sizeBytes, int pageCount,
-                String category, LocalDate issuedOn, List<Reference> references, String documentClass, Instant receivedAt) {
-            this(id, title, mediaType, sha256, sizeBytes, pageCount, category, issuedOn, references, documentClass, receivedAt,
-                    null);
-        }
     }
+
+    /**
+     * Wort-Dreiergruppen je Dokument ({@link TextFingerprint}); Dokumente ohne genug Text fehlen. Nur für die
+     * Aktensichtung, damit Speichern und Abholen der Stellungnahme sie nicht mitladen.
+     */
+    java.util.Map<String, int[]> textShingles(UUID processId);
 
     record DocumentContent(DocumentInfo info, byte[] content) {
     }

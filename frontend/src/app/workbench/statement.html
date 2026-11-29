@@ -70,7 +70,7 @@
                 <li class="chip-button">
                   <button type="button" class="link" (click)="openEvidence.emit(e)">{{ evidenceText(e) }}</button>
                   @if (s.editable) {
-                    <button type="button" class="icon-button" [attr.aria-label]="t.remove" [title]="t.remove" (click)="removeEvidence(q.id, n)">×</button>
+                    <button type="button" class="icon-button" [attr.aria-label]="t.removeEvidence.replace('{0}', evidenceText(e))" [title]="t.remove" (click)="removeEvidence(q.id, n)">×</button>
                   }
                 </li>
               }
