@@ -1,6 +1,8 @@
 package de.normacase.documents.internal;
 
 import de.normacase.documents.DocumentStore;
+import de.normacase.documents.DocumentStore.Answer;
+import de.normacase.documents.DocumentStore.Evidence;
 import de.normacase.documents.DocumentStore.Reference;
 import de.normacase.documents.DocumentStore.Hit;
 import de.normacase.documents.DocumentStore.Search;
@@ -338,6 +340,77 @@ class JdbcDocumentStore implements DocumentStore {
                 .query((rs, n) -> new RequestedDocument(rs.getString(1), date(rs.getDate(2)), date(rs.getDate(3)))).list();
         Object[] h = head.get();
         return Optional.of(new DossierOrder((String) h[0], (java.time.LocalDate) h[1], (java.time.LocalDate) h[2], questions, requested));
+    }
+
+    @Override
+    public void saveAnswer(UUID processId, Answer answer) {
+        String q = answer.questionId();
+        boolean asked = q != null && jdbc.sql("""
+                select count(*) from documents.order_question where process_id = :p and question_id = :q""")
+                .param("p", processId).param("q", q).query(Integer.class).single() == 1;
+        if (!asked) {
+            throw new InvalidDocumentContentException(q == null ? "?" : q, "Frage gehört nicht zum Auftrag");
+        }
+        if (answer.finding() != null && !TOPIC.matcher(answer.finding()).matches()) {
+            throw new InvalidDocumentContentException(q, "Ungültiges Ergebnis");
+        }
+        if (answer.statement().length() > MAX_STATEMENT) {
+            throw new InvalidDocumentContentException(q, "Stellungnahme zu lang (höchstens " + MAX_STATEMENT + " Zeichen)");
+        }
+        if (answer.evidence().size() > MAX_EVIDENCE) {
+            throw new InvalidDocumentContentException(q, "Zu viele Belege (höchstens " + MAX_EVIDENCE + ")");
+        }
+        Map<String, Integer> pages = new java.util.HashMap<>();
+        jdbc.sql("select document_id, page_count from documents.document where process_id = :p").param("p", processId)
+                .query((rs, n) -> pages.put(rs.getString(1), Math.max(1, rs.getInt(2)))).list();
+        List<Evidence> evidence = new ArrayList<>();
+        for (Evidence e : answer.evidence()) {
+            Integer count = e == null ? null : pages.get(e.documentId());
+            if (count == null || e.page() < 1 || e.page() > count) {
+                throw new InvalidDocumentContentException(e == null || e.documentId() == null ? "?" : e.documentId(),
+                        "Beleg verweist auf kein Blatt der Akte");
+            }
+            if (!evidence.contains(e)) {
+                evidence.add(e);
+            }
+        }
+        jdbc.sql("delete from documents.question_answer where process_id = :p and question_id = :q")
+                .param("p", processId).param("q", q).update();
+        jdbc.sql("""
+                insert into documents.question_answer (process_id, question_id, finding, statement, updated_by, updated_at)
+                values (:p, :q, :finding, :statement, :by, :at)""")
+                .param("p", processId).param("q", q).param("finding", answer.finding())
+                .param("statement", answer.statement()).param("by", answer.updatedBy())
+                .param("at", Timestamp.from(answer.updatedAt() == null ? clock.instant() : answer.updatedAt())).update();
+        for (int i = 0; i < evidence.size(); i++) {
+            jdbc.sql("""
+                    insert into documents.answer_evidence (process_id, question_id, position, document_id, page)
+                    values (:p, :q, :pos, :d, :page)""")
+                    .param("p", processId).param("q", q).param("pos", i + 1).param("d", evidence.get(i).documentId())
+                    .param("page", evidence.get(i).page()).update();
+        }
+    }
+
+    @Override
+    public List<Answer> answers(UUID processId) {
+        Map<String, List<Evidence>> evidence = new java.util.HashMap<>();
+        jdbc.sql("""
+                select question_id, document_id, page from documents.answer_evidence where process_id = :p
+                order by question_id, position""")
+                .param("p", processId)
+                .query((rs, n) -> evidence.computeIfAbsent(rs.getString(1), k -> new ArrayList<>())
+                        .add(new Evidence(rs.getString(2), rs.getInt(3))))
+                .list();
+        return jdbc.sql("""
+                select a.question_id, a.finding, a.statement, a.updated_by, a.updated_at
+                from documents.question_answer a
+                join documents.order_question q on q.process_id = a.process_id and q.question_id = a.question_id
+                where a.process_id = :p order by q.position""")
+                .param("p", processId)
+                .query((rs, n) -> new Answer(rs.getString(1), rs.getString(2), rs.getString(3),
+                        evidence.getOrDefault(rs.getString(1), List.of()), rs.getString(4),
+                        rs.getTimestamp(5).toInstant()))
+                .list();
     }
 
     private Set<String> existingIds(UUID processId) {

@@ -9,8 +9,13 @@ import de.normacase.assessment.InvalidCaseInputException;
 import de.normacase.assessment.UnknownReleaseException;
 import de.normacase.common.StrictJson;
 import de.normacase.documents.DocumentStore;
+import de.normacase.documents.DocumentStore.Answer;
 import de.normacase.documents.DocumentStore.DossierOrder;
 import de.normacase.documents.DocumentStore.IncomingDocument;
+import de.normacase.documents.DossierTriage;
+import de.normacase.documents.StatementCheck;
+import de.normacase.knowledge.DossierProfile;
+import de.normacase.knowledge.DossierProfiles;
 import de.normacase.identity.Actor;
 import de.normacase.knowledge.AssessmentOutcome;
 import de.normacase.outbound.OutboundAcknowledged;
@@ -40,19 +45,21 @@ public class WorkflowService {
     private final JdbcClient jdbc;
     private final AssessmentService assessments;
     private final DocumentStore documents;
+    private final DossierProfiles profiles;
     private final OutboundQueue outbound;
     private final ApplicationEventPublisher events;
     private final Clock clock;
     private final Duration openRetention;
     private final Duration closedRetention;
 
-    WorkflowService(JdbcClient jdbc, AssessmentService assessments, DocumentStore documents, OutboundQueue outbound,
-            ApplicationEventPublisher events, Clock clock,
+    WorkflowService(JdbcClient jdbc, AssessmentService assessments, DocumentStore documents, DossierProfiles profiles,
+            OutboundQueue outbound, ApplicationEventPublisher events, Clock clock,
             @Value("${normacase.workflow.open-retention:P30D}") Duration openRetention,
             @Value("${normacase.workflow.closed-retention:P7D}") Duration closedRetention) {
         this.jdbc = jdbc;
         this.assessments = assessments;
         this.documents = documents;
+        this.profiles = profiles;
         this.outbound = outbound;
         this.events = events;
         this.clock = clock;
@@ -191,7 +198,14 @@ public class WorkflowService {
         payload.put("confirmedBy", row.confirmedBy());
         payload.put("approvedBy", actor.id());
         payload.put("evidenceId", row.evidenceId() == null ? null : row.evidenceId().toString());
-        payload.set("assessment", StrictJson.parseObject(row.assessmentJson()).node());
+        if (row.assessmentJson() == null) {
+            payload.putNull("assessment");
+        } else {
+            payload.set("assessment", StrictJson.parseObject(row.assessmentJson()).node());
+        }
+        if (row.knowledgeRelease() == null) {
+            payload.set("statement", statementPayload(processId));
+        }
         outbound.enqueue(processId, row.submittedBy(), row.reference(), payload);
         record(processId, row.reference(), ProcessEvent.Action.APPROVED, actor.id(), row.outcome(), null);
     }
@@ -200,8 +214,105 @@ public class WorkflowService {
     public void reject(UUID processId, RejectionReason reason, Actor actor) {
         Row row = require(processId);
         expect(row, ProcessState.AWAITING_APPROVAL);
-        transition(row, ProcessState.IN_REVIEW, "confirmed_by = null", q -> q);
+        // Ohne Regelwerk kam der Vorgang aus der Sichtung mit Stellungnahme und geht dorthin zurück.
+        ProcessState back = row.knowledgeRelease() == null ? ProcessState.DOCUMENT_REVIEW : ProcessState.IN_REVIEW;
+        transition(row, back, "confirmed_by = null", q -> q);
         record(processId, row.reference(), ProcessEvent.Action.REJECTED, actor.id(), row.outcome(), reason.name());
+    }
+
+    /** Stand der Stellungnahme: Auftrag, Profil, Sichtung, Antworten und Vollständigkeit aus einem Guss. */
+    public record Statement(DossierOrder order, DossierProfile profile, DossierTriage.Result triage, List<Answer> answers,
+            StatementCheck.Result check, boolean editable) {
+    }
+
+    /** Fristen gelten in deutscher Zeit, wie in der Aktensichtung. */
+    static final java.time.ZoneId DEADLINE_ZONE = java.time.ZoneId.of("Europe/Berlin");
+
+    /** Stellungnahme lesen; leer, wenn der Vorgang keinen Auftrag zur Akte hat. */
+    public Optional<Statement> statement(UUID processId) {
+        Row row = require(processId);
+        return documents.order(processId).map(order -> {
+            DossierProfile profile = profiles.profile(order.profileId()).orElse(null);
+            DossierTriage.Result triage = DossierTriage.triage(documents.list(processId), order, profile, DEADLINE_ZONE);
+            List<Answer> answers = documents.answers(processId);
+            return new Statement(order, profile, triage, answers, StatementCheck.check(order, profile, triage, answers),
+                    statementEditable(row));
+        });
+    }
+
+    /** Antworten lassen sich nur in der Sichtung ändern, nicht während der Freigabe. */
+    public static boolean statementEditable(Row row) {
+        return row.state() == ProcessState.DOCUMENT_REVIEW && row.knowledgeRelease() == null;
+    }
+
+    /**
+     * Antwort auf eine Frage speichern. Das Ergebnis muss im Aktenprofil stehen; ob es zur Akte passt, meldet die
+     * Vollständigkeitsprüfung, nicht das Speichern, damit der Gutachter in beliebiger Reihenfolge arbeiten kann.
+     */
+    @Transactional
+    public Statement saveAnswer(UUID processId, String questionId, String finding, String statement,
+            List<DocumentStore.Evidence> evidence, Actor actor) {
+        Row row = lock(processId);
+        if (!statementEditable(row)) {
+            throw new WorkflowException(WorkflowException.Kind.CONFLICT, "Stellungnahme ist nicht in Bearbeitung");
+        }
+        DossierOrder order = documents.order(processId)
+                .orElseThrow(() -> new WorkflowException(WorkflowException.Kind.CONFLICT, "Vorgang hat keinen Auftrag"));
+        DossierProfile profile = profiles.profile(order.profileId()).orElse(null);
+        if (finding != null && (profile == null || profile.finding(finding).isEmpty())) {
+            throw new de.normacase.documents.InvalidDocumentContentException(questionId, "Ergebnis nicht im Aktenprofil");
+        }
+        documents.saveAnswer(processId, new Answer(questionId, finding, statement, evidence, actor.id(), clock.instant()));
+        return statement(processId).orElseThrow();
+    }
+
+    /**
+     * Stellungnahme abschließen: nur ohne blockierende Punkte. Der Vorgang geht in die Vier-Augen-Freigabe; wer
+     * abschließt, gilt als bestätigende Person und darf nicht selbst freigeben.
+     */
+    @Transactional
+    public void completeStatement(UUID processId, Actor actor) {
+        Row row = lock(processId);
+        if (!statementEditable(row)) {
+            throw new WorkflowException(WorkflowException.Kind.CONFLICT, "Stellungnahme ist nicht in Bearbeitung");
+        }
+        Statement statement = statement(processId)
+                .orElseThrow(() -> new WorkflowException(WorkflowException.Kind.CONFLICT, "Vorgang hat keinen Auftrag"));
+        if (!statement.check().complete()) {
+            throw new StatementIncompleteException(statement.check());
+        }
+        transition(row, ProcessState.AWAITING_APPROVAL, "confirmed_by = :by", q -> q.param("by", actor.id()));
+        record(processId, row.reference(), ProcessEvent.Action.CONFIRMED, actor.id(), row.outcome(), null);
+    }
+
+    private ObjectNode statementPayload(UUID processId) {
+        Statement statement = statement(processId).orElse(null);
+        ObjectNode o = StrictJson.object();
+        if (statement == null) {
+            return o;
+        }
+        o.put("profile", statement.order().profileId());
+        o.put("profileRelease", statement.profile() == null ? null : statement.profile().releaseId());
+        var answers = o.putArray("answers");
+        var byQuestion = new java.util.HashMap<String, Answer>();
+        statement.answers().forEach(a -> byQuestion.put(a.questionId(), a));
+        for (var q : statement.order().questions()) {
+            Answer a = byQuestion.get(q.id());
+            ObjectNode n = answers.addObject().put("questionId", q.id()).put("topic", q.topic())
+                    .put("finding", a == null ? null : a.finding()).put("statement", a == null ? "" : a.statement());
+            var ev = n.putArray("evidence");
+            if (a != null) {
+                a.evidence().forEach(e -> ev.addObject().put("documentId", e.documentId()).put("page", e.page()));
+            }
+        }
+        return o;
+    }
+
+    private Row lock(UUID processId) {
+        require(processId);
+        jdbc.sql("select process_id from workflow.process where process_id = :id for update").param("id", processId)
+                .query(UUID.class).single();
+        return require(processId);
     }
 
     /** Nach Quittung durch das Fachsystem: Fallinhalte, Identifikationsdaten und Dokumente sofort löschen. */

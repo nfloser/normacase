@@ -43,4 +43,22 @@ class DossierProfileTest {
         String broken = drg().replace("\"formatVersion\": 1,", "\"formatVersion\": 1, \"script\": \"x\",");
         assertThatThrownBy(() -> DossierProfile.read(broken)).isInstanceOf(InvalidDocumentException.class);
     }
+
+    @Test
+    void readsFindingsWithTheirConditions() throws Exception {
+        DossierProfile profile = DossierProfile.read(drg());
+        assertThat(profile.findings()).extracting(DossierProfile.Finding::id)
+                .containsExactly("BESTAETIGT", "NICHT_BESTAETIGT", "NICHT_BEURTEILBAR");
+        assertThat(profile.finding("BESTAETIGT")).get().satisfies(f -> assertThat(f.requiresEvidence()).isTrue());
+        assertThat(profile.finding("NICHT_BEURTEILBAR")).get()
+                .satisfies(f -> assertThat(f.onlyWhenDocumentsMissing()).isTrue());
+    }
+
+    @Test
+    void rejectsFindingThatNeedsEvidenceAndMissingDocumentsAtOnce() throws Exception {
+        String broken = drg().replace("\"requiresEvidence\": false, \"onlyWhenDocumentsMissing\": true",
+                "\"requiresEvidence\": true, \"onlyWhenDocumentsMissing\": true");
+        assertThat(broken).isNotEqualTo(drg());
+        assertThatThrownBy(() -> DossierProfile.read(broken)).isInstanceOf(InvalidDocumentException.class);
+    }
 }

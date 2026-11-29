@@ -225,6 +225,49 @@ paths:
         '200': { description: Fundstellen nach Relevanz }
         '400': { $ref: '#/components/responses/Problem' }
         '404': { $ref: '#/components/responses/Problem' }
+  /api/v1/processes/{id}/statement:
+    get:
+      summary: Stellungnahme je Frage mit Vollständigkeit
+      description: >
+        Fragen des Auftrags mit der jeweiligen Antwort (Ergebnis aus dem Aktenprofil, Stellungnahme, Belege), die im
+        Profil wählbaren Ergebnisse und die offenen Punkte. issues nennt nur Codes und technische Werte; blockierende
+        Punkte verhindern das Abschließen, Hinweise nicht. 404, wenn der Vorgang keinen Auftrag zur Akte hat.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: Stand der Stellungnahme, content: { application/json: { schema: { $ref: '#/components/schemas/Statement' } } } }
+        '404': { $ref: '#/components/responses/Problem' }
+  /api/v1/processes/{id}/statement/questions/{questionId}:
+    put:
+      summary: Antwort auf eine Frage speichern (gutachter)
+      description: >
+        Ersetzt die Antwort auf die Frage und liefert den neuen Stand samt Vollständigkeit. Nur in der Unterlagensichtung,
+        nicht während der Freigabe. Belege müssen auf ein Blatt eines Dokuments der Akte zeigen.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: questionId, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AnswerRequest' }
+      responses:
+        '200': { description: Neuer Stand, content: { application/json: { schema: { $ref: '#/components/schemas/Statement' } } } }
+        '400': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
+  /api/v1/processes/{id}/statement/completion:
+    post:
+      summary: Stellungnahme abschließen und zur Freigabe geben (gutachter)
+      description: >
+        Nur ohne blockierende Punkte; sonst 409 mit dem Typ statement-incomplete und den Punkten in issues. Wer
+        abschließt, gilt als bestätigende Person und darf nicht selbst freigeben.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '204': { description: Abgeschlossen; wartet auf Freigabe }
+        '409': { $ref: '#/components/responses/Problem' }
   /api/v1/processes/{id}/documents/{documentId}:
     get:
       summary: Dokument der Fallakte
@@ -405,6 +448,70 @@ components:
         application/problem+json:
           schema: { $ref: '#/components/schemas/Problem' }
   schemas:
+    AnswerRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        finding: { type: [string, 'null'], pattern: '^[A-Z][A-Z0-9_]{0,63}$', description: Ergebnis-ID aus dem Aktenprofil }
+        statement: { type: string, maxLength: 20000 }
+        evidence:
+          type: array
+          maxItems: 50
+          items:
+            type: object
+            additionalProperties: false
+            required: [documentId, page]
+            properties:
+              documentId: { type: string }
+              page: { type: integer, minimum: 1 }
+    Statement:
+      type: object
+      required: [editable, complete, blocking, findings, questions, issues]
+      properties:
+        editable: { type: boolean }
+        complete: { type: boolean }
+        blocking: { type: integer }
+        profileReviewState: { type: [string, 'null'] }
+        findings:
+          type: array
+          items:
+            type: object
+            properties:
+              id: { type: string }
+              label: { type: string }
+              requiresEvidence: { type: boolean }
+              onlyWhenDocumentsMissing: { type: boolean }
+        questions:
+          type: array
+          items:
+            type: object
+            properties:
+              id: { type: string }
+              topic: { type: string }
+              text: { type: string }
+              missingClasses: { type: array, items: { type: string } }
+              answer:
+                type: [object, 'null']
+                properties:
+                  finding: { type: [string, 'null'] }
+                  statement: { type: string }
+                  evidence: { type: array, items: { type: object, properties: { documentId: { type: string }, page: { type: integer } } } }
+                  updatedBy: { type: string }
+                  updatedAt: { type: string, format: date-time }
+        issues:
+          type: array
+          items:
+            type: object
+            properties:
+              questionId: { type: [string, 'null'] }
+              code:
+                type: string
+                enum: [FINDING_MISSING, FINDING_UNKNOWN, FINDING_NEEDS_MISSING_DOCUMENTS, STATEMENT_MISSING, EVIDENCE_MISSING,
+                       DOCUMENTS_MISSING_FOR_QUESTION, EVIDENCE_OUTSIDE_PERIOD, EVIDENCE_DUPLICATE,
+                       REQUESTED_DOCUMENTS_MISSING, PROFILE_WITHOUT_FINDINGS, ORDER_WITHOUT_QUESTIONS]
+              severity: { type: string, enum: [BLOCKING, HINT] }
+              field: { type: [string, 'null'], enum: [FINDING, STATEMENT, EVIDENCE, null] }
+              values: { type: array, items: { type: string } }
     Folder:
       type: object
       properties:
