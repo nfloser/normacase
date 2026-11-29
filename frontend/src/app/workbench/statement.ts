@@ -28,6 +28,8 @@ export class StatementView {
   readonly documents = input.required<readonly DocumentMeta[]>();
   /** Dokument und Blatt, die gerade im Leser stehen. */
   readonly position = input<{ documentId: string; page: number } | null>(null);
+  /** Bearbeitungszustand des Vorgangs; ändert er sich (abgeschlossen, zurückgewiesen), wird neu geladen. */
+  readonly state = input<string>('');
   readonly openEvidence = output<StatementEvidence>();
   /** Stand für den nächsten Schritt in der Fallakte. */
   readonly status = output<{ complete: boolean; blocking: number }>();
@@ -64,6 +66,7 @@ export class StatementView {
   constructor() {
     effect(() => {
       const id = this.processId();
+      this.state();
       untracked(() => this.load(id));
     });
     const sub = this.textChanges.pipe(debounceTime(TEXT_DELAY_MS)).subscribe(() => this.flush());

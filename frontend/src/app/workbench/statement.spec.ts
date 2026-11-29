@@ -113,6 +113,15 @@ describe('StatementView', () => {
     expect(add().disabled).toBe(true);
   });
 
+  it('lädt neu, wenn sich der Zustand des Vorgangs ändert', () => {
+    const { fixture, el, http } = render();
+    fixture.componentRef.setInput('state', 'AWAITING_APPROVAL');
+    fixture.detectChanges();
+    http.expectOne('/api/v1/processes/p-1/statement').flush(base({ editable: false }));
+    fixture.detectChanges();
+    expect(el.textContent).toContain('kann nicht geändert werden');
+  });
+
   it('sperrt die Eingabe während der Freigabe', () => {
     const { el } = render(base({ editable: false }));
     expect(el.textContent).toContain('kann nicht geändert werden');
