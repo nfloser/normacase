@@ -1,5 +1,13 @@
 # Changelog
 
+## Unveröffentlicht
+
+**Aktensichtung**
+- Dokumentklasse je Dokument als KDL-Code, Auftrag mit Fragen, Prüfgegenstand, Bezugszeitraum und angeforderten Unterlagen
+- Nachlieferung von Unterlagen zu einem offenen Vorgang; bis 5.000 Dokumente je Vorgang
+- `GET /api/v1/processes/{id}/dossier`: Akte nach Bezug zur Frage geordnet, mit Grund je Dokument, exakten Dubletten und dem Stand angeforderter Unterlagen (eingegangen, verspätet, fehlt)
+- Aktenprofil Krankenhausabrechnungsprüfung (DRG) als öffentliche Referenz, fachlich nicht freigegeben
+
 ## 1.0.0 – 2026-11-24
 
 Erste vollständige Fassung auf dem Pflicht-Stack (Angular, Spring Boot, PostgreSQL) mit dem Funktionsumfang des bisherigen NormaCase.

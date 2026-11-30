@@ -9,6 +9,7 @@ import de.normacase.assessment.InvalidCaseInputException;
 import de.normacase.assessment.UnknownReleaseException;
 import de.normacase.common.StrictJson;
 import de.normacase.documents.DocumentStore;
+import de.normacase.documents.DocumentStore.DossierOrder;
 import de.normacase.documents.DocumentStore.IncomingDocument;
 import de.normacase.identity.Actor;
 import de.normacase.knowledge.AssessmentOutcome;
@@ -59,8 +60,14 @@ public class WorkflowService {
         this.closedRetention = closedRetention;
     }
 
+    /** {@code order} ist der optionale Auftrag zur Akte (Fragen, Zeitraum, angeforderte Unterlagen). */
     public record OpenProcess(String knowledgeRelease, ExternalReference reference, String displayName, CaseInput input,
-            List<IncomingDocument> documents) {
+            List<IncomingDocument> documents, DossierOrder order) {
+
+        public OpenProcess(String knowledgeRelease, ExternalReference reference, String displayName, CaseInput input,
+                List<IncomingDocument> documents) {
+            this(knowledgeRelease, reference, displayName, input, documents, null);
+        }
     }
 
     /** {@code outcome} ist ein {@link AssessmentOutcome} oder {@link #NOT_ASSESSED}. */
@@ -127,6 +134,9 @@ public class WorkflowService {
         jdbc.sql("insert into workflow.process_subject (process_id, display_name) values (:id, :name)")
                 .param("id", id).param("name", request.displayName()).update();
         documents.store(id, request.documents());
+        if (request.order() != null) {
+            documents.storeOrder(id, request.order());
+        }
         record(id, request.reference(), ProcessEvent.Action.RECEIVED, actor.id(), outcome, technicalError);
         return new ProcessRef(id, state, outcome, evidenceId);
     }
@@ -206,6 +216,25 @@ public class WorkflowService {
         jdbc.sql("update workflow.personal_mark set note = null where process_id = :id").param("id", row.processId()).update();
         documents.deleteAll(row.processId());
         record(row.processId(), row.reference(), ProcessEvent.Action.ACKNOWLEDGED, event.acknowledgedBy(), row.outcome(), null);
+    }
+
+    /**
+     * Nachlieferung von Unterlagen durch das einliefernde Fachsystem, solange der Vorgang nicht zurückgegeben ist.
+     * Große Akten kommen so in Teilen an; jede Unterlage trägt ihren eigenen Eingangszeitpunkt.
+     */
+    @Transactional
+    public int addDocuments(UUID processId, List<IncomingDocument> incoming, Actor actor) {
+        Row row = find(processId).filter(r -> r.submittedBy().equals(actor.id()))
+                .orElseThrow(() -> new WorkflowException(WorkflowException.Kind.NOT_FOUND, "Vorgang nicht gefunden"));
+        if (row.state() == ProcessState.DISPATCHED || row.state() == ProcessState.CLOSED) {
+            throw new WorkflowException(WorkflowException.Kind.CONFLICT, "Vorgang ist bereits zurückgegeben");
+        }
+        jdbc.sql("select process_id from workflow.process where process_id = :id for update").param("id", processId)
+                .query(UUID.class).single();
+        documents.store(processId, incoming);
+        record(processId, row.reference(), ProcessEvent.Action.DOCUMENTS_ADDED, actor.id(), row.outcome(),
+                null);
+        return documents.count(processId);
     }
 
     /**
