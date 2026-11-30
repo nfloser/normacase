@@ -20,6 +20,8 @@ describe('Workbench', () => {
     const fixture = TestBed.createComponent(Workbench);
     fixture.componentRef.setInput('user', { username: 'gutachterin.a', displayName: 'Gutachterin A', roles });
     fixture.detectChanges();
+    http.expectOne('/api/v1/knowledge/dossier-profiles')
+      .flush([{ id: 'public-reference.drg-akte', releaseId: 'drg-akte-2026.1', label: 'Krankenhausabrechnung (DRG)', validationLevel: 'PUBLIC_REFERENCE', reviewState: 'NEEDS_DOMAIN_REVIEW' }]);
     http.expectOne('/api/v1/system').flush({ product: 'NormaCase', platformVersion: '0.1.0', retentionMode: 'zero-retention' });
     http.expectOne('/api/v1/knowledge/releases').flush([{ releaseId: 'demo-g-2026.1', fields: [{ id: 'request_complete', type: 'truth', required: true }], evidenceRequirements: ['supporting_document'] }]);
     await fixture.whenStable();
@@ -81,6 +83,25 @@ describe('Workbench', () => {
     expect(el.querySelector('.outcome-badge')!.textContent).toContain('Voraussetzungen erfüllt');
     expect(el.querySelector('.tree')!.textContent).toContain('Pflichtangaben vollständig');
     expect(el.textContent).not.toMatch(/\bSUPPORTED\b|IN_REVIEW|request_complete/);
+  });
+
+  it('zeigt in der Übersicht Fachbereiche und öffnet sie gefiltert', async () => {
+    const fixture = await render();
+    const el = fixture.nativeElement as HTMLElement;
+    (el.querySelector('.nav-item.overview') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    expect(el.querySelector('#tool-title')!.textContent).toContain('Übersicht');
+    const tiles = el.querySelectorAll('.area-tile');
+    expect(tiles.length).toBe(1);
+    expect(tiles[0].querySelector('.area-title')!.textContent).toContain('Pitch-Demo');
+    expect(tiles[0].querySelector('.area-open strong')!.textContent).toBe('2');
+    expect(tiles[0].querySelector('.area-queues')!.textContent).toContain('Zur Freigabe vorbereitet');
+    (tiles[0].querySelector('.area-queues button') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    expect(el.querySelector('.tool-view')).toBeNull();
+    expect(el.querySelector('.nav-item[aria-current=true]')!.textContent).toContain('Zur Freigabe vorbereitet');
+    expect(el.querySelectorAll('.case-table tbody tr').length).toBe(2);
+    await settle(fixture);
   });
 
   it('filtert per Suche', async () => {

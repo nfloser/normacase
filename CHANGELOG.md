@@ -10,6 +10,11 @@
 - Reiter „Aktensichtung“ in der Fallakte: Fragen, fehlende Dokumentklassen, angeforderte Unterlagen mit Frist, Gruppen mit Grund je Dokument, Filter; Unterlagensichtung beginnt dort
 - Drei DRG-Vorführfälle, darunter eine große Akte mit 3.000 Dokumenten in 30 Lieferungen
 
+**Übersicht**
+- Fachbereiche als Kacheln: offene Vorgänge je Arbeitsliste, Prüfstand des Regelwerks oder Aktenprofils; ein Klick öffnet den Bereich gefiltert
+- Spalte „Auftrag“ nennt bei Vorgängen mit Auftrag das Aktenprofil
+- `GET /api/v1/knowledge/dossier-profiles`; die Vorgangsliste enthält `dossierProfile`
+
 ## 1.0.0 – 2026-11-24
 
 Erste vollständige Fassung auf dem Pflicht-Stack (Angular, Spring Boot, PostgreSQL) mit dem Funktionsumfang des bisherigen NormaCase.

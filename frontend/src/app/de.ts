@@ -344,6 +344,15 @@ export const de = {
       generic: 'Die Aktion ist fehlgeschlagen.',
     } as Record<string, string>,
   },
+  overview: {
+    nav: 'Übersicht',
+    title: 'Fachbereiche',
+    open: 'offen',
+    done: (n: number) => `${n} versendet`,
+    empty: 'Keine Vorgänge geladen.',
+    publicReference: 'Öffentliche Referenz',
+    otherRequest: 'Ohne Auftrag',
+  },
   dossier: {
     loading: 'Akte wird geordnet …',
     failed: 'Die Aktensichtung konnte nicht geladen werden.',
@@ -428,6 +437,7 @@ export const de = {
     menu: 'Extras',
     back: 'Zurück zu den Arbeitslisten',
     views: {
+      uebersicht: 'Übersicht',
       pruefwerkstatt: 'Prüfwerkstatt',
       referenzfaelle: 'Referenzfälle',
       massenfaelle: 'Massenfälle',

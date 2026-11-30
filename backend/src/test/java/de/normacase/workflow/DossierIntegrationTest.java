@@ -109,6 +109,18 @@ class DossierIntegrationTest {
     }
 
     @Test
+    void listNamesTheProfileAndProfilesAreListed() throws Exception {
+        String id = open("DOSSIER-LIST");
+        mvc.perform(get("/api/v1/processes").param("queue", "documents").with(WorkflowIntegrationTest.ASSESSOR))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[?(@.processId == '" + id + "')].dossierProfile").value("public-reference.drg-akte"));
+        mvc.perform(get("/api/v1/knowledge/dossier-profiles").with(WorkflowIntegrationTest.ASSESSOR))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[?(@.id == 'public-reference.drg-akte')].releaseId").value("drg-akte-2026.1"))
+                .andExpect(jsonPath("$[?(@.id == 'public-reference.drg-akte')].reviewState").value("NEEDS_DOMAIN_REVIEW"));
+    }
+
+    @Test
     void rejectsUnknownProfileTopicAndForeignAppend() throws Exception {
         String docs = "[" + doc("a", "AD010103", "2026-04-06", "A") + "]";
         mvc.perform(post("/api/v1/intake").with(WorkflowIntegrationTest.HOST).header("Idempotency-Key", "dossier-bad-1")

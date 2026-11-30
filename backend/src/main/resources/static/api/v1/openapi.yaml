@@ -27,6 +27,11 @@ paths:
       responses:
         '200': { description: Name und Rollen }
         '401': { $ref: '#/components/responses/Problem' }
+  /api/v1/knowledge/dossier-profiles:
+    get:
+      summary: Aktenprofile je Fachbereich (Kennung, Release, Bezeichnung, Validierungsstand)
+      responses:
+        '200': { description: Aktenprofile, nach Kennung sortiert }
   /api/v1/knowledge/releases:
     get:
       summary: Geladene Knowledge Releases
@@ -184,7 +189,7 @@ paths:
       parameters:
         - { name: queue, in: query, required: true, schema: { type: string, enum: [review, clarification, conflict, technical, documents, approval, done] } }
       responses:
-        '200': { description: Vorgangsliste }
+        '200': { description: Vorgangsliste; dossierProfile nennt das Aktenprofil des Auftrags oder ist null }
   /api/v1/processes/{id}:
     get:
       summary: Fallakte mit Entscheidungspfad, Dokumenten, Verlauf und erlaubten Aktionen
