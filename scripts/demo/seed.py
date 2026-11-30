@@ -1,6 +1,7 @@
 """Fachsystem-Attrappe: liefert alle fiktiven Demo-Vorgänge über die Intake-API ein.
 
 Quellen:
+- drg_cases.py: drei Aufträge zur Krankenhausabrechnungsprüfung mit Aktensichtung, einer davon mit 3.000 Dokumenten
 - demo/cases: die ausgearbeiteten Vorgänge mit Befundberichten (Pflegegrad, Krankenbeförderung)
 - legacy/examples/document-cases: die Fälle der bisherigen NormaCase-Demo
   - 22 Referenzfälle (NC-2026-41xx): Krankenfahrt und Pflege mit Regelwerk, Reha, Onkologie, Arbeitsunfall,
@@ -25,6 +26,9 @@ import urllib.error
 import urllib.parse
 import urllib.request
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import drg_cases  # noqa: E402
 
 API = os.environ.get("NORMACASE_API", "http://localhost:8080")
 TOKEN_URL = os.environ.get("NORMACASE_TOKEN_URL", "http://localhost:8081/realms/normacase/protocol/openid-connect/token")
@@ -171,9 +175,37 @@ def submit(access: str, item: dict):
         return r.status, json.load(r)
 
 
+def post(access: str, path: str, key: str, body: dict):
+    headers = {"Authorization": f"Bearer {access}", "Content-Type": "application/json", "Idempotency-Key": key}
+    req = urllib.request.Request(f"{API}{path}", data=json.dumps(body).encode(), method="POST", headers=headers)
+    with urllib.request.urlopen(req, timeout=120) as r:
+        return r.status, json.load(r)
+
+
+def submit_dossier(access: str, case: dict):
+    """Auftrag zur Akte mit erster Lieferung, danach Nachlieferungen in Teilen (große Akte)."""
+    status, body = post(access, "/api/v1/intake", "demo-" + case["number"], {
+        "externalReference": {"system": drg_cases.SYSTEM, "caseId": case["number"]},
+        "subject": {"displayName": case["displayName"]},
+        "order": case["order"], "documents": case["documents"]})
+    if body.get("outcome") != "NOT_ASSESSED" or body.get("state") != "DOCUMENT_REVIEW":
+        raise SystemExit(f"{case['number']}: erwartet Unterlagensichtung, erhalten {body.get('outcome')}/{body.get('state')}")
+    for i, part in enumerate(case["later"], start=1):
+        post(access, f"/api/v1/intake/{body['processId']}/documents", f"demo-{case['number']}-teil-{i:02d}", {"documents": part})
+    return status
+
+
 def main() -> int:
     access = token()
     created = replayed = 0
+    for case in drg_cases.cases():
+        try:
+            status = submit_dossier(access, case)
+        except urllib.error.HTTPError as e:
+            print(f"{case['number']}: HTTP {e.code} {e.read().decode(errors='replace')[:300]}", file=sys.stderr)
+            return 1
+        created += status == 201
+        replayed += status == 200
     items = list(own_cases()) + list(legacy_cases())
     for item in items:
         try:
@@ -188,7 +220,8 @@ def main() -> int:
             return 1
         created += status == 201
         replayed += status == 200
-    print(f"Fachsystem-Attrappe: {created} Vorgänge eingeliefert, {replayed} bereits vorhanden ({len(items)} gesamt).")
+    total = len(items) + len(drg_cases.cases())
+    print(f"Fachsystem-Attrappe: {created} Vorgänge eingeliefert, {replayed} bereits vorhanden ({total} gesamt).")
     return 0
 
 

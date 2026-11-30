@@ -658,3 +658,121 @@ details.raw pre { margin: 0; max-height: 340px; overflow: auto; padding: .7rem; 
 .matrix td.num strong { position: relative; z-index: 1; }
 .match, .plain-table .link { white-space: nowrap; }
 .case-table thead tr:first-child th { box-shadow: inset 0 -1px 0 var(--nc-border), 0 -8px 0 var(--nc-surface); }
+
+/* ---------- Aktensichtung ---------- */
+.dossier { display: grid; gap: 1rem; padding: 1rem; }
+.dossier-profile, .dossier-period { margin: 0; }
+.dossier-questions { display: grid; gap: .75rem; }
+.dossier-question { border: 1px solid var(--nc-border); border-radius: var(--nc-radius); padding: .6rem .8rem; }
+.dossier-question p { margin: .35rem 0 0; }
+.dossier-question-head { display: flex; gap: .5rem; align-items: center; }
+.dossier-missing { color: var(--nc-warn); }
+.status-pill[data-request='RECEIVED'] { background: var(--nc-good-bg); color: var(--nc-good); }
+.status-pill[data-request='LATE'] { background: var(--nc-warn-bg); color: var(--nc-warn); }
+.status-pill[data-request='MISSING'] { background: var(--nc-bad-bg); color: var(--nc-bad); }
+.dossier-toolbar { display: flex; gap: 1rem; align-items: center; justify-content: space-between; flex-wrap: wrap; }
+.dossier-toolbar h3 { margin: 0; }
+.dossier-filter { min-width: min(320px, 100%); }
+.dossier-group { border-top: 1px solid var(--nc-border); padding: .4rem 0; }
+.dossier-group-head { display: flex; gap: .5rem; align-items: center; width: 100%; background: none; border: none; padding: .35rem 0; font: inherit; font-weight: 600; color: var(--nc-text); cursor: pointer; text-align: left; }
+.dossier-list { list-style: none; margin: 0; padding: 0; display: grid; }
+.dossier-item { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .1rem .75rem; width: 100%; background: none; border: none; border-radius: 6px; padding: .4rem .5rem; font: inherit; color: inherit; text-align: left; cursor: pointer; }
+.dossier-item:hover, .dossier-item:focus-visible { background: var(--nc-muted-bg); }
+.dossier-item-title { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dossier-item-meta { display: flex; gap: .6rem; color: var(--nc-text-2); font-size: .82rem; white-space: nowrap; }
+.dossier-item-reason { grid-column: 1 / -1; color: var(--nc-text-2); font-size: .8rem; }
+.dossier-list li.read .dossier-item-title { font-weight: 400; color: var(--nc-text-2); }
+.dossier-group[data-level='DUPLICATE'] .dossier-item-title { font-weight: 400; }
+
+/* Übersicht: Fachbereiche */
+.area-grid { list-style: none; margin: 0; padding: 0; display: grid; gap: 1rem; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); }
+.area-tile { gap: .5rem; }
+.area-head { display: flex; justify-content: space-between; align-items: baseline; gap: .75rem; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.area-head:hover .area-title, .area-head:focus-visible .area-title { text-decoration: underline; }
+.area-title { font-weight: 600; font-size: 1rem; }
+.area-open { white-space: nowrap; color: var(--nc-text-2); }
+.area-open strong { font-size: 1.4rem; color: var(--nc-text); }
+.area-tile .badge { justify-self: start; }
+.area-queues { list-style: none; margin: 0; padding: 0; display: grid; gap: .15rem; }
+.area-queues button { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: .5rem; width: 100%; text-align: left; }
+.area-queues .num { font-variant-numeric: tabular-nums; }
+.area-tile p { margin: 0; }
+
+/* Volltextsuche in der Akte */
+.dossier-search { display: flex; gap: .5rem; align-items: center; flex-wrap: wrap; }
+.dossier-search-input { flex: 1 1 260px; min-width: 0; }
+.dossier-snippet { grid-column: 1 / -1; font-size: .85rem; color: var(--nc-text-2); }
+.dossier-snippet mark { background: var(--nc-warn-bg); color: var(--nc-text); border-radius: 2px; padding: 0 .1em; }
+
+/* Stellungnahme: Akte links, Fragen rechts; in schmalen Bereichen untereinander (nach Breite des Bereichs, nicht des Fensters). */
+.tab-panel.statement-split { padding: 0; overflow: hidden; display: flex; container-type: inline-size; }
+.statement-layout { flex: 1; min-width: 0; min-height: 0; display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(320px, 1fr); }
+.statement-layout > .split-reader { min-height: 0; display: flex; border-right: 1px solid var(--nc-border); }
+.statement-layout > .split-reader > * { flex: 1; min-width: 0; }
+.statement-layout > .split-questions { min-height: 0; overflow: auto; }
+@container (max-width: 860px) {
+  .statement-layout { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(240px, 42%) minmax(0, 1fr); }
+  .statement-layout > .split-reader { border-right: none; border-bottom: 1px solid var(--nc-border); }
+}
+.statement { display: grid; gap: 1rem; padding: 1rem; align-content: start; }
+.statement-status { display: grid; gap: .4rem; padding: .6rem .8rem; border-radius: var(--nc-radius); background: var(--nc-warn-bg); color: var(--nc-text); border: 1px solid var(--nc-border); }
+.statement-status[data-complete='true'] { background: var(--nc-good-bg); }
+.statement-status-head { display: flex; gap: .75rem; align-items: baseline; }
+.statement-issues { list-style: none; margin: 0; padding: 0; display: grid; gap: .2rem; font-size: .88rem; max-height: 10rem; overflow: auto; }
+.statement-issues li[data-severity='BLOCKING'] .link { color: var(--nc-bad); }
+.statement-issues li[data-severity='HINT'] .link { color: var(--nc-text-2); }
+.statement-issues .link { text-align: left; font-weight: 400; text-decoration: none; }
+.statement-issues .link:hover:not(:disabled) { text-decoration: underline; }
+.statement-issues .link:disabled { text-decoration: none; cursor: default; }
+.statement-issue-where { font-weight: 600; margin-right: .35rem; }
+.statement-question { border: 1px solid var(--nc-border); border-radius: var(--nc-radius); padding: .7rem .9rem; }
+.statement-question-head { display: flex; gap: .75rem; align-items: baseline; justify-content: space-between; }
+.statement-question-head h3 { margin: 0; }
+.statement-question-text { margin: 0; }
+.statement-save[data-state='saved'] { color: var(--nc-good); }
+.statement-save[data-state='failed'] { color: var(--nc-bad); }
+.statement-save[data-state='saving'] { color: var(--nc-text-2); }
+.statement-findings { border: none; margin: 0; padding: 0; display: grid; gap: .3rem; }
+.statement-findings legend { font-weight: 600; margin-bottom: .2rem; }
+.statement-findings:focus-visible, .statement-text:focus-visible { outline: 2px solid var(--nc-accent); outline-offset: 2px; }
+.statement-finding { display: flex; gap: .45rem; align-items: center; cursor: pointer; }
+.statement-text-label, .statement-evidence-label { font-weight: 600; }
+.statement-text { width: 100%; min-height: 6rem; resize: vertical; padding: .45rem .6rem; border: 1px solid var(--nc-border); border-radius: var(--nc-radius); background: var(--nc-surface); color: var(--nc-text); font: inherit; line-height: 1.45; }
+.statement-text[aria-invalid='true'], .statement-findings[aria-invalid='true'] { border-left: 3px solid var(--nc-bad); padding-left: .5rem; }
+.statement-question .error-text { margin: 0; color: var(--nc-bad); font-size: .85rem; }
+.statement-evidence { display: grid; gap: .35rem; justify-items: start; }
+.statement-evidence-list { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: .35rem; }
+.statement-evidence-list .chip-button { display: inline-flex; align-items: center; gap: .1rem; padding: 0 .1rem 0 .55rem; border: 1px solid var(--nc-border); border-radius: 999px; background: var(--nc-muted-bg); }
+.statement-evidence-list .icon-button { min-width: 24px; height: 24px; font-size: .9rem; }
+
+/* Kodiervergleich: Krankenhaus | Medizinischer Dienst, Auswirkung oben. */
+.coding { border: 1px solid var(--nc-border); border-radius: var(--nc-radius); padding: .7rem .9rem; }
+.coding-head { display: flex; gap: .6rem; align-items: center; justify-content: space-between; }
+.coding-head h3 { margin: 0; }
+.coding-synthetic { background: var(--nc-warn-bg); color: var(--nc-warn); }
+.coding-impact { display: grid; grid-template-columns: 1fr 1fr auto; gap: .6rem; align-items: stretch; }
+.coding-side { display: grid; gap: .1rem; align-content: start; padding: .5rem .65rem; border-radius: var(--nc-radius); background: var(--nc-muted-bg); }
+.coding-side[data-changed='true'] { box-shadow: inset 3px 0 0 var(--nc-accent); }
+.coding-side small { color: var(--nc-text-2); font-weight: 600; }
+.coding-side strong { font-size: 1.05rem; }
+.coding-delta { display: grid; align-content: center; justify-items: end; padding: .5rem .65rem; border-radius: var(--nc-radius); white-space: nowrap; }
+.coding-delta[data-direction='down'] { background: var(--nc-bad-bg); color: var(--nc-bad); }
+.coding-delta[data-direction='up'] { background: var(--nc-good-bg); color: var(--nc-good); }
+.coding-delta[data-direction='none'] { background: var(--nc-muted-bg); color: var(--nc-text-2); }
+@container (max-width: 520px) { .coding-impact { grid-template-columns: 1fr; } .coding-delta { justify-items: start; } }
+.coding-table th[scope='row'] { width: 8.5rem; vertical-align: top; }
+.coding-table tbody + tbody { border-top: 2px solid var(--nc-border); }
+.coding-table tr[data-kind='REPLACE'] td:nth-child(3), .coding-table tr[data-kind='ADD'] td:nth-child(3) { background: var(--nc-accent-soft); }
+.coding-table tr[data-kind='REMOVE'] td:nth-child(3) { background: var(--nc-bad-bg); }
+.coding-removed { text-decoration: line-through; color: var(--nc-text-2); }
+.coding-tag { margin-left: .45rem; font-size: .75rem; font-weight: 600; color: var(--nc-text-2); }
+.coding-tag[data-kind='REMOVE'] { color: var(--nc-bad); }
+.coding-actions { white-space: nowrap; text-align: right; }
+.coding-actions .link + .link { margin-left: .6rem; }
+.coding-add-row td, .coding-add-row th { border-bottom: none; }
+.coding-editor { display: flex; gap: .35rem; align-items: center; flex-wrap: wrap; }
+.coding-editor input { width: 9rem; text-transform: uppercase; }
+.coding .error-text { margin: 0; color: var(--nc-bad); font-size: .85rem; }
+.statement-layout > .split-questions { container-type: inline-size; }
+.split-questions > nc-coding { display: block; padding: 1rem 1rem 0; }
+.split-questions > nc-coding:empty { display: none; }

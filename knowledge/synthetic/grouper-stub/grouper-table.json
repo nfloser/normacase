@@ -1,0 +1,18 @@
+{
+  "formatVersion": 1,
+  "grouperId": "synthetic.grouper-stub",
+  "releaseId": "grouper-stub-2026.1",
+  "label": "Synthetischer Grouper (Vorführung)",
+  "validationLevel": "SYNTHETIC",
+  "currency": "EUR",
+  "baseRate": "4000.00",
+  "note": "Erfundene DRG-Kennungen, Relativgewichte und Basisfallwert für die Vorführfälle. Keine Katalogwerte, keine Gruppierungslogik.",
+  "entries": [
+    { "mainDiagnosis": "M16.1", "secondaryDiagnoses": ["N39.0", "T84.5"], "procedures": ["5-820.00"], "drg": "SYN-I11", "label": "Hüftgelenkersatz mit schwerer Komplikation", "relativeWeight": "2.450" },
+    { "mainDiagnosis": "M16.1", "secondaryDiagnoses": ["N39.0"], "procedures": ["5-820.00"], "drg": "SYN-I12", "label": "Hüftgelenkersatz mit Komplikation", "relativeWeight": "1.980" },
+    { "mainDiagnosis": "M16.1", "secondaryDiagnoses": [], "procedures": ["5-820.00"], "drg": "SYN-I13", "label": "Hüftgelenkersatz ohne Komplikation", "relativeWeight": "1.760" },
+    { "mainDiagnosis": "J18.9", "secondaryDiagnoses": ["E11.90", "E86", "I50.13"], "procedures": ["8-930"], "drg": "SYN-E31", "label": "Pneumonie mit äußerst schweren Begleiterkrankungen", "relativeWeight": "3.100" },
+    { "mainDiagnosis": "I50.13", "secondaryDiagnoses": ["E11.90", "E86", "J18.9"], "procedures": ["8-930"], "drg": "SYN-F32", "label": "Herzinsuffizienz mit schweren Begleiterkrankungen", "relativeWeight": "2.200" },
+    { "mainDiagnosis": "J18.9", "secondaryDiagnoses": ["E11.90", "I50.13"], "procedures": ["8-930"], "drg": "SYN-E33", "label": "Pneumonie mit schweren Begleiterkrankungen", "relativeWeight": "2.640" }
+  ]
+}

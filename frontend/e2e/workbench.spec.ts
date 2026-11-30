@@ -219,3 +219,137 @@ test('Extras: Prüfwerkstatt mit Beispiel und Referenzfälle mit Abgleich', asyn
   await expect(page.locator('.case-table')).toBeVisible();
   await logout(page);
 });
+
+test('Übersicht: Fachbereiche mit offenen Vorgängen, Klick öffnet den Bereich gefiltert', async ({ page }) => {
+  await login(page, 'gutachterin.a');
+  await page.locator('.nav-item.overview').click();
+  await expect(page.locator('#tool-title')).toHaveText('Übersicht');
+  const drg = page.locator('.area-tile').filter({ hasText: 'Krankenhausabrechnungsprüfung (DRG)' });
+  await expect(drg.locator('.area-open strong')).toHaveText('3');
+  await expect(drg.locator('.badge')).toHaveText('Öffentliche Referenz');
+  await drg.locator('.area-head').click();
+  const rows = page.locator('.case-table tbody tr');
+  await expect(rows).toHaveCount(3);
+  for (const row of await rows.all()) await expect(row).toContainText('DRG-2026-');
+  await logout(page);
+});
+
+test('Aktensichtung: große Akte nach der Frage geordnet', async ({ page }) => {
+  await login(page, 'gutachterin.a');
+  await page.getByRole('button', { name: /Unterlagensichtung/ }).click();
+  await page.locator('.case-table tbody tr').filter({ hasText: 'DRG-2026-300417' }).click();
+  const file = page.getByRole('region', { name: 'Fallakte' });
+  await expect(file.getByRole('tab', { name: /Aktensichtung/ })).toHaveAttribute('aria-selected', 'true');
+  await expect(file.locator('.dossier-profile')).toContainText('fachlich nicht freigegeben');
+  await expect(file.locator('.dossier-question')).toHaveCount(2);
+  await expect(file.locator('.dossier-toolbar .count')).toHaveText('3000');
+  const first = file.locator('.dossier-group').first();
+  await expect(first).toHaveAttribute('data-level', 'QUESTION');
+  await expect(first.locator('.dossier-item').first()).toContainText('Frage');
+  await expect(file.locator('.dossier-group[data-level=DUPLICATE] .dossier-group-head')).toContainText('250');
+  // Vorläufiger und endgültiger Entlassungsbericht: fast gleich, aber beide bleiben bei der Frage.
+  await expect(file.locator('.dossier-similar')).toContainText('fast gleich');
+
+  // Filter über Titel und Klasse, dann Dokument im Leser öffnen.
+  await file.locator('.dossier-filter').fill('Entlassungsbericht');
+  await expect(first.locator('.dossier-item').filter({ hasText: 'fast gleich wie „Entlassungsbericht (vorläufig)“' })).toHaveCount(1);
+  await file.locator('.dossier-item').first().click();
+  await expect(file.getByRole('tab', { name: /Dokumente/ })).toHaveAttribute('aria-selected', 'true');
+  await expect(file.locator('.file-item[aria-pressed=true]')).toContainText('Entlassungsbericht');
+
+  // Volltextsuche: ein Wort aus dem Entlassungsbericht findet genau dieses Dokument unter 3.000.
+  await file.getByRole('tab', { name: /Aktensichtung/ }).click();
+  await file.locator('.dossier-search-input').fill('Kurzzeitpflege');
+  await file.locator('.dossier-search').getByRole('button', { name: 'Suchen' }).click();
+  const hits = file.locator('.dossier-hit');
+  await expect(hits).toHaveCount(1);
+  await expect(hits.first()).toContainText('Entlassungsbericht');
+  await expect(hits.first().locator('mark')).toHaveText('Kurzzeitpflege');
+  await expect(file.locator('.dossier-hits')).toContainText('von 3000 durchsuchbar');
+  await hits.first().click();
+  await expect(file.locator('.file-item[aria-pressed=true]')).toContainText('Entlassungsbericht');
+
+  // Erstauftrag: Entlassungsbericht nach Frist nachgeliefert, Notaufnahmebericht fehlt.
+  await page.locator('.case-table tbody tr').filter({ hasText: 'DRG-2026-300101' }).click();
+  await expect(file.locator('.dossier-requests')).toContainText('Nach Frist eingegangen');
+  await expect(file.locator('.dossier-requests')).toContainText('Fehlt');
+  await logout(page);
+});
+
+test('Stellungnahme: offene Angaben laufend sehen, Beleg aus dem Leser, abschließen und freigeben', async ({ page, request }) => {
+  await login(page, 'gutachterin.a');
+  await page.getByRole('button', { name: /Unterlagensichtung/ }).click();
+  await page.locator('.case-table tbody tr').filter({ hasText: 'DRG-2026-300214' }).click();
+  const file = page.getByRole('region', { name: 'Fallakte' });
+  await file.getByRole('tab', { name: /Stellungnahme/ }).click();
+  const status = file.locator('.statement-status');
+  await expect(status).toContainText('4 Angaben offen');
+  const complete = file.locator('.next-step').getByRole('button', { name: /Stellungnahme abschließen/ });
+  await expect(complete).toBeDisabled();
+
+  // Kodiervergleich: T84.5 streichen; der synthetische Grouper zeigt die Auswirkung.
+  const coding = file.locator('.coding');
+  await expect(coding.locator('.coding-synthetic')).toContainText('erfundene Werte');
+  await expect(coding.locator('.coding-side[data-side=hospital]')).toContainText('SYN-I11');
+  await expect(coding.locator('.coding-delta')).toContainText('Keine Auswirkung');
+  await coding.locator('tbody[data-target=SECONDARY_DIAGNOSIS] tr').filter({ hasText: 'T84.5' }).getByRole('button', { name: 'T84.5 streichen' }).click();
+  await expect(coding.locator('.coding-side[data-side=assessor]')).toContainText('SYN-I12');
+  await expect(coding.locator('.coding-delta')).toContainText('−1.880,00 €');
+  await expect(coding.locator('tr[data-kind=REMOVE]')).toContainText('gestrichen');
+  // Ersetzen ist etwas anderes als Hinzufügen: unbekannte Kombination, keine Schätzung.
+  await coding.locator('tbody[data-target=PROCEDURE]').getByRole('button', { name: /Hinzufügen/ }).click();
+  await coding.locator('#coding-procedure-new').fill('8-930');
+  await coding.getByRole('button', { name: 'Übernehmen' }).click();
+  await expect(coding.locator('.coding-side[data-side=assessor]')).toContainText('Nicht gruppierbar');
+  await expect(status).toContainText('Kodierung des MD ist nicht gruppierbar');
+  await coding.locator('tbody[data-target=PROCEDURE] tr[data-kind=ADD]').getByRole('button', { name: 'Rückgängig: Änderung an 8-930' }).click();
+  await expect(coding.locator('.coding-side[data-side=assessor]')).toContainText('SYN-I12');
+  await expect(status).not.toContainText('nicht gruppierbar');
+
+  const q1 = file.locator('.statement-question[data-question="01"]');
+  await q1.getByLabel('Angaben des Krankenhauses nicht bestätigt').check();
+  await q1.locator('textarea').fill('T84.5 ist im Entlassungsbericht nicht belegt; nur Harnwegsinfekt (N39.0).');
+  await q1.locator('textarea').blur();
+  await expect(status).toContainText('Frage 01 Beleg aus der Akte fehlt');
+  // Ein Klick auf den offenen Punkt springt zum Feld.
+  await status.getByRole('button', { name: /Frage 01 Beleg aus der Akte fehlt/ }).click();
+  await expect(q1.getByRole('button', { name: /Blatt als Beleg übernehmen/ })).toBeFocused();
+  await file.locator('.split-reader .file-item').filter({ hasText: 'Entlassungsbericht' }).click();
+  await expect(q1).toContainText('Entlassungsbericht, Blatt 1');
+  await q1.getByRole('button', { name: /Blatt als Beleg übernehmen/ }).click();
+  await expect(q1.locator('.statement-evidence-list')).toContainText('Entlassungsbericht · Blatt 1');
+  await expect(status).toContainText('Für diese Frage fehlen Unterlagen');
+
+  const q2 = file.locator('.statement-question[data-question="02"]');
+  await q2.getByLabel('Nicht beurteilbar, Unterlagen fehlen').check();
+  await q2.locator('textarea').fill('Pflegebericht liegt nicht vor; Verweildauer nicht beurteilbar.');
+  await q2.locator('textarea').blur();
+  await expect(status).toContainText('Vollständig');
+  await expect(q2.locator('.statement-save')).toContainText('Gespeichert');
+  await expect(new AxeBuilder({ page }).include('.statement').include('.coding').analyze().then((r) => r.violations)).resolves.toEqual([]);
+
+  await complete.click();
+  await expect(page.locator('.toast')).toContainText('Stellungnahme abgeschlossen');
+  await logout(page);
+
+  await login(page, 'freigabe.c');
+  await page.getByRole('button', { name: /^Bestätigt/ }).click();
+  await page.locator('.case-table tbody tr').filter({ hasText: 'DRG-2026-300214' }).click();
+  await file.getByRole('tab', { name: /Stellungnahme/ }).click();
+  await expect(file.locator('.statement-status')).toContainText('kann nicht geändert werden');
+  await expect(file.locator('.coding .coding-table button')).toHaveCount(0);
+  await file.getByRole('button', { name: /Freigeben/ }).click();
+  await expect(page.locator('.toast')).toContainText('Abholung');
+
+  const token = await request.post('http://localhost:8081/realms/normacase/protocol/openid-connect/token', {
+    form: { grant_type: 'client_credentials', client_id: 'normacase-host', client_secret: 'synthetic-host-secret' },
+  }).then((r) => r.json()).then((j) => j.access_token as string);
+  const messages = await request.get('/api/v1/outbound', { headers: { Authorization: `Bearer ${token}` } }).then((r) => r.json());
+  const message = messages.find((m: { externalReference: { caseId: string } }) => m.externalReference.caseId === 'DRG-2026-300214');
+  expect(message.result.confirmedBy).toBe('gutachterin.a');
+  expect(message.result.statement.answers.map((a: { finding: string }) => a.finding)).toEqual(['NICHT_BESTAETIGT', 'NICHT_BEURTEILBAR']);
+  expect(message.result.statement.coding.changes).toEqual([{ kind: 'REMOVE', target: 'SECONDARY_DIAGNOSIS', fromCode: 'T84.5', toCode: null }]);
+  expect(message.result.statement.coding.assessorDrg).toBe('SYN-I12');
+  expect(message.result.statement.answers[0].evidence).toEqual([{ documentId: 'entlassung', page: 1 }]);
+  await logout(page);
+});

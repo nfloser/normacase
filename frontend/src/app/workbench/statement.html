@@ -1,0 +1,93 @@
+@if (statement(); as s) {
+  <div class="statement">
+    <section class="statement-status" [attr.data-complete]="s.complete" aria-live="polite">
+      <div class="statement-status-head">
+        <strong>{{ s.complete ? t.complete : t.open(blocking().length) }}</strong>
+        @if (hints().length) { <span class="muted">{{ t.hints(hints().length) }}</span> }
+      </div>
+      @if (blocking().length || hints().length) {
+        <ul class="statement-issues">
+          @for (i of blocking(); track $index) {
+            <li data-severity="BLOCKING">
+              <button type="button" class="link" [disabled]="!i.questionId" (click)="focus(i)">
+                <span class="statement-issue-where">{{ i.questionId ? questionLabel(i.questionId) : t.whole }}</span>
+                {{ issueText(i) }}
+              </button>
+            </li>
+          }
+          @for (i of hints(); track $index) {
+            <li data-severity="HINT">
+              <button type="button" class="link" [disabled]="!i.questionId" (click)="focus(i)">
+                <span class="statement-issue-where">{{ i.questionId ? questionLabel(i.questionId) : t.whole }}</span>
+                {{ issueText(i) }}
+              </button>
+            </li>
+          }
+        </ul>
+      }
+      @if (!s.editable) { <p class="notice-box">{{ t.locked }}</p> }
+      @if (s.profileReviewState && s.profileReviewState !== 'APPROVED') { <p class="muted small">{{ t.draftProfile }}</p> }
+    </section>
+
+    @for (q of s.questions; track q.id) {
+      @let d = draft(q.id);
+      <section class="statement-question block" [attr.data-question]="q.id">
+        <header class="statement-question-head">
+          <h3>{{ questionLabel(q.id) }} · {{ topicLabel(q.topic) }}</h3>
+          <span class="statement-save small" [attr.data-state]="saveState()[q.id] ?? 'idle'">
+            @switch (saveState()[q.id]) {
+              @case ('saving') { {{ t.saving }} }
+              @case ('saved') { {{ t.saved }} }
+              @case ('failed') { {{ t.saveFailed }} <button type="button" class="link" (click)="save(q.id)">{{ t.retry }}</button> }
+            }
+          </span>
+        </header>
+        <p class="statement-question-text">{{ q.text }}</p>
+
+        <fieldset class="statement-findings" [id]="fieldId(q.id, 'FINDING')" tabindex="-1" [disabled]="!s.editable"
+          [attr.aria-invalid]="!!issueAt(q.id, 'FINDING')">
+          <legend>{{ t.finding }}</legend>
+          @for (f of s.findings; track f.id) {
+            <label class="statement-finding">
+              <input type="radio" [name]="'finding-' + q.id" [value]="f.id" [checked]="d.finding === f.id" (change)="chooseFinding(q.id, f.id)">
+              {{ f.label }}
+            </label>
+          }
+          @if (issueAt(q.id, 'FINDING'); as i) { <p class="error-text">{{ issueText(i) }}</p> }
+        </fieldset>
+
+        <label class="statement-text-label" [for]="fieldId(q.id, 'STATEMENT')">{{ t.text }}</label>
+        <textarea class="statement-text" [id]="fieldId(q.id, 'STATEMENT')" rows="5" maxlength="20000" [value]="d.statement"
+          [readOnly]="!s.editable" [attr.aria-invalid]="!!issueAt(q.id, 'STATEMENT')"
+          (input)="editText(q.id, $any($event.target).value)" (blur)="flush(q.id)"></textarea>
+        @if (issueAt(q.id, 'STATEMENT'); as i) { <p class="error-text">{{ issueText(i) }}</p> }
+
+        <div class="statement-evidence">
+          <span class="statement-evidence-label">{{ t.evidence }}</span>
+          @if (d.evidence.length) {
+            <ul class="statement-evidence-list">
+              @for (e of d.evidence; track e.documentId + ':' + e.page; let n = $index) {
+                <li class="chip-button">
+                  <button type="button" class="link" (click)="openEvidence.emit(e)">{{ evidenceText(e) }}</button>
+                  @if (s.editable) {
+                    <button type="button" class="icon-button" [attr.aria-label]="t.removeEvidence.replace('{0}', evidenceText(e))" [title]="t.remove" (click)="removeEvidence(q.id, n)">×</button>
+                  }
+                </li>
+              }
+            </ul>
+          } @else { <p class="muted small">{{ t.noEvidence }}</p> }
+          @if (s.editable) {
+            <button type="button" class="button" [id]="fieldId(q.id, 'EVIDENCE')" [disabled]="!position() || hasEvidenceAt(q.id)"
+              [attr.aria-describedby]="'pos-' + q.id" (click)="addEvidence(q.id)">＋ {{ t.addEvidence }}</button>
+            <span class="muted small" [id]="'pos-' + q.id">{{ positionText() }}</span>
+          }
+          @if (issueAt(q.id, 'EVIDENCE'); as i) { <p class="error-text">{{ issueText(i) }}</p> }
+        </div>
+      </section>
+    }
+  </div>
+} @else if (failed()) {
+  <p class="notice-box">{{ t.failed }}</p>
+} @else {
+  <p class="muted">{{ t.loading }}</p>
+}
