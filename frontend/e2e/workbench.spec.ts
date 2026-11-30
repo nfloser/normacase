@@ -247,9 +247,12 @@ test('Aktensichtung: große Akte nach der Frage geordnet', async ({ page }) => {
   await expect(first).toHaveAttribute('data-level', 'QUESTION');
   await expect(first.locator('.dossier-item').first()).toContainText('Frage');
   await expect(file.locator('.dossier-group[data-level=DUPLICATE] .dossier-group-head')).toContainText('250');
+  // Vorläufiger und endgültiger Entlassungsbericht: fast gleich, aber beide bleiben bei der Frage.
+  await expect(file.locator('.dossier-similar')).toContainText('fast gleich');
 
   // Filter über Titel und Klasse, dann Dokument im Leser öffnen.
   await file.locator('.dossier-filter').fill('Entlassungsbericht');
+  await expect(first.locator('.dossier-item').filter({ hasText: 'fast gleich wie „Entlassungsbericht (vorläufig)“' })).toHaveCount(1);
   await file.locator('.dossier-item').first().click();
   await expect(file.getByRole('tab', { name: /Dokumente/ })).toHaveAttribute('aria-selected', 'true');
   await expect(file.locator('.file-item[aria-pressed=true]')).toContainText('Entlassungsbericht');
