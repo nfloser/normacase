@@ -8,6 +8,7 @@ import { Presentation, ProcessDetail, ReleaseSummary } from './api';
 import { DocumentReader, MissingProof, ReaderTarget } from './document-reader';
 import { DossierView } from './dossier';
 import { StatementView } from './statement';
+import { CodingView } from './coding';
 
 type Tab = 'dossier' | 'statement' | 'review' | 'documents' | 'history' | 'evidence';
 export type CaseAction =
@@ -24,7 +25,7 @@ interface FormEvidence { id: string; label: string; value: string }
 /** Fallakte: Ergebnis, Begründung, Angaben, Dokumente, Verlauf und Nachweis eines Vorgangs. */
 @Component({
   selector: 'nc-case-file',
-  imports: [DecisionTrace, DocumentReader, DossierView, NgTemplateOutlet, StatementView],
+  imports: [CodingView, DecisionTrace, DocumentReader, DossierView, NgTemplateOutlet, StatementView],
   templateUrl: './case-file.html',
   host: { class: 'case-detail-host', '(document:keydown.escape)': 'closeDialogs()' },
 })

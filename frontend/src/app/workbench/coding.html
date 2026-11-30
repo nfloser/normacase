@@ -1,0 +1,88 @@
+@if (coding(); as c) {
+  <section class="coding block" [attr.aria-label]="t.title">
+    <header class="coding-head">
+      <h3>{{ t.title }}</h3>
+      @if (c.grouper.validationLevel === 'SYNTHETIC') { <span class="chip subtle coding-synthetic">{{ t.synthetic }}</span> }
+    </header>
+
+    <div class="coding-impact">
+      @for (side of [{ label: t.hospital, coding: c.hospital }, { label: t.assessor, coding: c.assessor }]; track side.label; let md = $last) {
+        <div class="coding-side" [attr.data-side]="md ? 'assessor' : 'hospital'" [attr.data-changed]="md && !!c.impact?.drgChanged">
+          <small>{{ side.label }}</small>
+          @if (grouped(side.coding.grouping)) {
+            <strong class="mono">{{ side.coding.grouping.drg }}</strong>
+            <span>{{ side.coding.grouping.label }}</span>
+            <span class="muted small">{{ weight(side.coding.grouping.relativeWeight) }} · {{ money(side.coding.grouping.amount) }}</span>
+          } @else {
+            <strong>{{ side.coding.grouping.status === 'UNAVAILABLE' ? t.unavailable : t.notGrouped }}</strong>
+            @if (side.coding.grouping.status === 'UNKNOWN') { <span class="muted small">{{ t.notGroupedHint }}</span> }
+          }
+          @if (!md && side.coding.billedDrg) { <span class="muted small">{{ t.billed.replace('{0}', side.coding.billedDrg) }}</span> }
+        </div>
+      }
+      @if (c.impact; as i) {
+        <div class="coding-delta" [attr.data-direction]="i.amountDelta.startsWith('-') ? 'down' : i.amountDelta === '0.00' ? 'none' : 'up'">
+          @if (i.amountDelta === '0.00' && !i.drgChanged) { {{ t.noChange }} }
+          @else { <strong>{{ signedMoney(i.amountDelta) }}</strong> <span class="small">{{ signedWeight(i.relativeWeightDelta) }}</span> }
+        </div>
+      }
+    </div>
+
+    <table class="data-table coding-table">
+      <thead><tr><th scope="col"><span class="sr-only">{{ t.section }}</span></th><th scope="col">{{ t.hospital }}</th><th scope="col">{{ t.assessor }}</th><th scope="col"><span class="sr-only">{{ t.action }}</span></th></tr></thead>
+      @for (target of targets; track target) {
+        <tbody [attr.data-target]="target">
+          @for (r of rows()[target]; track $index; let first = $first) {
+            <tr [attr.data-kind]="r.change?.kind ?? 'SAME'">
+              <th scope="row"><span [class.sr-only]="!first">{{ t.sections[target] }}</span></th>
+              <td class="mono">{{ r.hospital ?? '–' }}</td>
+              <td>
+                @if (isEditing(target, r.hospital)) {
+                  <form class="coding-editor" (submit)="$event.preventDefault(); submit()">
+                    <input class="mono" [id]="inputId()" [value]="draft()" (input)="draft.set($any($event.target).value)"
+                      [attr.aria-label]="t.newCode.replace('{0}', r.hospital ?? '')" [placeholder]="t.codeFor[target]" autocomplete="off" spellcheck="false">
+                    <button type="submit" class="button primary" [disabled]="busy() || !draft().trim()">{{ t.apply }}</button>
+                    <button type="button" class="button ghost" (click)="cancel()">{{ t.cancel }}</button>
+                  </form>
+                } @else {
+                  <span class="mono" [class.coding-removed]="r.change?.kind === 'REMOVE'">{{ r.assessor ?? r.hospital }}</span>
+                  @if (r.change) { <span class="coding-tag" [attr.data-kind]="r.change.kind">{{ t.kinds[r.change.kind] }}</span> }
+                }
+              </td>
+              <td class="coding-actions">
+                @if (c.editable && !isEditing(target, r.hospital)) {
+                  @if (r.change) {
+                    <button type="button" class="link" [disabled]="busy()" (click)="undo(r.change)">{{ t.undo }}</button>
+                  } @else if (r.hospital) {
+                    <button type="button" class="link" [disabled]="busy()" (click)="startReplace(target, r.hospital)">{{ t.replace }}</button>
+                    @if (target !== 'MAIN_DIAGNOSIS') { <button type="button" class="link" [disabled]="busy()" (click)="remove(target, r.hospital)">{{ t.remove }}</button> }
+                  }
+                }
+              </td>
+            </tr>
+          } @empty {
+            <tr><th scope="row">{{ t.sections[target] }}</th><td class="muted">{{ t.none }}</td><td></td><td></td></tr>
+          }
+          @if (c.editable && target !== 'MAIN_DIAGNOSIS') {
+            <tr class="coding-add-row">
+              <th scope="row"><span class="sr-only">{{ t.sections[target] }}</span></th><td></td>
+              <td colspan="2">
+                @if (isEditing(target, null)) {
+                  <form class="coding-editor" (submit)="$event.preventDefault(); submit()">
+                    <input class="mono" [id]="inputId()" [value]="draft()" (input)="draft.set($any($event.target).value)"
+                      [attr.aria-label]="t.addCode.replace('{0}', t.sections[target])" [placeholder]="t.codeFor[target]" autocomplete="off" spellcheck="false">
+                    <button type="submit" class="button primary" [disabled]="busy() || !draft().trim()">{{ t.apply }}</button>
+                    <button type="button" class="button ghost" (click)="cancel()">{{ t.cancel }}</button>
+                  </form>
+                } @else {
+                  <button type="button" class="link" [disabled]="busy()" (click)="startAdd(target)">＋ {{ t.add }}</button>
+                }
+              </td>
+            </tr>
+          }
+        </tbody>
+      }
+    </table>
+    @if (error(); as e) { <p class="error-text" role="alert">{{ e }}</p> }
+  </section>
+}

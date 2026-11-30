@@ -46,6 +46,7 @@ public class WorkflowService {
     private final AssessmentService assessments;
     private final DocumentStore documents;
     private final DossierProfiles profiles;
+    private final de.normacase.grouping.Grouper grouper;
     private final OutboundQueue outbound;
     private final ApplicationEventPublisher events;
     private final Clock clock;
@@ -53,13 +54,14 @@ public class WorkflowService {
     private final Duration closedRetention;
 
     WorkflowService(JdbcClient jdbc, AssessmentService assessments, DocumentStore documents, DossierProfiles profiles,
-            OutboundQueue outbound, ApplicationEventPublisher events, Clock clock,
+            de.normacase.grouping.Grouper grouper, OutboundQueue outbound, ApplicationEventPublisher events, Clock clock,
             @Value("${normacase.workflow.open-retention:P30D}") Duration openRetention,
             @Value("${normacase.workflow.closed-retention:P7D}") Duration closedRetention) {
         this.jdbc = jdbc;
         this.assessments = assessments;
         this.documents = documents;
         this.profiles = profiles;
+        this.grouper = grouper;
         this.outbound = outbound;
         this.events = events;
         this.clock = clock;
@@ -305,10 +307,28 @@ public class WorkflowService {
                 a.evidence().forEach(e -> ev.addObject().put("documentId", e.documentId()).put("page", e.page()));
             }
         }
+        DocumentStore.HospitalCoding hospital = statement.order().hospitalCoding();
+        if (hospital != null) {
+            var changes = documents.codingChanges(processId);
+            var assessor = de.normacase.documents.CodingChanges.apply(hospital, changes);
+            ObjectNode coding = o.putObject("coding");
+            var list = coding.putArray("changes");
+            changes.forEach(c -> list.addObject().put("kind", c.kind().name()).put("target", c.target().name())
+                    .put("fromCode", c.fromCode()).put("toCode", c.toCode()));
+            ObjectNode md = coding.putObject("assessorCoding").put("mainDiagnosis", assessor.mainDiagnosis());
+            assessor.secondaryDiagnoses().forEach(md.putArray("secondaryDiagnoses")::add);
+            assessor.procedures().forEach(md.putArray("procedures")::add);
+            var info = grouper.info();
+            coding.put("grouper", info.grouperId()).put("grouperRelease", info.releaseId())
+                    .put("grouperValidationLevel", info.validationLevel());
+            var g = grouper.group(new de.normacase.grouping.Grouper.Coding(assessor.mainDiagnosis(),
+                    assessor.secondaryDiagnoses(), assessor.procedures()));
+            coding.put("assessorGrouping", g.status().name()).put("assessorDrg", g.drg());
+        }
         return o;
     }
 
-    private Row lock(UUID processId) {
+    Row lock(UUID processId) {
         require(processId);
         jdbc.sql("select process_id from workflow.process where process_id = :id for update").param("id", processId)
                 .query(UUID.class).single();

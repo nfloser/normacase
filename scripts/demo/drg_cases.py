@@ -128,7 +128,10 @@ def coding() -> dict:
                       {"id": "01", "topic": "KODIERPRUEFUNG", "text": "Ist die Hauptdiagnose korrekt kodiert?"},
                       {"id": "02", "topic": "SEKUNDAERE_FEHLBELEGUNG",
                        "text": "War die stationäre Behandlung in vollem Umfang medizinisch notwendig?"}],
-                  "requestedDocuments": [request(c) for c in ("AD010103", "OP150103", "VL160106", "VL160105", "AD010106", "LB120103")]},
+                  "requestedDocuments": [request(c) for c in ("AD010103", "OP150103", "VL160106", "VL160105", "AD010106", "LB120103")],
+                  # Abgerechnet mit T84.5; der Entlassungsbericht nennt nur den Harnwegsinfekt. DRG-Kennungen synthetisch.
+                  "hospitalCoding": {"billedDrg": "SYN-I11", "mainDiagnosis": "M16.1",
+                                     "secondaryDiagnoses": ["N39.0", "T84.5"], "procedures": ["5-820.00"]}},
         "documents": docs, "later": [],
     }
 
@@ -209,7 +212,9 @@ def large() -> dict:
                       {"id": "01", "topic": "SEKUNDAERE_FEHLBELEGUNG",
                        "text": "War die stationäre Behandlung in vollem Umfang medizinisch notwendig?"},
                       {"id": "02", "topic": "KODIERPRUEFUNG", "text": "Ist die Hauptdiagnose korrekt kodiert?"}],
-                  "requestedDocuments": [request(c) for c in ("AD010103", "VL160106", "VL160105", "AD010106", "OP150103", "LB120103")]},
+                  "requestedDocuments": [request(c) for c in ("AD010103", "VL160106", "VL160105", "AD010106", "OP150103", "LB120103")],
+                  "hospitalCoding": {"billedDrg": "SYN-E31", "mainDiagnosis": "J18.9",
+                                     "secondaryDiagnoses": ["I50.13", "E11.90", "E86"], "procedures": ["8-930"]}},
         "documents": first, "later": [rest[i:i + BATCH] for i in range(0, len(rest), BATCH)],
     }
 

@@ -146,6 +146,33 @@ export interface Statement {
   readonly questions: { id: string; topic: string; text: string; missingClasses: string[]; answer: StatementAnswer | null }[];
   readonly issues: StatementIssue[];
 }
+export type CodingKind = 'REPLACE' | 'ADD' | 'REMOVE';
+export type CodingTarget = 'MAIN_DIAGNOSIS' | 'SECONDARY_DIAGNOSIS' | 'PROCEDURE';
+export interface CodingChange { readonly kind: CodingKind; readonly target: CodingTarget; readonly fromCode: string | null; readonly toCode: string | null }
+export interface Grouping {
+  readonly status: 'GROUPED' | 'UNKNOWN' | 'UNAVAILABLE';
+  readonly drg: string | null;
+  readonly label: string | null;
+  /** Dezimaltext mit Punkt, exakt wie vom Server. */
+  readonly relativeWeight: string | null;
+  readonly amount: string | null;
+}
+export interface Coding {
+  readonly mainDiagnosis: string;
+  readonly secondaryDiagnoses: string[];
+  readonly procedures: string[];
+  readonly billedDrg?: string | null;
+  readonly grouping: Grouping;
+}
+/** Kodiervergleich (GET /api/v1/processes/{id}/coding). */
+export interface CodingComparison {
+  readonly editable: boolean;
+  readonly grouper: { available: boolean; id: string | null; releaseId: string | null; label: string | null; validationLevel: string | null; currency: string | null };
+  readonly hospital: Coding;
+  readonly assessor: Coding;
+  readonly changes: CodingChange[];
+  readonly impact: { drgChanged: boolean; relativeWeightDelta: string; amountDelta: string } | null;
+}
 export interface AnswerRequest { finding: string | null; statement: string; evidence: StatementEvidence[] }
 
 export interface Labels { readonly label: string; readonly helpText?: string }
@@ -251,6 +278,14 @@ export class WorkbenchApi {
   saveAnswer(id: string, questionId: string, answer: AnswerRequest): Observable<Statement> {
     return this.http.put<Statement>(
       `/api/v1/processes/${encodeURIComponent(id)}/statement/questions/${encodeURIComponent(questionId)}`, answer);
+  }
+
+  coding(id: string): Observable<CodingComparison> {
+    return this.http.get<CodingComparison>(`/api/v1/processes/${encodeURIComponent(id)}/coding`);
+  }
+
+  saveCodingChanges(id: string, changes: CodingChange[]): Observable<CodingComparison> {
+    return this.http.put<CodingComparison>(`/api/v1/processes/${encodeURIComponent(id)}/coding/changes`, { changes });
   }
 
   completeStatement(id: string): Observable<void> {

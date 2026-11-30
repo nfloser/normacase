@@ -37,6 +37,7 @@ Jedes Modul ist ein Java-Paket unter `de.normacase.<modul>` mit öffentlicher AP
 | `knowledge` | Laden, Prüfen und Aktivieren von Knowledge Releases; Abfrage „welche Regel galt am Stichtag“ | Releases, Packs, Regeln, Quellen (keine Fallbezüge) |
 | `assessment` | Deterministische Regel-Engine; reine Funktion `(Fall, Release, Stichtag) → Ergebnis` | keine |
 | `workflow` | Bearbeitungszustand, Arbeitskörbe, Bestätigung, Vier-Augen-Freigabe | Vorgänge in Bearbeitung (befristet), Review-Ereignisse |
+| `grouping` | Gruppierung einer Kodierung über eine austauschbare Schnittstelle; ausgeliefert nur ein synthetischer Stub | Adapter für einen zertifizierten Grouper |
 | `documents` | Dokumente eines Vorgangs für die Dauer der Bearbeitung bereitstellen (PDF-Leser); Aktensichtung nach Auftrag (`DossierTriage`) | befristeter Zwischenspeicher oder Durchreichen vom Fachsystem |
 | `outbound` | Rückgabe an das Fachsystem, Wiederholung, Quittung | Ausgangsquittung |
 | `audit` | Nachweis jeder fachlich relevanten Handlung, nur anfügend | Entscheidungsnachweise (ohne Fallinhalt) |
@@ -72,6 +73,12 @@ Vorgänge mit Auftrag, aber ohne Regelwerk (etwa die DRG-Prüfung) enden nicht i
 `StatementCheck` im Modul `documents` prüft bei jeder Änderung, ob die Stellungnahme vollständig und stimmig ist, und gibt die Punkte als Codes zurück: blockierend (Ergebnis, Stellungnahme oder Beleg fehlt; Ergebnis passt nicht zum Stand der Unterlagen) oder als Hinweis (für die Frage fehlen Unterlagen, Beleg außerhalb des Zeitraums oder Dublette, angeforderte Unterlagen fehlen). Die Prüfung liest keinen Text und entscheidet nichts; sie verhindert nur das Abschließen, solange blockierende Punkte offen sind. Die Oberfläche zeigt sie laufend und springt per Klick zum Feld, statt erst beim Abschließen pauschal „weitere Angaben erforderlich“ zu melden.
 
 `PUT /api/v1/processes/{id}/statement/questions/{questionId}` speichert eine Antwort und liefert den neuen Stand. `POST …/statement/completion` schließt ab und führt den Vorgang in die Vier-Augen-Freigabe; wer abschließt, gilt als bestätigende Person. Zurückweisen führt zurück in die Unterlagensichtung, wo die Antworten wieder änderbar sind. Nach der Freigabe enthält das Ergebnis für das Fachsystem unter `statement` die Antworten mit Ergebnis-ID, Text und Belegen.
+
+### Kodiervergleich
+
+Der Auftrag kann unter `order.hospitalCoding` die Kodierung des Krankenhauses mitbringen: abgerechnete DRG, Hauptdiagnose, Nebendiagnosen (ICD-10-GM) und Prozeduren (OPS). NormaCase prüft nur das Format, nicht gegen einen Katalog. Der Gutachter erfasst Änderungen als Liste mit getrennter Art (`REPLACE`, `ADD`, `REMOVE`) und Ziel (Haupt-, Nebendiagnose, Prozedur); `CodingChanges` leitet daraus deterministisch die Kodierung des MD ab und lehnt Unstimmiges ab (Kode nicht kodiert, doppelt geändert, Hauptdiagnose gestrichen, zugleich Haupt- und Nebendiagnose). `PUT /api/v1/processes/{id}/coding/changes` ersetzt die Liste, `GET …/coding` liefert beide Seiten gruppiert und die Differenz.
+
+Gruppiert wird über die Schnittstelle `Grouper` im Modul `grouping`. Die einzige Umsetzung liest eine Tabelle `grouper-table.json` aus dem Knowledge-Verzeichnis, die ganze Kodierungen exakt einer DRG zuordnet. Die Tabelle muss `SYNTHETIC` sein; im Repository liegt nur `knowledge/synthetic/grouper-stub` mit erfundenen Kennungen (`SYN-…`) und Werten. Kennt die Tabelle eine Kodierung nicht, ist das Ergebnis `UNKNOWN`, ohne Betrag. Ein echter, zertifizierter Grouper wird als eigener Adapter hinter derselben Schnittstelle angebunden, wenn Spezifikation und Lizenz vorliegen. Gruppierungsergebnisse werden nicht gespeichert, sondern bei jedem Abruf berechnet; die Rückgabe an das Fachsystem nennt Änderungen, Kodierung des MD und Stand des Groupers.
 
 ## 4. Schnittstellen
 

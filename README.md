@@ -50,7 +50,9 @@ Jede Angabe in der Begründung verweist auf Dokument und Seite, aus der sie stam
 
 Bei der DRG-Prüfung gibt es kein Regelwerk, das entscheidet. NormaCase ordnet die Akte nach den Fragen des Auftrags (auch bei 3.000 Dokumenten), durchsucht den Text und führt dann zur Stellungnahme: Akte links, Fragen rechts. Je Frage wählt der Gutachter ein Ergebnis, schreibt die Stellungnahme und übernimmt das Blatt, das gerade im Leser steht, als Beleg. Was noch fehlt, steht laufend oben, und ein Klick springt zum Feld. „Nicht beurteilbar“ lässt sich nur abschließen, wenn für die Frage wirklich Unterlagen fehlen. Abgeschlossen wird erst ohne offene Angaben; danach gibt eine zweite Person frei.
 
-Ausprobieren: als `gutachterin.a` in der *Unterlagensichtung* den Vorgang DRG-2026-300214 öffnen, Reiter *Stellungnahme*.
+Bringt der Auftrag die Kodierung des Krankenhauses mit, steht darüber der Kodiervergleich: Krankenhaus und Medizinischer Dienst nebeneinander, darüber die Auswirkung auf DRG, Relativgewicht und Betrag. Ersetzen, Hinzufügen und Streichen sind getrennte Handgriffe und bleiben als solche sichtbar. Gruppiert wird über eine austauschbare Schnittstelle; mitgeliefert ist nur ein **synthetischer Grouper** mit erfundenen Werten, der Unbekanntes „nicht gruppierbar“ nennt statt zu schätzen.
+
+Ausprobieren: als `gutachterin.a` in der *Unterlagensichtung* den Vorgang DRG-2026-300214 öffnen, Reiter *Stellungnahme*, dort T84.5 streichen.
 
 ## Arbeiten wie im Fallexplorer
 
