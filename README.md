@@ -146,9 +146,9 @@ Mit `docker compose --profile monitoring up --build` kommen Prometheus (<http://
 Jedes Release veröffentlicht Backend, Frontend und Knowledge als Images für amd64 und arm64 in der GitHub Container Registry, jeweils mit SBOM und signiertem Herkunftsnachweis:
 
 ```bash
-docker pull ghcr.io/nfloser/normacase-backend:1.0.0
-gh attestation verify oci://ghcr.io/nfloser/normacase-backend:1.0.0 --owner nfloser
-kubectl apply -f normacase-1.0.0-kubernetes.yaml   # liegt am Release, Images mit festem Digest
+docker pull ghcr.io/nfloser/normacase-backend:1.1.0
+gh attestation verify oci://ghcr.io/nfloser/normacase-backend:1.1.0 --owner nfloser
+kubectl apply -f normacase-1.1.0-kubernetes.yaml   # liegt am Release, Images mit festem Digest
 ```
 
 ## So arbeitet NormaCase

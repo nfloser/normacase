@@ -41,6 +41,12 @@ System Design, Architektur, Datenschutz und Datenhaltung, Qualität und Betrieb,
 - Extras: Prüfwerkstatt mit Snapshot-Nachprüfung, Referenzfälle mit Abgleich, Massenfälle, Nachweise
 - Hell/dunkel mit abgestimmter Farbfamilie, graue Anmeldeseite, Start mit einem Befehl (`demo.ps1`)
 
+## Version 1.1.0 – Krankenhausabrechnungsprüfung (erledigt: #449–#469)
+- Aktensichtung für große Akten (3.000 Dokumente): Dokumentklassen, Auftrag mit Fragen, Nachlieferung, Dubletten, fast gleiche Dokumente, Volltextsuche
+- Stellungnahme je Frage mit laufender Vollständigkeitsprüfung und Belegen aus dem Leser
+- Kodiervergleich Krankenhaus gegen MD mit Grouper-Schnittstelle und synthetischem Stub
+- Übersicht mit Fachbereichen
+
 ## Phase 6 – Abfragen wie in Azure DevOps (geplant)
 - Spaltenbreiten per Ziehen anpassen (#400)
 - Abfrage-Editor mit Bedingungen und Und/Oder (#401)

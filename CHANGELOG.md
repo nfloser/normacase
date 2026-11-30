@@ -2,6 +2,10 @@
 
 ## Unveröffentlicht
 
+## 1.1.0 – 2026-11-30
+
+Krankenhausabrechnungsprüfung (DRG): Akte sichten, Fragen beantworten, Kodierung vergleichen. Ausgerichtet an einer Vorführung der Begutachtungssoftware in einer Testumgebung; Aktenprofil, Ergebnisarten und Grouper sind öffentliche Referenz bzw. synthetisch und fachlich nicht freigegeben.
+
 **Aktensichtung**
 - Dokumentklasse je Dokument als KDL-Code, Auftrag mit Fragen, Prüfgegenstand, Bezugszeitraum und angeforderten Unterlagen
 - Nachlieferung von Unterlagen zu einem offenen Vorgang; bis 5.000 Dokumente je Vorgang
@@ -11,7 +15,7 @@
 - Drei DRG-Vorführfälle, darunter eine große Akte mit 3.000 Dokumenten in 30 Lieferungen
 
 **Fast gleiche Dokumente**
-- Fingerabdruck des Seitentexts (MinHash über Wort-Dreiergruppen) beim Speichern
+- Wort-Dreiergruppen des Seitentexts beim Speichern; verglichen wird ohne Vordruck (was in mehr als zwei Dokumenten des Vorgangs steht)
 - Aktensichtung nennt bei fast gleichen Dokumenten gleicher Klasse das frühere als Bezug („fast gleich wie …“), ohne umzusortieren; Zahl oben an der Akte
 - Vorführfall DRG-2026-300417 mit vorläufigem und endgültigem Entlassungsbericht
 
@@ -35,8 +39,12 @@
 - Schnittstelle `Grouper` (Modul `grouping`), mitgeliefert nur ein synthetischer Stub mit erfundenen Werten; Unbekanntes heißt „nicht gruppierbar“
 - Gegenüberstellung Krankenhaus | MD mit DRG, Relativgewicht, Betrag und Differenz im Reiter Stellungnahme
 - Änderungen gehen mit der Stellungnahme zurück; `GET /api/v1/processes/{id}/coding`, `PUT …/coding/changes`
+- Haupt- und Nebendiagnose in einem Schritt tauschen („Als Hauptdiagnose“); Rückgängig nimmt den Tausch ganz zurück
 - Vorführfälle DRG-2026-300214 und DRG-2026-300417 mit Kodierung
 - Hinweise, wenn Kodierung und Antwort zur Kodierprüfung nicht zusammenpassen oder die Kodierung des MD nicht gruppierbar ist; Aktenprofil kennzeichnet dafür `coding` und `agreesWithHospital`
+
+**README und Vorführung**
+- Screenshots von Aktensichtung, Stellungnahme und Kodiervergleich; Vorführablauf in fünf Minuten in `demo/README.md`
 
 **Durchsicht vor dem Release**
 - Meldungen zu unstimmigen Kodieränderungen nennen die Nummer der Änderung, nicht den Kode (keine Gesundheitsdaten in Fehlermeldungen)
@@ -44,6 +52,9 @@
 - Neuprüfung nach einer Kodieränderung bricht das erste Laden der Stellungnahme nicht mehr ab
 - Eindeutige Namen für Screenreader an den Knöpfen der Kodiertabelle und an „Beleg entfernen“
 - Lint prüft auch die Ende-zu-Ende-Tests
+
+**Abhängigkeiten**
+- Spring Boot 4.2.0, Spring Modulith 2.2.0, typescript-eslint 8.74.0, @axe-core/playwright 4.14.1
 
 **Übersicht**
 - Fachbereiche als Kacheln: offene Vorgänge je Arbeitsliste, Prüfstand des Regelwerks oder Aktenprofils; ein Klick öffnet den Bereich gefiltert
