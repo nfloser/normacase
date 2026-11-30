@@ -23,6 +23,14 @@ export interface ProcessSummary {
   readonly queue?: string;
 }
 
+export interface DossierSearch {
+  readonly searchableDocuments: number;
+  readonly matchedDocuments: number;
+  readonly markStart: string;
+  readonly markEnd: string;
+  readonly hits: readonly { documentId: string; page: number; snippet: string }[];
+}
+
 export interface DossierProfileSummary {
   readonly id: string;
   readonly releaseId: string;
@@ -168,6 +176,10 @@ export class WorkbenchApi {
         return { ...plain, assessment: parsed['assessment'], caseInput: parsed['caseInput'] };
       }),
     );
+  }
+
+  dossierSearch(id: string, query: string): Observable<DossierSearch> {
+    return this.http.get<DossierSearch>(`/api/v1/processes/${encodeURIComponent(id)}/dossier/search`, { params: { q: query } });
   }
 
   dossier(id: string): Observable<Dossier> {

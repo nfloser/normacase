@@ -211,6 +211,20 @@ paths:
       responses:
         '200': { description: Geordnete Akte }
         '404': { $ref: '#/components/responses/Problem' }
+  /api/v1/processes/{id}/dossier/search:
+    get:
+      summary: Volltextsuche in der Akte über den Text der Seiten
+      description: >
+        Deutsche Wortstämme (PostgreSQL websearch_to_tsquery), Anführungszeichen für Wortfolgen, Minus zum Ausschließen.
+        Text kommt bei Textdokumenten aus dem Inhalt, sonst aus textPages bei der Einreichung. Höchstens 50 Fundstellen;
+        Treffer im Ausschnitt stehen zwischen markStart und markEnd. Der Suchbegriff wird weder gespeichert noch protokolliert.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: q, in: query, required: true, schema: { type: string, minLength: 2, maxLength: 200 } }
+      responses:
+        '200': { description: Fundstellen nach Relevanz }
+        '400': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
   /api/v1/processes/{id}/documents/{documentId}:
     get:
       summary: Dokument der Fallakte
@@ -524,6 +538,13 @@ components:
           type: string
           pattern: '^[A-Z]{2}[0-9]{6}$'
           description: Dokumentklasse als Code der Klinischen Dokumentenklassen-Liste (KDL, DVMD), z. B. AD010103
+        textPages:
+          type: array
+          maxItems: 50
+          description: >
+            Optional Text je Seite (etwa aus der Texterkennung des Scanners) für die Volltextsuche, höchstens 100.000
+            Zeichen je Seite und 2 Mio. je Dokument. Nicht für text/plain, dort ist der Inhalt der Text.
+          items: { type: string, maxLength: 100000 }
         references:
           type: array
           description: Herkunft einzelner Angaben – Feld-ID des Regelwerks und Seite im Dokument

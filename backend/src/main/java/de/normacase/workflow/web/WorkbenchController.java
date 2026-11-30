@@ -161,6 +161,33 @@ class WorkbenchController {
      * Aktensichtung: Dokumente nach Bezug zum Auftrag geordnet, mit Grund je Dokument, Dubletten und dem Stand der
      * angeforderten Unterlagen. Ordnet nur nach Metadaten und Prüfsummen, wertet keinen Inhalt aus.
      */
+    /**
+     * Volltextsuche in der Akte über den Text der Seiten. Der Suchbegriff ist Fallinhalt: er wird weder gespeichert
+     * noch protokolliert. Antwort mit Anzahl durchsuchbarer und gefundener Dokumente und höchstens 50 Fundstellen.
+     */
+    @GetMapping(path = "/api/v1/processes/{id}/dossier/search", produces = {MediaType.APPLICATION_JSON_VALUE,
+            MediaType.APPLICATION_PROBLEM_JSON_VALUE})
+    ResponseEntity<?> search(@PathVariable UUID id, @RequestParam("q") String query, Authentication auth) {
+        requireReader(auth);
+        workflow.find(id).orElseThrow(WorkbenchController::notFound);
+        String q = query.strip();
+        if (q.length() < 2 || q.length() > 200) {
+            return ResponseEntity.badRequest().contentType(MediaType.APPLICATION_PROBLEM_JSON)
+                    .body(de.normacase.common.Problems.of(org.springframework.http.HttpStatus.BAD_REQUEST, "invalid-query",
+                            "Suchbegriff ungültig", "Suchbegriff mit 2 bis 200 Zeichen erwartet."));
+        }
+        DocumentStore.Search result = documents.search(id, q, 50);
+        ObjectNode o = StrictJson.object();
+        o.put("searchableDocuments", result.searchableDocuments());
+        o.put("matchedDocuments", result.matchedDocuments());
+        o.put("markStart", DocumentStore.MARK_START).put("markEnd", DocumentStore.MARK_END);
+        ArrayNode hits = o.putArray("hits");
+        for (DocumentStore.Hit h : result.hits()) {
+            hits.addObject().put("documentId", h.documentId()).put("page", h.page()).put("snippet", h.snippet());
+        }
+        return json(o);
+    }
+
     @GetMapping(path = "/api/v1/processes/{id}/dossier", produces = MediaType.APPLICATION_JSON_VALUE)
     ResponseEntity<String> dossier(@PathVariable UUID id, Authentication auth) {
         requireReader(auth);

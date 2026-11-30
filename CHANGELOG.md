@@ -10,6 +10,11 @@
 - Reiter „Aktensichtung“ in der Fallakte: Fragen, fehlende Dokumentklassen, angeforderte Unterlagen mit Frist, Gruppen mit Grund je Dokument, Filter; Unterlagensichtung beginnt dort
 - Drei DRG-Vorführfälle, darunter eine große Akte mit 3.000 Dokumenten in 30 Lieferungen
 
+**Volltextsuche in der Akte**
+- Text je Seite aus Textdokumenten oder aus `textPages` bei der Einreichung, Suchindex mit deutschen Wortstämmen
+- `GET /api/v1/processes/{id}/dossier/search`: bis 50 Fundstellen mit Ausschnitt, Dokument und Seite
+- Suche in der Aktensichtung; die Fundstelle öffnet das Dokument auf der Seite
+
 **Übersicht**
 - Fachbereiche als Kacheln: offene Vorgänge je Arbeitsliste, Prüfstand des Regelwerks oder Aktenprofils; ein Klick öffnet den Bereich gefiltert
 - Spalte „Auftrag“ nennt bei Vorgängen mit Auftrag das Aktenprofil

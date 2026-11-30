@@ -146,9 +146,9 @@ export class CaseFile {
   }
 
   /** Aus der Aktensichtung: Dokument im Leser öffnen. */
-  protected openFromDossier(documentId: string): void {
+  protected openFromDossier(target: { documentId: string; page: number }): void {
     this.tab.set('documents');
-    this.readerTarget.set({ documentId, page: 1, seq: (this.readerTarget()?.seq ?? 0) + 1 });
+    this.readerTarget.set({ documentId: target.documentId, page: target.page, seq: (this.readerTarget()?.seq ?? 0) + 1 });
   }
 
   protected select(tab: Tab): void {

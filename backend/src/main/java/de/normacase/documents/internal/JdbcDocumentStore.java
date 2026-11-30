@@ -2,6 +2,8 @@ package de.normacase.documents.internal;
 
 import de.normacase.documents.DocumentStore;
 import de.normacase.documents.DocumentStore.Reference;
+import de.normacase.documents.DocumentStore.Hit;
+import de.normacase.documents.DocumentStore.Search;
 import de.normacase.documents.InvalidDocumentContentException;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
@@ -31,6 +33,9 @@ class JdbcDocumentStore implements DocumentStore {
     /** Je Vorgang insgesamt. */
     static final int MAX_PROCESS_DOCUMENTS = 5000;
     static final int MAX_PAGES = 50;
+    /** Text je Seite: genug für eine dicht beschriebene Seite, zusammen höchstens 2 Mio. Zeichen je Dokument. */
+    static final int MAX_PAGE_TEXT = 100_000;
+    static final int MAX_DOCUMENT_TEXT = 2_000_000;
     private static final Pattern ID = Pattern.compile("[A-Za-z0-9][A-Za-z0-9._-]{0,63}");
     /** Obergrenze je Scan-Seite gegen Dekompressionsbomben (entspricht A4 mit 600 dpi). */
     static final long MAX_PIXELS = 40_000_000L;
@@ -76,6 +81,7 @@ class JdbcDocumentStore implements DocumentStore {
                     throw new InvalidDocumentContentException(d.id(), "Ungültiger Verweis auf Angabe und Seite");
                 }
             }
+            texts(d, pageCount);
             previews.add(pages);
         }
         for (int k = 0; k < documents.size(); k++) {
@@ -94,11 +100,70 @@ class JdbcDocumentStore implements DocumentStore {
                 jdbc.sql("insert into documents.page (process_id, document_id, page, content) values (:p, :d, :n, :c)")
                         .param("p", processId).param("d", d.id()).param("n", i + 1).param("c", pages.get(i)).update();
             }
+            List<String> texts = texts(d, pageCount(d, pages));
+            for (int i = 0; i < texts.size(); i++) {
+                if (texts.get(i).isBlank()) {
+                    continue;
+                }
+                jdbc.sql("insert into documents.page_text (process_id, document_id, page, body) values (:p, :d, :n, :b)")
+                        .param("p", processId).param("d", d.id()).param("n", i + 1).param("b", texts.get(i)).update();
+            }
             for (Reference r : new java.util.LinkedHashSet<>(d.references())) {
                 jdbc.sql("insert into documents.reference (process_id, document_id, field_id, page) values (:p, :d, :f, :n)")
                         .param("p", processId).param("d", d.id()).param("f", r.field()).param("n", r.page()).update();
             }
         }
+    }
+
+    /**
+     * Text je Seite: bei Textdokumenten der Inhalt selbst, sonst der vom Fachsystem mitgelieferte Text (etwa aus
+     * der Texterkennung des Scanners). Höchstens eine Textseite je Seite; ohne Seitenvorschau eine.
+     */
+    static List<String> texts(IncomingDocument d, int pageCount) {
+        if (d.mediaType().equals("text/plain")) {
+            if (!d.textPages().isEmpty()) {
+                throw new InvalidDocumentContentException(d.id(), "Textdokumente bringen ihren Text selbst mit");
+            }
+            String body = new String(d.content(), StandardCharsets.UTF_8);
+            // Suchindex je Seite ist begrenzt (tsvector höchstens 1 MB): lange Textdokumente nur am Anfang durchsuchbar.
+            return List.of((body.length() > MAX_PAGE_TEXT ? body.substring(0, MAX_PAGE_TEXT) : body).replace('\0', ' '));
+        }
+        if (d.textPages().size() > Math.max(1, pageCount)) {
+            throw new InvalidDocumentContentException(d.id(), "Mehr Textseiten als Seiten");
+        }
+        long total = 0;
+        for (String t : d.textPages()) {
+            if (t == null || t.length() > MAX_PAGE_TEXT || t.indexOf('\0') >= 0) {
+                throw new InvalidDocumentContentException(d.id(), "Text einer Seite fehlt, ist zu lang oder enthält Steuerzeichen");
+            }
+            total += t.length();
+        }
+        if (total > MAX_DOCUMENT_TEXT) {
+            throw new InvalidDocumentContentException(d.id(), "Text des Dokuments ist zu lang");
+        }
+        return d.textPages();
+    }
+
+    @Override
+    public Search search(UUID processId, String query, int limit) {
+        int searchable = jdbc.sql("select count(distinct document_id) from documents.page_text where process_id = :p")
+                .param("p", processId).query(Integer.class).single();
+        String tsquery = "websearch_to_tsquery('german', :q)";
+        int matched = jdbc.sql("select count(distinct document_id) from documents.page_text where process_id = :p and tsv @@ " + tsquery)
+                .param("p", processId).param("q", query).query(Integer.class).single();
+        // Zuerst die besten Seiten wählen, erst dann Ausschnitte bilden: ts_headline ist teuer.
+        List<Hit> hits = jdbc.sql("""
+                with q as (select %s as q), best as (
+                    select t.document_id, t.page, t.body, ts_rank(t.tsv, q.q) as rank
+                    from documents.page_text t, q
+                    where t.process_id = :p and t.tsv @@ q.q
+                    order by rank desc, t.document_id, t.page limit :limit)
+                select b.document_id, b.page,
+                       ts_headline('german', b.body, q.q, 'StartSel=%s, StopSel=%s, MaxWords=24, MinWords=8, MaxFragments=2, FragmentDelimiter=" … "')
+                from best b, q order by b.rank desc, b.document_id, b.page""".formatted(tsquery, MARK_START, MARK_END))
+                .param("p", processId).param("q", query).param("limit", limit)
+                .query((rs, n) -> new Hit(rs.getString(1), rs.getInt(2), rs.getString(3))).list();
+        return new Search(searchable, matched, hits);
     }
 
     /** PDF und TIFF: Zahl der Vorschauseiten (bei PDF ohne Vorschau 0); Bilder und Text: eine Seite. */
