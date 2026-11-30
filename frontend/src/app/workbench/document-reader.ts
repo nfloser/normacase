@@ -1,4 +1,4 @@
-import { Component, DestroyRef, ElementRef, OnDestroy, computed, effect, inject, input, signal, untracked } from '@angular/core';
+import { Component, DestroyRef, ElementRef, OnDestroy, computed, effect, inject, input, output, signal, untracked } from '@angular/core';
 import { Subscription, from, mergeMap } from 'rxjs';
 import { de, germanDate, label } from '../de';
 import { DocumentMeta, WorkbenchApi } from './api';
@@ -39,6 +39,8 @@ export class DocumentReader implements OnDestroy {
   readonly fieldLabels = input<Record<string, string>>({});
   readonly missing = input<readonly MissingProof[]>([]);
   readonly target = input<ReaderTarget | null>(null);
+  /** Dokument und Blatt, die gerade im Leser stehen; für „Blatt als Beleg übernehmen“. */
+  readonly position = output<{ documentId: string; page: number } | null>();
   protected readonly t = de.reader;
   private readonly api = inject(WorkbenchApi);
   private loading?: Subscription;
@@ -83,6 +85,11 @@ export class DocumentReader implements OnDestroy {
       untracked(() => {
         if (!docs.some((d) => d.id === this.selectedId())) this.select(this.groups()[0]?.docs[0]?.id ?? null);
       });
+    });
+    effect(() => {
+      const doc = this.selected();
+      const page = this.page();
+      untracked(() => this.position.emit(doc ? { documentId: doc.id, page: doc.mediaType === 'text/plain' ? 1 : page } : null));
     });
     effect(() => {
       const target = this.target();

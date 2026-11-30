@@ -13,11 +13,13 @@ import java.util.Set;
 import java.util.regex.Pattern;
 
 /**
- * Aktenprofil ({@code dossier-profile.json}): Dokumentklassen und welche Klassen je Prüfgegenstand zuerst gesichtet
- * werden. Kein Regelwerk; es ordnet nur die Anzeige der Akte und bewertet nichts.
+ * Aktenprofil ({@code dossier-profile.json}): Dokumentklassen, welche Klassen je Prüfgegenstand zuerst gesichtet
+ * werden, und welche Ergebnisse der Gutachter je Frage wählen kann. Kein Regelwerk; es ordnet die Akte und beschreibt
+ * die Form der Stellungnahme, bewertet aber nichts.
  */
 public record DossierProfile(String profileId, String releaseId, String label, String validationLevel,
-        String reviewState, List<Source> sources, List<DocumentClass> documentClasses, List<Topic> topics) {
+        String reviewState, List<Source> sources, List<DocumentClass> documentClasses, List<Topic> topics,
+        List<Finding> findings) {
 
     public static final Pattern CLASS_CODE = Pattern.compile("[A-Z]{2}[0-9]{6}");
     private static final Pattern ID = Pattern.compile("[a-z0-9][a-z0-9.-]{0,63}");
@@ -29,6 +31,12 @@ public record DossierProfile(String profileId, String releaseId, String label, S
         sources = List.copyOf(sources);
         documentClasses = List.copyOf(documentClasses);
         topics = List.copyOf(topics);
+        findings = findings == null ? List.of() : List.copyOf(findings);
+    }
+
+    public DossierProfile(String profileId, String releaseId, String label, String validationLevel, String reviewState,
+            List<Source> sources, List<DocumentClass> documentClasses, List<Topic> topics) {
+        this(profileId, releaseId, label, validationLevel, reviewState, sources, documentClasses, topics, List.of());
     }
 
     public record Source(String id, String authority, String title, String version, String sourceLocation,
@@ -44,6 +52,18 @@ public record DossierProfile(String profileId, String releaseId, String label, S
         }
     }
 
+    /**
+     * Ergebnis, das der Gutachter je Frage wählt. {@code requiresEvidence}: ohne Beleg aus der Akte nicht abschließbar.
+     * {@code onlyWhenDocumentsMissing}: nur wählbar, wenn für den Prüfgegenstand der Frage Unterlagen fehlen.
+     */
+    public record Finding(String id, String label, String sourceId, boolean requiresEvidence,
+            boolean onlyWhenDocumentsMissing) {
+    }
+
+    public Optional<Finding> finding(String id) {
+        return findings.stream().filter(f -> f.id().equals(id)).findFirst();
+    }
+
     public Optional<Topic> topic(String id) {
         return topics.stream().filter(t -> t.id().equals(id)).findFirst();
     }
@@ -57,7 +77,7 @@ public record DossierProfile(String profileId, String releaseId, String label, S
     /** Liest ein Profil strikt und prüft die inneren Verweise. */
     public static DossierProfile read(String json) {
         Obj root = StrictJson.parseObject(json).allow(Set.of("formatVersion", "profileId", "releaseId", "label",
-                "validationLevel", "reviewState", "sources", "documentClasses", "topics"));
+                "validationLevel", "reviewState", "sources", "documentClasses", "topics", "findings"));
         if (root.integer("formatVersion") != 1) {
             throw new InvalidDocumentException("$.formatVersion", "Nur Format 1 wird unterstützt");
         }
@@ -81,6 +101,12 @@ public record DossierProfile(String profileId, String releaseId, String label, S
                                 }
                                 return c.stringValue();
                             }));
+                }),
+                root.list("findings", (n, p) -> {
+                    Obj o = Obj.of(n, p).allow(Set.of("id", "label", "sourceId", "requiresEvidence",
+                            "onlyWhenDocumentsMissing"));
+                    return new Finding(o.string("id"), o.string("label"), o.string("sourceId"),
+                            o.bool("requiresEvidence"), o.bool("onlyWhenDocumentsMissing"));
                 }));
         profile.validate();
         return profile;
@@ -112,6 +138,15 @@ public record DossierProfile(String profileId, String releaseId, String label, S
             for (String code : t.documentClasses()) {
                 require(codes.contains(code), "$.topics", "Unbekannte Dokumentklasse " + code + " in " + t.id());
             }
+        }
+        Set<String> findingIds = new HashSet<>();
+        for (Finding f : findings) {
+            require(TOPIC_ID.matcher(f.id()).matches(), "$.findings", "Ungültige Ergebnis-ID: " + f.id());
+            require(findingIds.add(f.id()), "$.findings", "Ergebnis doppelt: " + f.id());
+            require(sourceIds.contains(f.sourceId()), "$.findings", "Unbekannte Quelle: " + f.sourceId());
+            require(!f.label().isBlank() && f.label().length() <= 120, "$.findings", "Bezeichnung fehlt: " + f.id());
+            require(!(f.requiresEvidence() && f.onlyWhenDocumentsMissing()), "$.findings",
+                    "Beleg verlangt und fehlende Unterlagen schließen sich aus: " + f.id());
         }
     }
 

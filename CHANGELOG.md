@@ -15,6 +15,15 @@
 - `GET /api/v1/processes/{id}/dossier/search`: bis 50 Fundstellen mit Ausschnitt, Dokument und Seite
 - Suche in der Aktensichtung; die Fundstelle öffnet das Dokument auf der Seite
 
+**Stellungnahme je Frage**
+- Reiter „Stellungnahme“ bei Vorgängen mit Auftrag: Akte links, Fragen rechts; je Frage Ergebnis, Stellungnahme und Belege
+- Offene Angaben stehen laufend oben und springen zum Feld; Hinweise, wenn Unterlagen fehlen oder ein Beleg außerhalb des Zeitraums liegt oder eine Dublette ist
+- „Nicht beurteilbar“ nur, wenn für die Frage tatsächlich Unterlagen fehlen; Ergebnisse und Bedingungen stehen im Aktenprofil
+- „Blatt als Beleg übernehmen“ aus dem Leser
+- Abschließen nur ohne offene Angaben, danach Vier-Augen-Freigabe; Zurückweisen führt in die Sichtung zurück
+- Rückgabe an das Fachsystem enthält die Antworten; gelöscht wird mit der Quittung
+- `GET /api/v1/processes/{id}/statement`, `PUT …/statement/questions/{questionId}`, `POST …/statement/completion`
+
 **Übersicht**
 - Fachbereiche als Kacheln: offene Vorgänge je Arbeitsliste, Prüfstand des Regelwerks oder Aktenprofils; ein Klick öffnet den Bereich gefiltert
 - Spalte „Auftrag“ nennt bei Vorgängen mit Auftrag das Aktenprofil

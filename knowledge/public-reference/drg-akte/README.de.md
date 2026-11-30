@@ -33,3 +33,18 @@ Offene Fragen für die fachliche Prüfung:
 - Nutzt Anhang 1 der technischen Anlage zur Prüfverfahrensvereinbarung (Benennung angeforderter Unterlagen) dieselben
   Codes wie die KDL?
 - Braucht die Kodierprüfung eine feinere Zuordnung je Diagnose- oder Prozedurbereich?
+
+## Ergebnisse je Frage
+
+Auch die Ergebnisse, die der Gutachter je Frage wählt, sind ein Entwurf von NormaCase (`NC-DRG-AKTE-ENTWURF-1`).
+Sie geben nur die Form der Stellungnahme vor; was im Einzelfall zutrifft, entscheidet der Gutachter.
+
+| Ergebnis | Beleg aus der Akte | Wählbar |
+|---|---|---|
+| Angaben des Krankenhauses bestätigt | erforderlich | immer |
+| Angaben des Krankenhauses nicht bestätigt | erforderlich | immer |
+| Nicht beurteilbar, Unterlagen fehlen | nicht erforderlich | nur wenn für den Prüfgegenstand der Frage Unterlagen fehlen |
+
+Die Bedingung „nur wenn Unterlagen fehlen“ entspricht der Beobachtung, dass eine Antwortoption für fehlende
+Unterlagen nicht zu einer vollständigen Akte passen darf. Ob die echte Gutachtenmaske weitere Ergebnisse kennt
+(z. B. teilweise bestätigt) und wie sie benannt sind, ist offen.

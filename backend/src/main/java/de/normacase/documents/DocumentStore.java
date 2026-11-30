@@ -47,6 +47,21 @@ public interface DocumentStore {
     Optional<DossierOrder> order(UUID processId);
 
     /**
+     * Antwort des Gutachters auf eine Frage des Auftrags speichern (ersetzt die bisherige). Die Stellungnahme ist
+     * Fallinhalt und wird mit dem Auftrag gelöscht. Prüft Frage, Länge und Belege gegen die Akte.
+     */
+    void saveAnswer(UUID processId, Answer answer);
+
+    /** Antworten in der Reihenfolge der Fragen; nicht beantwortete Fragen fehlen. */
+    List<Answer> answers(UUID processId);
+
+    /** Höchstlänge der Stellungnahme je Frage in Zeichen. */
+    int MAX_STATEMENT = 20_000;
+
+    /** Höchstzahl der Belege je Frage. */
+    int MAX_EVIDENCE = 50;
+
+    /**
      * Eingelieferter Inhalt; {@code pages} sind optionale PNG-Seitenvorschauen für PDFs. Für TIFF-Scans erzeugt
      * NormaCase die Vorschauen selbst. {@code category}, {@code issuedOn} und {@code references} ordnen die Fallakte
      * und belegen, auf welcher Seite eine Angabe steht.
@@ -105,5 +120,18 @@ public interface DocumentStore {
     }
 
     record RequestedDocument(String documentClass, LocalDate requestedOn, LocalDate dueOn) {
+    }
+
+    /** {@code finding} ist eine Ergebnis-ID aus dem Aktenprofil oder {@code null}, solange nichts gewählt ist. */
+    record Answer(String questionId, String finding, String statement, List<Evidence> evidence, String updatedBy,
+            Instant updatedAt) {
+        public Answer {
+            statement = statement == null ? "" : statement;
+            evidence = evidence == null ? List.of() : List.copyOf(evidence);
+        }
+    }
+
+    /** Beleg: Blatt eines Dokuments der Akte. */
+    record Evidence(String documentId, int page) {
     }
 }

@@ -46,6 +46,12 @@ Jede Angabe in der Begründung verweist auf Dokument und Seite, aus der sie stam
 |---|---|---|
 | ![Pflegetagebuch als Fax](docs/screenshots/18-fax.png) | ![Dokument im eigenen Fenster](docs/screenshots/17-eigenes-fenster.png) | ![Spaltenoptionen mit Griff zum Ziehen](docs/screenshots/19-spaltenoptionen.png) |
 
+## Krankenhausabrechnungsprüfung: Akte sichten, Fragen beantworten
+
+Bei der DRG-Prüfung gibt es kein Regelwerk, das entscheidet. NormaCase ordnet die Akte nach den Fragen des Auftrags (auch bei 3.000 Dokumenten), durchsucht den Text und führt dann zur Stellungnahme: Akte links, Fragen rechts. Je Frage wählt der Gutachter ein Ergebnis, schreibt die Stellungnahme und übernimmt das Blatt, das gerade im Leser steht, als Beleg. Was noch fehlt, steht laufend oben, und ein Klick springt zum Feld. „Nicht beurteilbar“ lässt sich nur abschließen, wenn für die Frage wirklich Unterlagen fehlen. Abgeschlossen wird erst ohne offene Angaben; danach gibt eine zweite Person frei.
+
+Ausprobieren: als `gutachterin.a` in der *Unterlagensichtung* den Vorgang DRG-2026-300214 öffnen, Reiter *Stellungnahme*.
+
 ## Arbeiten wie im Fallexplorer
 
 ![Fallliste mit Zeilenfärbung nach Bearbeitungsstand, Fallakte ausgeblendet](docs/screenshots/09-fallliste.png)

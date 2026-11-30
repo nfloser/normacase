@@ -1,5 +1,5 @@
 import { provideHttpClient } from '@angular/common/http';
-import { provideHttpClientTesting } from '@angular/common/http/testing';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { ProcessDetail } from './api';
 import { CaseAction, CaseFile } from './case-file';
@@ -28,6 +28,40 @@ describe('CaseFile', () => {
     fixture.detectChanges();
     return { fixture, el: fixture.nativeElement as HTMLElement, actions };
   }
+
+  it('führt mit Auftrag von der Akte zur Stellungnahme und schließt erst ab, wenn nichts mehr offen ist', () => {
+    const { fixture, el, actions } = render(detail({
+      knowledgeRelease: null, state: 'DOCUMENT_REVIEW', outcome: 'NOT_ASSESSED', assessment: null, caseInput: null,
+      hasOrder: true, actions: ['completeStatement'],
+    }));
+    const tabs = Array.from(el.querySelectorAll('.tab')).map((t) => t.textContent!.trim());
+    expect(tabs).toEqual(['Aktensichtung', 'Stellungnahme', 'Dokumente1', 'Verlauf', 'Nachweis']);
+    expect(el.querySelector('.next-step')!.textContent).toContain('Fragen des Auftrags beantworten');
+    const http = TestBed.inject(HttpTestingController);
+    http.match('/api/v1/processes/a/dossier');
+    el.querySelectorAll<HTMLButtonElement>('.tab')[1].click();
+    fixture.detectChanges();
+    http.expectOne('/api/v1/processes/a/statement').flush({
+      editable: true, complete: false, blocking: 1, profileReviewState: null, documentClasses: {}, topics: {}, findings: [],
+      questions: [], issues: [{ questionId: null, code: 'PROFILE_WITHOUT_FINDINGS', severity: 'BLOCKING', field: null, values: [] }],
+    });
+    fixture.detectChanges();
+    const complete = () => Array.from(el.querySelectorAll<HTMLButtonElement>('.next-step button')).find((b) => b.textContent!.includes('Stellungnahme abschließen'))!;
+    expect(complete().disabled).toBe(true);
+    // Ohne bekannten Stand führt der Knopf zur Stellungnahme statt sofort abzuschließen.
+    fixture.componentInstance['statementStatus'].set(null);
+    el.querySelectorAll<HTMLButtonElement>('.tab')[0].click();
+    fixture.detectChanges();
+    complete().click();
+    fixture.detectChanges();
+    expect(el.querySelector('.tab[aria-selected="true"]')!.textContent).toContain('Stellungnahme');
+    expect(actions).toEqual([]);
+    http.match('/api/v1/processes/a/statement');
+    fixture.componentInstance['statementStatus'].set({ complete: true, blocking: 0 });
+    fixture.detectChanges();
+    complete().click();
+    expect(actions).toEqual([{ kind: 'completeStatement' }]);
+  });
 
   it('sagt beim eigenen bestätigten Fall, dass eine andere Person freigeben muss', () => {
     const { el } = render(detail({ state: 'AWAITING_APPROVAL', confirmedBy: 'gutachterin.a', actions: ['reject'] }));

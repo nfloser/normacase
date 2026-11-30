@@ -7,13 +7,15 @@ import { ExactNumber, germanDecimal, isObject } from '../shared/json';
 import { Presentation, ProcessDetail, ReleaseSummary } from './api';
 import { DocumentReader, MissingProof, ReaderTarget } from './document-reader';
 import { DossierView } from './dossier';
+import { StatementView } from './statement';
 
-type Tab = 'dossier' | 'review' | 'documents' | 'history' | 'evidence';
+type Tab = 'dossier' | 'statement' | 'review' | 'documents' | 'history' | 'evidence';
 export type CaseAction =
   | { kind: 'confirm' }
   | { kind: 'approve' }
   | { kind: 'reject'; reason: string }
-  | { kind: 'clarify'; caseInputJson: string };
+  | { kind: 'clarify'; caseInputJson: string }
+  | { kind: 'completeStatement' };
 
 interface FactRow { id: string; label: string; value: string; kind: string }
 interface FormField { id: string; label: string; type: 'truth' | 'number'; required: boolean; value: string; error?: string }
@@ -22,7 +24,7 @@ interface FormEvidence { id: string; label: string; value: string }
 /** Fallakte: Ergebnis, Begründung, Angaben, Dokumente, Verlauf und Nachweis eines Vorgangs. */
 @Component({
   selector: 'nc-case-file',
-  imports: [DecisionTrace, DocumentReader, DossierView, NgTemplateOutlet],
+  imports: [DecisionTrace, DocumentReader, DossierView, NgTemplateOutlet, StatementView],
   templateUrl: './case-file.html',
   host: { class: 'case-detail-host', '(document:keydown.escape)': 'closeDialogs()' },
 })
@@ -38,10 +40,18 @@ export class CaseFile {
 
   protected readonly t = de.caseFile;
   protected readonly de = de;
-  /** Aktensichtung nur, wenn es Dokumente gibt; bei der Unterlagensichtung steht sie vorn. */
+  /**
+   * Aktensichtung nur, wenn es Dokumente gibt; bei der Unterlagensichtung steht sie vorn. Mit Auftrag folgt die
+   * Stellungnahme direkt auf die Akte: erst sichten, dann antworten. Eine Prüfung ohne Regelwerk gibt es dort nicht.
+   */
   protected readonly tabs = computed<Tab[]>(() => {
     const d = this.detail();
     if (!d.documents.length) return ['review', 'documents', 'history', 'evidence'];
+    if (d.hasOrder && !d.knowledgeRelease) {
+      return d.state === 'CLOSED'
+        ? ['dossier', 'documents', 'history', 'evidence']
+        : ['dossier', 'statement', 'documents', 'history', 'evidence'];
+    }
     return d.state === 'DOCUMENT_REVIEW'
       ? ['dossier', 'documents', 'review', 'history', 'evidence']
       : ['review', 'dossier', 'documents', 'history', 'evidence'];
@@ -77,6 +87,9 @@ export class CaseFile {
     this.evidence().filter((e) => e.status === 'MISSING' || e.status === 'CONFLICTING'));
 
   protected readonly readerTarget = signal<ReaderTarget | null>(null);
+  /** Was gerade im Leser neben den Fragen steht. */
+  protected readonly readerPosition = signal<{ documentId: string; page: number } | null>(null);
+  protected readonly statementStatus = signal<{ complete: boolean; blocking: number } | null>(null);
 
   protected readonly step = computed(() => {
     const d = this.detail();
@@ -86,6 +99,7 @@ export class CaseFile {
     if (can('approve')) return 'approve';
     if (d.state === 'AWAITING_APPROVAL' && d.confirmedBy === this.username()) return 'ownConfirmation';
     if (can('confirm')) return 'confirm';
+    if (can('completeStatement')) return 'statement';
     if (d.state === 'DOCUMENT_REVIEW') return 'documents';
     if (d.state === 'TECHNICAL_CLARIFICATION') return can('clarify') ? 'technicalFixable' : 'technical';
     if (d.state === 'IN_CONFLICT_REVIEW' && can('clarify')) return 'conflict';
@@ -111,7 +125,10 @@ export class CaseFile {
         if (d.processId === this.lastProcess) return;
         this.lastProcess = d.processId;
         this.readerTarget.set(null);
-        this.tab.set(d.state === 'DOCUMENT_REVIEW' && d.documents.length ? 'dossier' : 'review');
+        this.readerPosition.set(null);
+        this.statementStatus.set(null);
+        const firstDossier = d.documents.length && (d.state === 'DOCUMENT_REVIEW' || (d.hasOrder && !d.knowledgeRelease));
+        this.tab.set(firstDossier ? 'dossier' : 'review');
       });
     });
   }
@@ -148,6 +165,20 @@ export class CaseFile {
   /** Aus der Aktensichtung: Dokument im Leser öffnen. */
   protected openFromDossier(target: { documentId: string; page: number }): void {
     this.tab.set('documents');
+    this.readerTarget.set({ documentId: target.documentId, page: target.page, seq: (this.readerTarget()?.seq ?? 0) + 1 });
+  }
+
+  /** Ohne bekannten Stand erst die Stellungnahme zeigen; dort steht, was noch fehlt. */
+  protected completeStatement(): void {
+    if (this.statementStatus() === null) {
+      this.select('statement');
+      return;
+    }
+    this.act.emit({ kind: 'completeStatement' });
+  }
+
+  /** Beleg aus der Stellungnahme: im Leser daneben öffnen. */
+  protected showEvidence(target: { documentId: string; page: number }): void {
     this.readerTarget.set({ documentId: target.documentId, page: target.page, seq: (this.readerTarget()?.seq ?? 0) + 1 });
   }
 

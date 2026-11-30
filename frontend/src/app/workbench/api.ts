@@ -109,7 +109,44 @@ export interface ProcessDetail {
   readonly documents: DocumentMeta[];
   readonly history: HistoryEntry[];
   readonly actions: string[];
+  /** Vorgang hat einen Auftrag zur Akte; dann gibt es eine Stellungnahme je Frage. */
+  readonly hasOrder?: boolean;
 }
+
+export interface StatementEvidence { readonly documentId: string; readonly page: number }
+export interface StatementAnswer {
+  readonly finding: string | null;
+  readonly statement: string;
+  readonly evidence: StatementEvidence[];
+  readonly updatedBy: string;
+  readonly updatedAt: string;
+}
+export interface StatementIssue {
+  readonly questionId: string | null;
+  readonly code: string;
+  readonly severity: 'BLOCKING' | 'HINT';
+  readonly field: 'FINDING' | 'STATEMENT' | 'EVIDENCE' | null;
+  readonly values: string[];
+}
+export interface StatementFinding {
+  readonly id: string;
+  readonly label: string;
+  readonly requiresEvidence: boolean;
+  readonly onlyWhenDocumentsMissing: boolean;
+}
+/** Stellungnahme je Frage mit Vollständigkeit (GET /api/v1/processes/{id}/statement). */
+export interface Statement {
+  readonly editable: boolean;
+  readonly complete: boolean;
+  readonly blocking: number;
+  readonly profileReviewState: string | null;
+  readonly documentClasses: Record<string, string>;
+  readonly topics: Record<string, string>;
+  readonly findings: StatementFinding[];
+  readonly questions: { id: string; topic: string; text: string; missingClasses: string[]; answer: StatementAnswer | null }[];
+  readonly issues: StatementIssue[];
+}
+export interface AnswerRequest { finding: string | null; statement: string; evidence: StatementEvidence[] }
 
 export interface Labels { readonly label: string; readonly helpText?: string }
 export interface PresentationExample { readonly id: string; readonly label: string; readonly caseFile?: string }
@@ -205,6 +242,19 @@ export class WorkbenchApi {
   releases(): Observable<ReleaseSummary[]> {
     this.releasesCache ??= this.http.get<ReleaseSummary[]>('/api/v1/knowledge/releases').pipe(shareReplay(1));
     return this.releasesCache;
+  }
+
+  statement(id: string): Observable<Statement> {
+    return this.http.get<Statement>(`/api/v1/processes/${encodeURIComponent(id)}/statement`);
+  }
+
+  saveAnswer(id: string, questionId: string, answer: AnswerRequest): Observable<Statement> {
+    return this.http.put<Statement>(
+      `/api/v1/processes/${encodeURIComponent(id)}/statement/questions/${encodeURIComponent(questionId)}`, answer);
+  }
+
+  completeStatement(id: string): Observable<void> {
+    return this.http.post<void>(`/api/v1/processes/${encodeURIComponent(id)}/statement/completion`, null);
   }
 
   confirm(id: string): Observable<void> {

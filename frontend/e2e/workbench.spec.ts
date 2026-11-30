@@ -272,3 +272,59 @@ test('Aktensichtung: große Akte nach der Frage geordnet', async ({ page }) => {
   await expect(file.locator('.dossier-requests')).toContainText('Fehlt');
   await logout(page);
 });
+
+test('Stellungnahme: offene Angaben laufend sehen, Beleg aus dem Leser, abschließen und freigeben', async ({ page, request }) => {
+  await login(page, 'gutachterin.a');
+  await page.getByRole('button', { name: /Unterlagensichtung/ }).click();
+  await page.locator('.case-table tbody tr').filter({ hasText: 'DRG-2026-300214' }).click();
+  const file = page.getByRole('region', { name: 'Fallakte' });
+  await file.getByRole('tab', { name: /Stellungnahme/ }).click();
+  const status = file.locator('.statement-status');
+  await expect(status).toContainText('4 Angaben offen');
+  const complete = file.locator('.next-step').getByRole('button', { name: /Stellungnahme abschließen/ });
+  await expect(complete).toBeDisabled();
+
+  const q1 = file.locator('.statement-question[data-question="01"]');
+  await q1.getByLabel('Angaben des Krankenhauses bestätigt').check();
+  await q1.locator('textarea').fill('Hauptdiagnose laut Entlassungsbericht korrekt kodiert.');
+  await q1.locator('textarea').blur();
+  await expect(status).toContainText('Frage 01 Beleg aus der Akte fehlt');
+  // Ein Klick auf den offenen Punkt springt zum Feld.
+  await status.getByRole('button', { name: /Frage 01 Beleg aus der Akte fehlt/ }).click();
+  await expect(q1.getByRole('button', { name: /Blatt als Beleg übernehmen/ })).toBeFocused();
+  await file.locator('.split-reader .file-item').filter({ hasText: 'Entlassungsbericht' }).click();
+  await expect(q1).toContainText('Entlassungsbericht, Blatt 1');
+  await q1.getByRole('button', { name: /Blatt als Beleg übernehmen/ }).click();
+  await expect(q1.locator('.statement-evidence-list')).toContainText('Entlassungsbericht · Blatt 1');
+  await expect(status).toContainText('Für diese Frage fehlen Unterlagen');
+
+  const q2 = file.locator('.statement-question[data-question="02"]');
+  await q2.getByLabel('Nicht beurteilbar, Unterlagen fehlen').check();
+  await q2.locator('textarea').fill('Pflegebericht liegt nicht vor; Verweildauer nicht beurteilbar.');
+  await q2.locator('textarea').blur();
+  await expect(status).toContainText('Vollständig');
+  await expect(q2.locator('.statement-save')).toContainText('Gespeichert');
+  await expect(new AxeBuilder({ page }).include('.statement').analyze().then((r) => r.violations)).resolves.toEqual([]);
+
+  await complete.click();
+  await expect(page.locator('.toast')).toContainText('Stellungnahme abgeschlossen');
+  await logout(page);
+
+  await login(page, 'freigabe.c');
+  await page.getByRole('button', { name: /^Bestätigt/ }).click();
+  await page.locator('.case-table tbody tr').filter({ hasText: 'DRG-2026-300214' }).click();
+  await file.getByRole('tab', { name: /Stellungnahme/ }).click();
+  await expect(file.locator('.statement-status')).toContainText('kann nicht geändert werden');
+  await file.getByRole('button', { name: /Freigeben/ }).click();
+  await expect(page.locator('.toast')).toContainText('Abholung');
+
+  const token = await request.post('http://localhost:8081/realms/normacase/protocol/openid-connect/token', {
+    form: { grant_type: 'client_credentials', client_id: 'normacase-host', client_secret: 'synthetic-host-secret' },
+  }).then((r) => r.json()).then((j) => j.access_token as string);
+  const messages = await request.get('/api/v1/outbound', { headers: { Authorization: `Bearer ${token}` } }).then((r) => r.json());
+  const message = messages.find((m: { externalReference: { caseId: string } }) => m.externalReference.caseId === 'DRG-2026-300214');
+  expect(message.result.confirmedBy).toBe('gutachterin.a');
+  expect(message.result.statement.answers.map((a: { finding: string }) => a.finding)).toEqual(['BESTAETIGT', 'NICHT_BEURTEILBAR']);
+  expect(message.result.statement.answers[0].evidence).toEqual([{ documentId: 'entlassung', page: 1 }]);
+  await logout(page);
+});
