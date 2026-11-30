@@ -52,7 +52,13 @@ Bei der DRG-Prüfung gibt es kein Regelwerk, das entscheidet. NormaCase ordnet d
 
 Bringt der Auftrag die Kodierung des Krankenhauses mit, steht darüber der Kodiervergleich: Krankenhaus und Medizinischer Dienst nebeneinander, darüber die Auswirkung auf DRG, Relativgewicht und Betrag. Ersetzen, Hinzufügen und Streichen sind getrennte Handgriffe und bleiben als solche sichtbar. Gruppiert wird über eine austauschbare Schnittstelle; mitgeliefert ist nur ein **synthetischer Grouper** mit erfundenen Werten, der Unbekanntes „nicht gruppierbar“ nennt statt zu schätzen.
 
-Ausprobieren: als `gutachterin.a` in der *Unterlagensichtung* den Vorgang DRG-2026-300214 öffnen, Reiter *Stellungnahme*, dort T84.5 streichen.
+![Kodiervergleich: Hauptdiagnose getauscht, SYN-E31 wird SYN-F32, −3.600 €](docs/screenshots/22-kodiervergleich.png)
+
+| Aktensichtung (3.000 Dokumente) | Stellungnahme mit offenen Angaben |
+|---|---|
+| ![Akte nach Fragen geordnet, ein Dokumentpaar fast gleich](docs/screenshots/20-aktensichtung.png) | ![Offene Angabe: Beleg aus der Akte fehlt](docs/screenshots/21-stellungnahme.png) |
+
+Ausprobieren: als `gutachterin.a` in der *Unterlagensichtung* den Vorgang DRG-2026-300214 öffnen, Reiter *Stellungnahme*, dort T84.5 streichen. Den ganzen Ablauf in fünf Minuten beschreibt die [Demo-Anleitung](demo/README.md).
 
 ## Arbeiten wie im Fallexplorer
 
