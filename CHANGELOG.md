@@ -31,6 +31,7 @@
 - Gegenüberstellung Krankenhaus | MD mit DRG, Relativgewicht, Betrag und Differenz im Reiter Stellungnahme
 - Änderungen gehen mit der Stellungnahme zurück; `GET /api/v1/processes/{id}/coding`, `PUT …/coding/changes`
 - Vorführfälle DRG-2026-300214 und DRG-2026-300417 mit Kodierung
+- Hinweise, wenn Kodierung und Antwort zur Kodierprüfung nicht zusammenpassen oder die Kodierung des MD nicht gruppierbar ist; Aktenprofil kennzeichnet dafür `coding` und `agreesWithHospital`
 
 **Übersicht**
 - Fachbereiche als Kacheln: offene Vorgänge je Arbeitsliste, Prüfstand des Regelwerks oder Aktenprofils; ein Klick öffnet den Bereich gefiltert

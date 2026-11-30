@@ -298,8 +298,10 @@ test('Stellungnahme: offene Angaben laufend sehen, Beleg aus dem Leser, abschlie
   await coding.locator('#coding-procedure-new').fill('8-930');
   await coding.getByRole('button', { name: 'Übernehmen' }).click();
   await expect(coding.locator('.coding-side[data-side=assessor]')).toContainText('Nicht gruppierbar');
+  await expect(status).toContainText('Kodierung des MD ist nicht gruppierbar');
   await coding.locator('tbody[data-target=PROCEDURE] tr[data-kind=ADD]').getByRole('button', { name: 'Rückgängig' }).click();
   await expect(coding.locator('.coding-side[data-side=assessor]')).toContainText('SYN-I12');
+  await expect(status).not.toContainText('nicht gruppierbar');
 
   const q1 = file.locator('.statement-question[data-question="01"]');
   await q1.getByLabel('Angaben des Krankenhauses nicht bestätigt').check();

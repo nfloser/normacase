@@ -46,18 +46,28 @@ public record DossierProfile(String profileId, String releaseId, String label, S
     public record DocumentClass(String code, String label, String sourceId) {
     }
 
-    public record Topic(String id, String label, String sourceId, List<String> documentClasses) {
+    /** {@code coding}: Der Prüfgegenstand betrifft die Kodierung; Antworten werden mit dem Kodiervergleich abgeglichen. */
+    public record Topic(String id, String label, String sourceId, List<String> documentClasses, boolean coding) {
         public Topic {
             documentClasses = List.copyOf(documentClasses);
+        }
+
+        public Topic(String id, String label, String sourceId, List<String> documentClasses) {
+            this(id, label, sourceId, documentClasses, false);
         }
     }
 
     /**
      * Ergebnis, das der Gutachter je Frage wählt. {@code requiresEvidence}: ohne Beleg aus der Akte nicht abschließbar.
      * {@code onlyWhenDocumentsMissing}: nur wählbar, wenn für den Prüfgegenstand der Frage Unterlagen fehlen.
+     * {@code agreesWithHospital}: Das Ergebnis stimmt den Angaben des Krankenhauses zu.
      */
     public record Finding(String id, String label, String sourceId, boolean requiresEvidence,
-            boolean onlyWhenDocumentsMissing) {
+            boolean onlyWhenDocumentsMissing, boolean agreesWithHospital) {
+
+        public Finding(String id, String label, String sourceId, boolean requiresEvidence, boolean onlyWhenDocumentsMissing) {
+            this(id, label, sourceId, requiresEvidence, onlyWhenDocumentsMissing, false);
+        }
     }
 
     public Optional<Finding> finding(String id) {
@@ -93,20 +103,20 @@ public record DossierProfile(String profileId, String releaseId, String label, S
                     return new DocumentClass(o.string("code"), o.string("label"), o.string("sourceId"));
                 }),
                 root.list("topics", (n, p) -> {
-                    Obj o = Obj.of(n, p).allow(Set.of("id", "label", "sourceId", "documentClasses"));
+                    Obj o = Obj.of(n, p).allow(Set.of("id", "label", "sourceId", "documentClasses", "coding"));
                     return new Topic(o.string("id"), o.string("label"), o.string("sourceId"),
                             o.list("documentClasses", (c, cp) -> {
                                 if (c == null || !c.isString()) {
                                     throw new InvalidDocumentException(cp, "Text erwartet");
                                 }
                                 return c.stringValue();
-                            }));
+                            }), o.optBool("coding", false));
                 }),
                 root.list("findings", (n, p) -> {
                     Obj o = Obj.of(n, p).allow(Set.of("id", "label", "sourceId", "requiresEvidence",
-                            "onlyWhenDocumentsMissing"));
+                            "onlyWhenDocumentsMissing", "agreesWithHospital"));
                     return new Finding(o.string("id"), o.string("label"), o.string("sourceId"),
-                            o.bool("requiresEvidence"), o.bool("onlyWhenDocumentsMissing"));
+                            o.bool("requiresEvidence"), o.bool("onlyWhenDocumentsMissing"), o.optBool("agreesWithHospital", false));
                 }));
         profile.validate();
         return profile;
@@ -147,6 +157,8 @@ public record DossierProfile(String profileId, String releaseId, String label, S
             require(!f.label().isBlank() && f.label().length() <= 120, "$.findings", "Bezeichnung fehlt: " + f.id());
             require(!(f.requiresEvidence() && f.onlyWhenDocumentsMissing()), "$.findings",
                     "Beleg verlangt und fehlende Unterlagen schließen sich aus: " + f.id());
+            require(!(f.agreesWithHospital() && f.onlyWhenDocumentsMissing()), "$.findings",
+                    "Zustimmung und fehlende Unterlagen schließen sich aus: " + f.id());
         }
     }
 

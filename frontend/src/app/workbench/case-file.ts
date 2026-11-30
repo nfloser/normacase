@@ -91,6 +91,8 @@ export class CaseFile {
   /** Was gerade im Leser neben den Fragen steht. */
   protected readonly readerPosition = signal<{ documentId: string; page: number } | null>(null);
   protected readonly statementStatus = signal<{ complete: boolean; blocking: number } | null>(null);
+  /** Zähler: Kodiervergleich geändert, Stellungnahme prüft neu. */
+  protected readonly recheck = signal(0);
 
   protected readonly step = computed(() => {
     const d = this.detail();

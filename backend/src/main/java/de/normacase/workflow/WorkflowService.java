@@ -237,9 +237,22 @@ public class WorkflowService {
             DossierProfile profile = profiles.profile(order.profileId()).orElse(null);
             DossierTriage.Result triage = DossierTriage.triage(documents.list(processId), order, profile, DEADLINE_ZONE);
             List<Answer> answers = documents.answers(processId);
-            return new Statement(order, profile, triage, answers, StatementCheck.check(order, profile, triage, answers),
+            return new Statement(order, profile, triage, answers,
+                    StatementCheck.check(order, profile, triage, answers, codingState(processId, order)),
                     statementEditable(row));
         });
+    }
+
+    private StatementCheck.CodingState codingState(UUID processId, DossierOrder order) {
+        DocumentStore.HospitalCoding hospital = order.hospitalCoding();
+        if (hospital == null) {
+            return null;
+        }
+        var changes = documents.codingChanges(processId);
+        var assessor = de.normacase.documents.CodingChanges.apply(hospital, changes);
+        var grouping = grouper.group(new de.normacase.grouping.Grouper.Coding(assessor.mainDiagnosis(),
+                assessor.secondaryDiagnoses(), assessor.procedures()));
+        return new StatementCheck.CodingState(changes.size(), grouping.status() != de.normacase.grouping.Grouper.Status.UNKNOWN);
     }
 
     /** Antworten lassen sich nur in der Sichtung ändern, nicht während der Freigabe. */

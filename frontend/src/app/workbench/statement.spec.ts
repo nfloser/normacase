@@ -122,6 +122,21 @@ describe('StatementView', () => {
     expect(el.textContent).toContain('kann nicht geändert werden');
   });
 
+  it('prüft nach einer Änderung am Kodiervergleich neu und behält den Entwurf', () => {
+    const { fixture, el, http } = render();
+    const text = el.querySelector<HTMLTextAreaElement>('#st-01-statement')!;
+    text.value = 'Noch nicht gespeichert';
+    text.dispatchEvent(new Event('input'));
+    fixture.componentRef.setInput('recheck', 1);
+    fixture.detectChanges();
+    http.expectOne('/api/v1/processes/p-1/statement').flush(base({ issues: [
+      { questionId: '01', code: 'CODING_CHANGED_BUT_AGREED', severity: 'HINT', field: 'FINDING', values: ['1'] },
+    ], blocking: 0, complete: true }));
+    fixture.detectChanges();
+    expect(el.querySelector('.statement-issues')!.textContent).toContain('Kodierung wurde aber geändert');
+    expect(el.querySelector<HTMLTextAreaElement>('#st-01-statement')!.value).toBe('Noch nicht gespeichert');
+  });
+
   it('sperrt die Eingabe während der Freigabe', () => {
     const { el } = render(base({ editable: false }));
     expect(el.textContent).toContain('kann nicht geändert werden');

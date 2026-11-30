@@ -30,6 +30,8 @@ export class StatementView {
   readonly position = input<{ documentId: string; page: number } | null>(null);
   /** Bearbeitungszustand des Vorgangs; ändert er sich (abgeschlossen, zurückgewiesen), wird neu geladen. */
   readonly state = input<string>('');
+  /** Steigt, wenn sich außerhalb etwas geändert hat, das die Prüfung betrifft (Kodiervergleich). */
+  readonly recheck = input(0);
   readonly openEvidence = output<StatementEvidence>();
   /** Stand für den nächsten Schritt in der Fallakte. */
   readonly status = output<{ complete: boolean; blocking: number }>();
@@ -69,6 +71,9 @@ export class StatementView {
       this.state();
       untracked(() => this.load(id));
     });
+    effect(() => {
+      if (this.recheck() > 0) untracked(() => this.refreshCheck());
+    });
     const sub = this.textChanges.pipe(debounceTime(TEXT_DELAY_MS)).subscribe(() => this.flush());
     inject(DestroyRef).onDestroy(() => {
       sub.unsubscribe();
@@ -94,6 +99,12 @@ export class StatementView {
       },
       error: () => this.failed.set(true),
     });
+  }
+
+  /** Holt nur den neuen Stand der Prüfung; Entwürfe bleiben, wie sie sind. */
+  private refreshCheck(): void {
+    this.loading?.unsubscribe();
+    this.loading = this.api.statement(this.processId()).subscribe({ next: (s) => this.apply(s) });
   }
 
   private apply(s: Statement): void {

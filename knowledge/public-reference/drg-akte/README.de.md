@@ -48,3 +48,10 @@ Sie geben nur die Form der Stellungnahme vor; was im Einzelfall zutrifft, entsch
 Die Bedingung „nur wenn Unterlagen fehlen“ entspricht der Beobachtung, dass eine Antwortoption für fehlende
 Unterlagen nicht zu einer vollständigen Akte passen darf. Ob die echte Gutachtenmaske weitere Ergebnisse kennt
 (z. B. teilweise bestätigt) und wie sie benannt sind, ist offen.
+
+## Abgleich mit der Kodierung
+
+Der Prüfgegenstand „Kodierprüfung“ ist mit `coding: true` gekennzeichnet, das Ergebnis „bestätigt“ mit
+`agreesWithHospital: true`. Damit meldet NormaCase einen Hinweis, wenn bei der Kodierprüfung „bestätigt“ gewählt, die
+Kodierung aber geändert wurde, oder „nicht bestätigt“ ohne Änderung. Es sind Hinweise, keine Sperren: Eine Frage nach
+der Hauptdiagnose kann zu Recht bestätigt sein, während eine Nebendiagnose gestrichen wird.

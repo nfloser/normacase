@@ -44,6 +44,9 @@ public final class StatementCheck {
         EVIDENCE_OUTSIDE_PERIOD(Severity.HINT, Field.EVIDENCE),
         EVIDENCE_DUPLICATE(Severity.HINT, Field.EVIDENCE),
         REQUESTED_DOCUMENTS_MISSING(Severity.HINT, null),
+        CODING_CHANGED_BUT_AGREED(Severity.HINT, Field.FINDING),
+        CODING_UNCHANGED_BUT_DISAGREED(Severity.HINT, Field.FINDING),
+        CODING_NOT_GROUPABLE(Severity.HINT, null),
         PROFILE_WITHOUT_FINDINGS(Severity.BLOCKING, null),
         ORDER_WITHOUT_QUESTIONS(Severity.BLOCKING, null);
 
@@ -97,9 +100,22 @@ public final class StatementCheck {
     }
 
     /**
+     * Stand des Kodiervergleichs, soweit die Prüfung ihn braucht. {@code assessorGroupable} ist nur {@code false}, wenn
+     * ein Grouper angebunden ist und die Kodierung des MD nicht kennt.
+     */
+    public record CodingState(int changes, boolean assessorGroupable) {
+    }
+
+    public static Result check(DossierOrder order, DossierProfile profile, DossierTriage.Result triage, List<Answer> answers) {
+        return check(order, profile, triage, answers, null);
+    }
+
+    /**
      * @param triage Ergebnis der Aktensichtung für denselben Auftrag (fehlende Klassen je Frage, Zeitraum, Dubletten)
      */
-    public static Result check(DossierOrder order, DossierProfile profile, DossierTriage.Result triage, List<Answer> answers) {
+    /** @param coding Stand des Kodiervergleichs oder {@code null}, wenn der Auftrag keine Kodierung enthält */
+    public static Result check(DossierOrder order, DossierProfile profile, DossierTriage.Result triage, List<Answer> answers,
+            CodingState coding) {
         List<Issue> issues = new ArrayList<>();
         if (profile == null || profile.findings().isEmpty()) {
             issues.add(new Issue(null, Code.PROFILE_WITHOUT_FINDINGS, List.of()));
@@ -153,6 +169,17 @@ public final class StatementCheck {
             if (!duplicate.isEmpty()) {
                 issues.add(new Issue(q.id(), Code.EVIDENCE_DUPLICATE, List.copyOf(duplicate)));
             }
+            boolean codingTopic = profile.topic(q.topic()).map(DossierProfile.Topic::coding).orElse(false);
+            if (coding != null && codingTopic && finding != null) {
+                if (finding.agreesWithHospital() && coding.changes() > 0) {
+                    issues.add(new Issue(q.id(), Code.CODING_CHANGED_BUT_AGREED, List.of(String.valueOf(coding.changes()))));
+                } else if (!finding.agreesWithHospital() && !finding.onlyWhenDocumentsMissing() && coding.changes() == 0) {
+                    issues.add(new Issue(q.id(), Code.CODING_UNCHANGED_BUT_DISAGREED, List.of()));
+                }
+            }
+        }
+        if (coding != null && !coding.assessorGroupable()) {
+            issues.add(new Issue(null, Code.CODING_NOT_GROUPABLE, List.of()));
         }
         List<String> missingRequests = triage.requests().stream().filter(r -> r.state() == RequestState.MISSING)
                 .map(DossierTriage.RequestStatus::documentClass).toList();
