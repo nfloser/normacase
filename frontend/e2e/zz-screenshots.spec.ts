@@ -98,7 +98,7 @@ test('Screenshots der Prüfwerkstatt', async ({ page }) => {
   await page.getByRole('button', { name: 'Neu bewerten' }).click();
   await expect(page.locator('.toast')).toBeVisible();
 
-  file = await open(page, /Zur Freigabe vorbereitet/, 'PG-2026-104315');
+  await open(page, /Zur Freigabe vorbereitet/, 'PG-2026-104315');
   await shot(page, 'nach-rueckfrage-neu-bewertet');
 
   await page.getByRole('button', { name: /Zur Freigabe vorbereitet/ }).click();
@@ -219,4 +219,50 @@ test('Screenshots der Prüfwerkstatt', async ({ page }) => {
   await page.getByRole('button', { name: /^Versendet/ }).click();
   await page.locator('.case-table tbody tr').first().click();
   await shot(page, 'erledigt');
+});
+
+/** Vollansicht eines Vorgangs: Doppelklick in der Liste. */
+async function full(page: Page, queue: RegExp, caseNumber: string) {
+  await page.getByRole('button', { name: queue }).click();
+  await page.locator('.case-table tbody tr').filter({ hasText: caseNumber }).dblclick();
+  const file = page.getByRole('region', { name: 'Fallakte' });
+  await expect(file.locator('.case-meta-line')).toContainText(caseNumber);
+  return file;
+}
+
+test('Screenshots der Aktensichtung', async ({ page }) => {
+  await login(page, 'gutachterin.a');
+  let file = await full(page, /Unterlagensichtung/, 'DRG-2026-300417');
+  await expect(file.locator('.dossier-group').first()).toBeVisible();
+  await file.locator('.dossier-toolbar').scrollIntoViewIfNeeded();
+  await shot(page, 'aktensichtung-grosse-akte');
+  await page.getByRole('button', { name: /Zurück zur Liste/ }).click();
+  file = await full(page, /Unterlagensichtung/, 'DRG-2026-300101');
+  await expect(file.locator('.dossier-requests')).toBeVisible();
+  await shot(page, 'aktensichtung-angeforderte-unterlagen');
+  await file.getByRole('tab', { name: /Stellungnahme/ }).click();
+  const q = file.locator('.statement-question[data-question="01"]');
+  await q.getByLabel('Angaben des Krankenhauses bestätigt').check();
+  await q.locator('textarea').fill('Aufnahme über die Notaufnahme; laut Entlassungsbericht war die stationäre Überwachung erforderlich.');
+  await q.locator('textarea').blur();
+  await expect(file.locator('.statement-status')).toContainText('Beleg aus der Akte fehlt');
+  await file.locator('.statement-status').scrollIntoViewIfNeeded();
+  await shot(page, 'stellungnahme-offene-angaben');
+  await page.getByRole('button', { name: /Zurück zur Liste/ }).click();
+});
+
+test('Screenshots des Kodiervergleichs', async ({ page }) => {
+  await login(page, 'gutachterin.a');
+  const file = await full(page, /Unterlagensichtung/, 'DRG-2026-300417');
+  await file.getByRole('tab', { name: /Stellungnahme/ }).click();
+  const coding = file.locator('.coding');
+  await expect(coding.locator('.coding-side[data-side=hospital]')).toContainText('SYN-E31');
+  // Herzinsuffizienz statt Pneumonie als Hauptdiagnose: ein Handgriff, beide Ersetzungen.
+  await coding.locator('tbody[data-target=SECONDARY_DIAGNOSIS] tr').filter({ hasText: 'I50.13' })
+    .getByRole('button', { name: 'I50.13 als Hauptdiagnose' }).click();
+  await expect(coding.locator('.coding-side[data-side=assessor]')).toContainText('SYN-F32');
+  await expect(coding.locator('.coding-tag')).toHaveText(['getauscht', 'getauscht']);
+  await expect(coding.locator('.coding-delta')).toContainText('−3.600,00 €');
+  await coding.locator('.coding-head').scrollIntoViewIfNeeded();
+  await shot(page, 'kodiervergleich');
 });
