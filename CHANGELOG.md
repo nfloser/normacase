@@ -38,6 +38,13 @@
 - Vorführfälle DRG-2026-300214 und DRG-2026-300417 mit Kodierung
 - Hinweise, wenn Kodierung und Antwort zur Kodierprüfung nicht zusammenpassen oder die Kodierung des MD nicht gruppierbar ist; Aktenprofil kennzeichnet dafür `coding` und `agreesWithHospital`
 
+**Durchsicht vor dem Release**
+- Meldungen zu unstimmigen Kodieränderungen nennen die Nummer der Änderung, nicht den Kode (keine Gesundheitsdaten in Fehlermeldungen)
+- Speichern und Abholen der Stellungnahme laden die Dreiergruppen der Dokumente nicht mehr; Belege werden nur gegen die genannten Dokumente geprüft
+- Neuprüfung nach einer Kodieränderung bricht das erste Laden der Stellungnahme nicht mehr ab
+- Eindeutige Namen für Screenreader an den Knöpfen der Kodiertabelle und an „Beleg entfernen“
+- Lint prüft auch die Ende-zu-Ende-Tests
+
 **Übersicht**
 - Fachbereiche als Kacheln: offene Vorgänge je Arbeitsliste, Prüfstand des Regelwerks oder Aktenprofils; ein Klick öffnet den Bereich gefiltert
 - Spalte „Auftrag“ nennt bei Vorgängen mit Auftrag das Aktenprofil

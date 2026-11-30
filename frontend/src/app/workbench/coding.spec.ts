@@ -127,7 +127,7 @@ describe('CodingView', () => {
     fixture.detectChanges();
     el.querySelector<HTMLFormElement>('.coding-editor')!.dispatchEvent(new Event('submit'));
     http.expectOne('/api/v1/processes/p-1/coding/changes')
-      .flush({ detail: 'Kode ist schon vorhanden: 5-820.00.' }, { status: 422, statusText: 'x' });
+      .flush({ detail: 'Änderung 1: Neuer Kode ist schon vorhanden.' }, { status: 422, statusText: 'x' });
     fixture.detectChanges();
     expect(el.querySelector('[role=alert]')!.textContent).toContain('schon vorhanden');
     expect(el.querySelector('.coding-editor')).not.toBeNull();

@@ -99,6 +99,15 @@ public final class DossierTriage {
      */
     public static Result triage(List<DocumentInfo> documents, DossierOrder order,
             DossierProfile profile, ZoneId zone) {
+        return triage(documents, order, profile, zone, Map.of());
+    }
+
+    /**
+     * Wie oben, dazu fast gleiche Dokumente aus den Wort-Dreiergruppen ({@link DocumentStore#textShingles}); ohne sie
+     * bleibt {@code similarTo} leer.
+     */
+    public static Result triage(List<DocumentInfo> documents, DossierOrder order,
+            DossierProfile profile, ZoneId zone, Map<String, int[]> shingles) {
         List<DocumentInfo> sorted = documents.stream().sorted(CHRONOLOGICAL).toList();
         List<Question> questions = order == null ? List.of() : order.questions();
         LocalDate from = order == null ? null : order.periodFrom();
@@ -120,7 +129,7 @@ public final class DossierTriage {
             }
         }
 
-        Map<String, String> similarTo = similar(sorted, duplicateOf);
+        Map<String, String> similarTo = similar(sorted, duplicateOf, shingles);
 
         List<Entry> entries = new ArrayList<>();
         for (DocumentInfo d : sorted) {
@@ -200,9 +209,13 @@ public final class DossierTriage {
     }
 
     /** Fast gleiche Dokumente nach {@link TextFingerprint}; exakte Dubletten sind schon zugeordnet und zählen nicht mit. */
-    private static Map<String, String> similar(List<DocumentInfo> chronological, Map<String, String> duplicateOf) {
+    private static Map<String, String> similar(List<DocumentInfo> chronological, Map<String, String> duplicateOf,
+            Map<String, int[]> shingles) {
+        if (shingles.isEmpty()) {
+            return Map.of();
+        }
         List<TextFingerprint.Doc> docs = chronological.stream().filter(d -> !duplicateOf.containsKey(d.id()))
-                .map(d -> new TextFingerprint.Doc(d.id(), d.documentClass(), d.textShingles())).toList();
+                .map(d -> new TextFingerprint.Doc(d.id(), d.documentClass(), shingles.get(d.id()))).toList();
         return TextFingerprint.similar(docs);
     }
 

@@ -199,7 +199,7 @@ class WorkbenchController {
         workflow.find(id).orElseThrow(WorkbenchController::notFound);
         var order = documents.order(id).orElse(null);
         DossierProfile profile = order == null ? null : profiles.profile(order.profileId()).orElse(null);
-        var result = DossierTriage.triage(documents.list(id), order, profile, DEADLINE_ZONE);
+        var result = DossierTriage.triage(documents.list(id), order, profile, DEADLINE_ZONE, documents.textShingles(id));
 
         ObjectNode o = StrictJson.object();
         if (profile == null) {

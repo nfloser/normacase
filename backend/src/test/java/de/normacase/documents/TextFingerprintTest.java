@@ -84,19 +84,26 @@ public class TextFingerprintTest {
         assertThat(TextFingerprint.fromBytes(new byte[3])).isNull();
     }
 
-    static DocumentInfo doc(String id, String documentClass, String issued, String sha, String text) {
+    static DocumentInfo doc(String id, String documentClass, String issued, String sha) {
         return new DocumentInfo(id, id, "text/plain", sha, 100, 1, "MEDICAL", LocalDate.parse(issued), List.of(), documentClass,
-                Instant.parse("2026-10-20T10:00:00Z"), text == null ? null : TextFingerprint.shingles(text));
+                Instant.parse("2026-10-20T10:00:00Z"));
     }
 
     @Test
     void triageNamesTheEarlierVersionButKeepsTheLevel() {
-        var result = DossierTriage.triage(List.of(
-                doc("vorlaeufig", "AD010103", "2026-04-05", "sha256:a", VORLAEUFIG),
-                doc("endgueltig", "AD010103", "2026-04-06", "sha256:b", BERICHT),
-                doc("pflege", "VL160105", "2026-04-06", "sha256:c", ANDERS),
-                doc("kopie", "AD010103", "2026-04-06", "sha256:b", BERICHT)),
-                StatementCheckTest.ORDER, StatementCheckTest.PROFILE, ZoneId.of("Europe/Berlin"));
+        List<DocumentInfo> akte = List.of(
+                doc("vorlaeufig", "AD010103", "2026-04-05", "sha256:a"),
+                doc("endgueltig", "AD010103", "2026-04-06", "sha256:b"),
+                doc("pflege", "VL160105", "2026-04-06", "sha256:c"),
+                doc("kopie", "AD010103", "2026-04-06", "sha256:b"));
+        Map<String, int[]> shingles = Map.of("vorlaeufig", TextFingerprint.shingles(VORLAEUFIG),
+                "endgueltig", TextFingerprint.shingles(BERICHT), "pflege", TextFingerprint.shingles(ANDERS),
+                "kopie", TextFingerprint.shingles(BERICHT));
+        var result = DossierTriage.triage(akte, StatementCheckTest.ORDER, StatementCheckTest.PROFILE, ZoneId.of("Europe/Berlin"),
+                shingles);
+        // Ohne Dreiergruppen (Stellungnahme, Freigabe) gibt es keinen Hinweis und keinen Aufwand dafür.
+        assertThat(DossierTriage.triage(akte, StatementCheckTest.ORDER, StatementCheckTest.PROFILE, ZoneId.of("Europe/Berlin"))
+                .entries()).allSatisfy(e -> assertThat(e.similarTo()).isNull());
         Map<String, Entry> byId = result.entries().stream().collect(Collectors.toMap(Entry::documentId, Function.identity()));
         assertThat(byId.get("endgueltig").similarTo()).isEqualTo("vorlaeufig");
         assertThat(byId.get("endgueltig").level()).isEqualTo(Level.QUESTION);

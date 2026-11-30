@@ -39,6 +39,7 @@ export class StatementView {
   protected readonly t = de.statement;
   private readonly api = inject(WorkbenchApi);
   private loading?: Subscription;
+  private checking?: Subscription;
   private readonly saves = new Map<string, Subscription>();
   private readonly textChanges = new Subject<string>();
   /** Fragen mit Textänderungen, die noch nicht gespeichert sind. */
@@ -78,6 +79,7 @@ export class StatementView {
     inject(DestroyRef).onDestroy(() => {
       sub.unsubscribe();
       this.loading?.unsubscribe();
+      this.checking?.unsubscribe();
       this.saves.forEach((s) => s.unsubscribe());
     });
   }
@@ -103,8 +105,10 @@ export class StatementView {
 
   /** Holt nur den neuen Stand der Prüfung; Entwürfe bleiben, wie sie sind. */
   private refreshCheck(): void {
-    this.loading?.unsubscribe();
-    this.loading = this.api.statement(this.processId()).subscribe({ next: (s) => this.apply(s) });
+    // Läuft das erste Laden noch, bringt es den aktuellen Stand ohnehin mit.
+    if (!this.statement()) return;
+    this.checking?.unsubscribe();
+    this.checking = this.api.statement(this.processId()).subscribe({ next: (s) => this.apply(s) });
   }
 
   private apply(s: Statement): void {

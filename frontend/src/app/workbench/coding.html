@@ -52,12 +52,12 @@
               <td class="coding-actions">
                 @if (c.editable && !isEditing(target, r.hospital)) {
                   @if (r.change) {
-                    <button type="button" class="link" [disabled]="busy()" (click)="undo(r.change)">{{ t.undo }}</button>
+                    <button type="button" class="link" [disabled]="busy()" (click)="undo(r.change)" [attr.aria-label]="t.undoFor.replace('{0}', r.hospital ?? r.assessor ?? '')">{{ t.undo }}</button>
                   } @else if (r.hospital) {
-                    <button type="button" class="link" [disabled]="busy()" (click)="startReplace(target, r.hospital)">{{ t.replace }}</button>
-                    @if (target !== 'MAIN_DIAGNOSIS') { <button type="button" class="link" [disabled]="busy()" (click)="remove(target, r.hospital)">{{ t.remove }}</button> }
+                    <button type="button" class="link" [disabled]="busy()" (click)="startReplace(target, r.hospital)" [attr.aria-label]="t.replaceFor.replace('{0}', r.hospital)">{{ t.replace }}</button>
+                    @if (target !== 'MAIN_DIAGNOSIS') { <button type="button" class="link" [disabled]="busy()" (click)="remove(target, r.hospital)" [attr.aria-label]="t.removeFor.replace('{0}', r.hospital)">{{ t.remove }}</button> }
                     @if (target === 'SECONDARY_DIAGNOSIS' && canPromote(r.hospital)) {
-                      <button type="button" class="link" [disabled]="busy()" (click)="promote(r.hospital)">{{ t.promote }}</button>
+                      <button type="button" class="link" [disabled]="busy()" (click)="promote(r.hospital)" [attr.aria-label]="t.promoteFor.replace('{0}', r.hospital)">{{ t.promote }}</button>
                     }
                   }
                 }
@@ -78,7 +78,7 @@
                     <button type="button" class="button ghost" (click)="cancel()">{{ t.cancel }}</button>
                   </form>
                 } @else {
-                  <button type="button" class="link" [disabled]="busy()" (click)="startAdd(target)">＋ {{ t.add }}</button>
+                  <button type="button" class="link" [disabled]="busy()" (click)="startAdd(target)" [attr.aria-label]="t.addTo.replace('{0}', t.sections[target])">＋ {{ t.add }}</button>
                 }
               </td>
             </tr>

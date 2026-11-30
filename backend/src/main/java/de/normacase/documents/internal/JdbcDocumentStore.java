@@ -235,16 +235,23 @@ class JdbcDocumentStore implements DocumentStore {
                 .list();
         return jdbc.sql("""
                 select document_id, title, media_type, sha256, size_bytes, page_count, category, issued_on, document_class,
-                       received_at, text_shingles
+                       received_at
                 from documents.document where process_id = :p order by issued_on nulls last, document_id""")
                 .param("p", processId)
-                .query((rs, n) -> {
-                    DocumentInfo i = info(rs, refs.getOrDefault(rs.getString(1), List.of()));
-                    int[] shingles = TextFingerprint.fromBytes(rs.getBytes(11));
-                    return shingles == null ? i : new DocumentInfo(i.id(), i.title(), i.mediaType(), i.sha256(), i.sizeBytes(),
-                            i.pageCount(), i.category(), i.issuedOn(), i.references(), i.documentClass(), i.receivedAt(), shingles);
-                })
+                .query((rs, n) -> info(rs, refs.getOrDefault(rs.getString(1), List.of())))
                 .list();
+    }
+
+    @Override
+    public Map<String, int[]> textShingles(UUID processId) {
+        Map<String, int[]> result = new java.util.HashMap<>();
+        jdbc.sql("""
+                select document_id, text_shingles from documents.document
+                where process_id = :p and text_shingles is not null""")
+                .param("p", processId)
+                .query((rs, n) -> result.put(rs.getString(1), TextFingerprint.fromBytes(rs.getBytes(2))))
+                .list();
+        return result;
     }
 
     @Override
@@ -404,11 +411,13 @@ class JdbcDocumentStore implements DocumentStore {
                 .param("p", processId)
                 .query((rs, n) -> new RequestedDocument(rs.getString(1), date(rs.getDate(2)), date(rs.getDate(3)))).list();
         Object[] h = head.get();
+        // Erst den Kopf lesen, dann die Kodes: keine Abfrage, während ein Ergebnis noch offen ist.
         HospitalCoding coding = jdbc.sql("select billed_drg, main_diagnosis from documents.hospital_coding where process_id = :p")
                 .param("p", processId)
-                .query((rs, n) -> new HospitalCoding(rs.getString(1), rs.getString(2), codes(processId, "SECONDARY_DIAGNOSIS"),
-                        codes(processId, "PROCEDURE")))
-                .optional().orElse(null);
+                .query((rs, n) -> new String[] {rs.getString(1), rs.getString(2)})
+                .optional()
+                .map(c -> new HospitalCoding(c[0], c[1], codes(processId, "SECONDARY_DIAGNOSIS"), codes(processId, "PROCEDURE")))
+                .orElse(null);
         return Optional.of(new DossierOrder((String) h[0], (java.time.LocalDate) h[1], (java.time.LocalDate) h[2], questions,
                 requested, coding));
     }
@@ -437,8 +446,13 @@ class JdbcDocumentStore implements DocumentStore {
             throw new InvalidDocumentContentException(q, "Zu viele Belege (höchstens " + MAX_EVIDENCE + ")");
         }
         Map<String, Integer> pages = new java.util.HashMap<>();
-        jdbc.sql("select document_id, page_count from documents.document where process_id = :p").param("p", processId)
-                .query((rs, n) -> pages.put(rs.getString(1), Math.max(1, rs.getInt(2)))).list();
+        List<String> referenced = answer.evidence().stream().filter(java.util.Objects::nonNull).map(Evidence::documentId)
+                .filter(java.util.Objects::nonNull).distinct().toList();
+        if (!referenced.isEmpty()) {
+            jdbc.sql("select document_id, page_count from documents.document where process_id = :p and document_id in (:ids)")
+                    .param("p", processId).param("ids", referenced)
+                    .query((rs, n) -> pages.put(rs.getString(1), Math.max(1, rs.getInt(2)))).list();
+        }
         List<Evidence> evidence = new ArrayList<>();
         for (Evidence e : answer.evidence()) {
             Integer count = e == null ? null : pages.get(e.documentId());

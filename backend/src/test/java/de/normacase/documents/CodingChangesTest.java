@@ -90,4 +90,17 @@ class CodingChangesTest {
         assertThatThrownBy(() -> CodingChanges.validate(new HospitalCoding(null, "M16.1", List.of(), List.of("5820"))))
                 .isInstanceOf(InvalidDocumentContentException.class);
     }
+
+    @Test
+    void messagesNameTheChangeButNeverTheCode() {
+        assertThatThrownBy(() -> CodingChanges.apply(KH, List.of(
+                change(Kind.ADD, Target.SECONDARY_DIAGNOSIS, null, "R50.88"),
+                change(Kind.REMOVE, Target.SECONDARY_DIAGNOSIS, "E86", null))))
+                .isInstanceOf(InvalidDocumentContentException.class)
+                .hasMessageStartingWith("Änderung 2:")
+                .hasMessageNotContaining("E86")
+                .hasMessageNotContaining("R50.88");
+        assertThatThrownBy(() -> CodingChanges.apply(KH, List.of(change(Kind.ADD, Target.SECONDARY_DIAGNOSIS, null, "N39.0"))))
+                .hasMessageNotContaining("N39.0");
+    }
 }
