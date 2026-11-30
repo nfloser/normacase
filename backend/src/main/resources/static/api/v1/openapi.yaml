@@ -27,6 +27,11 @@ paths:
       responses:
         '200': { description: Name und Rollen }
         '401': { $ref: '#/components/responses/Problem' }
+  /api/v1/knowledge/dossier-profiles:
+    get:
+      summary: Aktenprofile je Fachbereich (Kennung, Release, Bezeichnung, Validierungsstand)
+      responses:
+        '200': { description: Aktenprofile, nach Kennung sortiert }
   /api/v1/knowledge/releases:
     get:
       summary: Geladene Knowledge Releases
@@ -146,6 +151,33 @@ paths:
       responses:
         '204': { description: Zurückgezogen und gelöscht }
         '404': { $ref: '#/components/responses/Problem' }
+  /api/v1/intake/{processId}/documents:
+    post:
+      summary: Unterlagen zu einem eigenen, offenen Vorgang nachliefern (Fachsystem)
+      description: >
+        Rolle integration. Idempotent über Idempotency-Key. Große Akten kommen so in Teilen an; jede Unterlage trägt
+        ihren eigenen Eingangszeitpunkt, an dem die Aktensichtung Fristen misst. Höchstens 100 Dokumente je Aufruf und
+        5.000 je Vorgang. Nach der Rückgabe (DISPATCHED, CLOSED) nicht mehr möglich.
+      parameters:
+        - { name: processId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: Idempotency-Key, in: header, required: true, schema: { type: string, minLength: 8, maxLength: 128 } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [documents]
+              additionalProperties: false
+              properties:
+                documents: { type: array, minItems: 1, maxItems: 100, items: { $ref: '#/components/schemas/IntakeDocument' } }
+      responses:
+        '201': { description: Unterlagen angefügt }
+        '200': { description: Wiederholung mit gleichem Inhalt }
+        '400': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
   /api/v1/queues:
     get:
       summary: Arbeitskörbe mit Anzahl
@@ -157,15 +189,121 @@ paths:
       parameters:
         - { name: queue, in: query, required: true, schema: { type: string, enum: [review, clarification, conflict, technical, documents, approval, done] } }
       responses:
-        '200': { description: Vorgangsliste }
+        '200': { description: Vorgangsliste; dossierProfile nennt das Aktenprofil des Auftrags oder ist null }
   /api/v1/processes/{id}:
     get:
       summary: Fallakte mit Entscheidungspfad, Dokumenten, Verlauf und erlaubten Aktionen
       parameters:
         - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
       responses:
-        '200': { description: Fallakte }
+        '200': { description: 'Fallakte; hasOrder sagt, ob ein Auftrag zur Akte vorliegt (dann gibt es eine Stellungnahme), actions enthält completeStatement, solange sie abgeschlossen werden kann' }
         '404': { $ref: '#/components/responses/Problem' }
+  /api/v1/processes/{id}/dossier:
+    get:
+      summary: Aktensichtung – Dokumente nach Bezug zum Auftrag geordnet, mit Grund je Dokument
+      description: >
+        Ordnet nur nach Dokumentklasse, Ausstellungs- und Eingangsdatum und Prüfsumme; Inhalte werden nicht
+        ausgewertet. Stufen QUESTION, CASE, OUTSIDE_PERIOD, UNASSIGNED, DUPLICATE. Dazu der Stand der angeforderten
+        Unterlagen (RECEIVED, LATE, MISSING; Fristen in Europe/Berlin) und je Frage die Dokumentklassen, die laut
+        Aktenprofil zuerst gesichtet werden, und die davon fehlenden. Das Aktenprofil ist kein Regelwerk.
+        Fast gleiche Dokumente (Wort-Dreiergruppen ohne Vordruck, gleiche Klasse, Jaccard mindestens 0,6) tragen similarTo und den Grund
+        SIMILAR_CONTENT; ihre Stufe ändert sich nicht. similarCount zählt sie.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: Geordnete Akte }
+        '404': { $ref: '#/components/responses/Problem' }
+  /api/v1/processes/{id}/dossier/search:
+    get:
+      summary: Volltextsuche in der Akte über den Text der Seiten
+      description: >
+        Deutsche Wortstämme (PostgreSQL websearch_to_tsquery), Anführungszeichen für Wortfolgen, Minus zum Ausschließen.
+        Text kommt bei Textdokumenten aus dem Inhalt, sonst aus textPages bei der Einreichung. Höchstens 50 Fundstellen;
+        Treffer im Ausschnitt stehen zwischen markStart und markEnd. Der Suchbegriff wird weder gespeichert noch protokolliert.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: q, in: query, required: true, schema: { type: string, minLength: 2, maxLength: 200 } }
+      responses:
+        '200': { description: Fundstellen nach Relevanz }
+        '400': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+  /api/v1/processes/{id}/statement:
+    get:
+      summary: Stellungnahme je Frage mit Vollständigkeit
+      description: >
+        Fragen des Auftrags mit der jeweiligen Antwort (Ergebnis aus dem Aktenprofil, Stellungnahme, Belege), die im
+        Profil wählbaren Ergebnisse und die offenen Punkte. issues nennt nur Codes und technische Werte; blockierende
+        Punkte verhindern das Abschließen, Hinweise nicht. 404, wenn der Vorgang keinen Auftrag zur Akte hat.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: Stand der Stellungnahme, content: { application/json: { schema: { $ref: '#/components/schemas/Statement' } } } }
+        '404': { $ref: '#/components/responses/Problem' }
+  /api/v1/processes/{id}/statement/questions/{questionId}:
+    put:
+      summary: Antwort auf eine Frage speichern (gutachter)
+      description: >
+        Ersetzt die Antwort auf die Frage und liefert den neuen Stand samt Vollständigkeit. Nur in der Unterlagensichtung,
+        nicht während der Freigabe. Belege müssen auf ein Blatt eines Dokuments der Akte zeigen.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: questionId, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AnswerRequest' }
+      responses:
+        '200': { description: Neuer Stand, content: { application/json: { schema: { $ref: '#/components/schemas/Statement' } } } }
+        '400': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
+  /api/v1/processes/{id}/statement/completion:
+    post:
+      summary: Stellungnahme abschließen und zur Freigabe geben (gutachter)
+      description: >
+        Nur ohne blockierende Punkte; sonst 409 mit dem Typ statement-incomplete und den Punkten in issues. Wer
+        abschließt, gilt als bestätigende Person und darf nicht selbst freigeben.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '204': { description: Abgeschlossen; wartet auf Freigabe }
+        '409': { $ref: '#/components/responses/Problem' }
+  /api/v1/processes/{id}/coding:
+    get:
+      summary: Kodiervergleich Krankenhaus gegen Medizinischen Dienst mit Gruppierung
+      description: >
+        Kodierung des Krankenhauses, Änderungen des Gutachters (Ersetzen, Hinzufügen, Streichen getrennt), daraus die
+        Kodierung des MD, beide gruppiert. grouper.validationLevel SYNTHETIC heißt: erfundene Werte zur Vorführung.
+        Kennt der Grouper eine Kodierung nicht, ist grouping.status UNKNOWN; geschätzt wird nicht. Beträge und
+        Relativgewichte als Dezimaltext. 404, wenn der Auftrag keine Kodierung enthält.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: Vergleich, content: { application/json: { schema: { $ref: '#/components/schemas/CodingComparison' } } } }
+        '404': { $ref: '#/components/responses/Problem' }
+  /api/v1/processes/{id}/coding/changes:
+    put:
+      summary: Änderungen an der Kodierung speichern (gutachter)
+      description: Ersetzt die Liste der Änderungen. Nur in der Unterlagensichtung. Unstimmige Änderungen ergeben 422.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                changes: { type: array, maxItems: 100, items: { $ref: '#/components/schemas/CodingChange' } }
+      responses:
+        '200': { description: Neuer Vergleich, content: { application/json: { schema: { $ref: '#/components/schemas/CodingComparison' } } } }
+        '400': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
   /api/v1/processes/{id}/documents/{documentId}:
     get:
       summary: Dokument der Fallakte
@@ -346,6 +484,120 @@ components:
         application/problem+json:
           schema: { $ref: '#/components/schemas/Problem' }
   schemas:
+    CodingChange:
+      type: object
+      additionalProperties: false
+      required: [kind, target]
+      properties:
+        kind: { type: string, enum: [REPLACE, ADD, REMOVE] }
+        target: { type: string, enum: [MAIN_DIAGNOSIS, SECONDARY_DIAGNOSIS, PROCEDURE] }
+        fromCode: { type: [string, 'null'], description: Kode des Krankenhauses bei REPLACE und REMOVE }
+        toCode: { type: [string, 'null'], description: Neuer Kode bei REPLACE und ADD }
+    Grouping:
+      type: object
+      properties:
+        status: { type: string, enum: [GROUPED, UNKNOWN, UNAVAILABLE] }
+        drg: { type: [string, 'null'] }
+        label: { type: [string, 'null'] }
+        relativeWeight: { type: [string, 'null'] }
+        amount: { type: [string, 'null'] }
+    Coding:
+      type: object
+      properties:
+        mainDiagnosis: { type: string }
+        secondaryDiagnoses: { type: array, items: { type: string } }
+        procedures: { type: array, items: { type: string } }
+        billedDrg: { type: [string, 'null'] }
+        grouping: { $ref: '#/components/schemas/Grouping' }
+    CodingComparison:
+      type: object
+      properties:
+        editable: { type: boolean }
+        grouper:
+          type: object
+          properties:
+            available: { type: boolean }
+            id: { type: [string, 'null'] }
+            releaseId: { type: [string, 'null'] }
+            label: { type: [string, 'null'] }
+            validationLevel: { type: [string, 'null'] }
+            currency: { type: [string, 'null'] }
+        hospital: { $ref: '#/components/schemas/Coding' }
+        assessor: { $ref: '#/components/schemas/Coding' }
+        changes: { type: array, items: { $ref: '#/components/schemas/CodingChange' } }
+        impact:
+          type: [object, 'null']
+          properties:
+            drgChanged: { type: boolean }
+            relativeWeightDelta: { type: string }
+            amountDelta: { type: string }
+    AnswerRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        finding: { type: [string, 'null'], pattern: '^[A-Z][A-Z0-9_]{0,63}$', description: Ergebnis-ID aus dem Aktenprofil }
+        statement: { type: string, maxLength: 20000 }
+        evidence:
+          type: array
+          maxItems: 50
+          items:
+            type: object
+            additionalProperties: false
+            required: [documentId, page]
+            properties:
+              documentId: { type: string }
+              page: { type: integer, minimum: 1 }
+    Statement:
+      type: object
+      required: [editable, complete, blocking, findings, questions, issues]
+      properties:
+        editable: { type: boolean }
+        complete: { type: boolean }
+        blocking: { type: integer }
+        profileReviewState: { type: [string, 'null'] }
+        documentClasses: { type: object, additionalProperties: { type: string }, description: Bezeichnung je Dokumentklasse aus dem Profil }
+        topics: { type: object, additionalProperties: { type: string }, description: Bezeichnung je Prüfgegenstand }
+        findings:
+          type: array
+          items:
+            type: object
+            properties:
+              id: { type: string }
+              label: { type: string }
+              requiresEvidence: { type: boolean }
+              onlyWhenDocumentsMissing: { type: boolean }
+        questions:
+          type: array
+          items:
+            type: object
+            properties:
+              id: { type: string }
+              topic: { type: string }
+              text: { type: string }
+              missingClasses: { type: array, items: { type: string } }
+              answer:
+                type: [object, 'null']
+                properties:
+                  finding: { type: [string, 'null'] }
+                  statement: { type: string }
+                  evidence: { type: array, items: { type: object, properties: { documentId: { type: string }, page: { type: integer } } } }
+                  updatedBy: { type: string }
+                  updatedAt: { type: string, format: date-time }
+        issues:
+          type: array
+          items:
+            type: object
+            properties:
+              questionId: { type: [string, 'null'] }
+              code:
+                type: string
+                enum: [FINDING_MISSING, FINDING_UNKNOWN, FINDING_NEEDS_MISSING_DOCUMENTS, STATEMENT_MISSING, EVIDENCE_MISSING,
+                       DOCUMENTS_MISSING_FOR_QUESTION, EVIDENCE_OUTSIDE_PERIOD, EVIDENCE_DUPLICATE,
+                       REQUESTED_DOCUMENTS_MISSING, CODING_CHANGED_BUT_AGREED, CODING_UNCHANGED_BUT_DISAGREED,
+                       CODING_NOT_GROUPABLE, PROFILE_WITHOUT_FINDINGS, ORDER_WITHOUT_QUESTIONS]
+              severity: { type: string, enum: [BLOCKING, HINT] }
+              field: { type: [string, 'null'], enum: [FINDING, STATEMENT, EVIDENCE, null] }
+              values: { type: array, items: { type: string } }
     Folder:
       type: object
       properties:
@@ -415,36 +667,97 @@ components:
         case: { $ref: '#/components/schemas/CaseInput' }
         documents:
           type: array
-          maxItems: 20
+          maxItems: 100
+          description: Weitere Unterlagen über POST /api/v1/intake/{processId}/documents
+          items: { $ref: '#/components/schemas/IntakeDocument' }
+        order:
+          type: object
+          required: [profile]
+          additionalProperties: false
+          description: >
+            Auftrag zur Akte für die Aktensichtung. profile verweist auf ein Aktenprofil (dossier-profile.json) im
+            Knowledge-Verzeichnis, topic auf einen Prüfgegenstand darin. Fragetexte sind Fallinhalt und gehen mit dem
+            Vorgang.
+          properties:
+            profile: { type: string, pattern: '^[a-z0-9][a-z0-9.-]{0,63}$', examples: [public-reference.drg-akte] }
+            period:
+              type: object
+              additionalProperties: false
+              description: Bezugszeitraum, z. B. Aufnahme bis Entlassung
+              properties: { from: { type: string, format: date }, to: { type: string, format: date } }
+            questions:
+              type: array
+              maxItems: 50
+              items:
+                type: object
+                additionalProperties: false
+                required: [id, topic, text]
+                properties:
+                  id: { type: string, pattern: '^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$' }
+                  topic: { type: string, pattern: '^[A-Z][A-Z0-9_]{0,63}$', examples: [PRIMAERE_FEHLBELEGUNG] }
+                  text: { type: string, maxLength: 1000 }
+            requestedDocuments:
+              type: array
+              maxItems: 200
+              items:
+                type: object
+                additionalProperties: false
+                required: [documentClass]
+                properties:
+                  documentClass: { type: string, pattern: '^[A-Z]{2}[0-9]{6}$' }
+                  requestedOn: { type: string, format: date }
+                  dueOn: { type: string, format: date }
+            hospitalCoding:
+              type: object
+              additionalProperties: false
+              required: [mainDiagnosis]
+              description: Kodierung des Krankenhauses; nur im Format geprüft, nicht gegen einen Katalog.
+              properties:
+                billedDrg: { type: string, pattern: '^[A-Z0-9][A-Z0-9-]{2,9}$' }
+                mainDiagnosis: { type: string, pattern: '^[A-Z][0-9]{2}(\.[0-9]{1,2})?$', examples: [M16.1] }
+                secondaryDiagnoses: { type: array, maxItems: 50, items: { type: string, pattern: '^[A-Z][0-9]{2}(\.[0-9]{1,2})?$' } }
+                procedures: { type: array, maxItems: 100, items: { type: string, pattern: '^[1-9]-[0-9]{2,3}(\.[0-9a-z]{1,3})?$', examples: [5-820.00] } }
+    IntakeDocument:
+      type: object
+      required: [id, title, mediaType, contentBase64]
+      additionalProperties: false
+      properties:
+        id: { type: string, pattern: '^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$' }
+        title: { type: string }
+        mediaType:
+          enum: [application/pdf, image/png, image/jpeg, image/tiff, text/plain]
+          description: Bei image/tiff erzeugt NormaCase die Seitenvorschauen selbst (höchstens 50 Seiten, 40 MP je Seite).
+        contentBase64: { type: string, contentEncoding: base64 }
+        pagesBase64:
+          type: array
+          maxItems: 50
+          description: Optionale PNG-Seitenvorschauen, nur für PDF. Ohne Vorschau zeigt die Fallakte das Original im Browser.
+          items: { type: string, contentEncoding: base64 }
+        category:
+          enum: [ORDER, MEDICAL, CARE, PROOF, OTHER]
+          description: Auftrag/Antrag, ärztliche Unterlagen, Pflege, Bescheide und Nachweise, Sonstiges
+        issuedOn: { type: string, format: date, description: Ausstellungsdatum des Dokuments }
+        documentClass:
+          type: string
+          pattern: '^[A-Z]{2}[0-9]{6}$'
+          description: Dokumentklasse als Code der Klinischen Dokumentenklassen-Liste (KDL, DVMD), z. B. AD010103
+        textPages:
+          type: array
+          maxItems: 50
+          description: >
+            Optional Text je Seite (etwa aus der Texterkennung des Scanners) für die Volltextsuche, höchstens 100.000
+            Zeichen je Seite und 2 Mio. je Dokument. Nicht für text/plain, dort ist der Inhalt der Text.
+          items: { type: string, maxLength: 100000 }
+        references:
+          type: array
+          description: Herkunft einzelner Angaben – Feld-ID des Regelwerks und Seite im Dokument
           items:
             type: object
-            required: [id, title, mediaType, contentBase64]
+            additionalProperties: false
+            required: [field, page]
             properties:
-              id: { type: string, pattern: '^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$' }
-              title: { type: string }
-              mediaType:
-                enum: [application/pdf, image/png, image/jpeg, image/tiff, text/plain]
-                description: Bei image/tiff erzeugt NormaCase die Seitenvorschauen selbst (höchstens 50 Seiten, 40 MP je Seite).
-              contentBase64: { type: string, contentEncoding: base64 }
-              pagesBase64:
-                type: array
-                maxItems: 50
-                description: Optionale PNG-Seitenvorschauen, nur für PDF. Ohne Vorschau zeigt die Fallakte das Original im Browser.
-                items: { type: string, contentEncoding: base64 }
-              category:
-                enum: [ORDER, MEDICAL, CARE, PROOF, OTHER]
-                description: Auftrag/Antrag, ärztliche Unterlagen, Pflege, Bescheide und Nachweise, Sonstiges
-              issuedOn: { type: string, format: date, description: Ausstellungsdatum des Dokuments }
-              references:
-                type: array
-                description: Herkunft einzelner Angaben – Feld-ID des Regelwerks und Seite im Dokument
-                items:
-                  type: object
-                  additionalProperties: false
-                  required: [field, page]
-                  properties:
-                    field: { type: string, pattern: '^[a-z][a-z0-9_]{0,63}$' }
-                    page: { type: integer, minimum: 1 }
+              field: { type: string, pattern: '^[a-z][a-z0-9_]{0,63}$' }
+              page: { type: integer, minimum: 1 }
     CaseInput:
       type: object
       required: [formatVersion, assessmentDate, facts]

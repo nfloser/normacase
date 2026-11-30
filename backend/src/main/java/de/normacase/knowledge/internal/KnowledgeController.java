@@ -1,5 +1,6 @@
 package de.normacase.knowledge.internal;
 
+import de.normacase.knowledge.DossierProfiles;
 import de.normacase.knowledge.KnowledgeCatalog;
 import java.time.Duration;
 import java.util.List;
@@ -12,9 +13,20 @@ import org.springframework.web.bind.annotation.RestController;
 class KnowledgeController {
 
     private final KnowledgeCatalog catalog;
+    private final DossierProfiles profiles;
 
-    KnowledgeController(KnowledgeCatalog catalog) {
+    KnowledgeController(KnowledgeCatalog catalog, DossierProfiles profiles) {
         this.catalog = catalog;
+        this.profiles = profiles;
+    }
+
+    /** Aktenprofile je Fachbereich, für die Übersicht und die Spalte Auftrag. */
+    @GetMapping("/api/v1/knowledge/dossier-profiles")
+    ResponseEntity<List<ProfileSummary>> dossierProfiles() {
+        List<ProfileSummary> body = profiles.profiles().stream()
+                .map(p -> new ProfileSummary(p.profileId(), p.releaseId(), p.label(), p.validationLevel(), p.reviewState()))
+                .sorted(java.util.Comparator.comparing(ProfileSummary::id)).toList();
+        return ResponseEntity.ok().cacheControl(CacheControl.maxAge(Duration.ofMinutes(5)).cachePrivate()).body(body);
     }
 
     @GetMapping("/api/v1/knowledge/releases")
@@ -56,6 +68,9 @@ class KnowledgeController {
 
     record ReleaseSummary(String releaseId, String packId, String lifecycleStatus, String validationLevel,
             String entryRuleId, String contentSha256, List<FieldSummary> fields, List<String> evidenceRequirements) {
+    }
+
+    record ProfileSummary(String id, String releaseId, String label, String validationLevel, String reviewState) {
     }
 
     record FieldSummary(String id, String type, boolean required) {

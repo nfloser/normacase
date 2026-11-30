@@ -17,8 +17,26 @@ export interface ProcessSummary {
   readonly confirmedBy: string | null;
   readonly documentCount: number;
   readonly missingFieldCount: number;
+  /** Aktenprofil des Auftrags, falls einer mitgeliefert wurde. */
+  readonly dossierProfile?: string | null;
   /** Arbeitsliste, aus der der Vorgang geladen wurde (von der Oberfläche gesetzt). */
   readonly queue?: string;
+}
+
+export interface DossierSearch {
+  readonly searchableDocuments: number;
+  readonly matchedDocuments: number;
+  readonly markStart: string;
+  readonly markEnd: string;
+  readonly hits: readonly { documentId: string; page: number; snippet: string }[];
+}
+
+export interface DossierProfileSummary {
+  readonly id: string;
+  readonly releaseId: string;
+  readonly label: string;
+  readonly validationLevel: string;
+  readonly reviewState: string;
 }
 
 export interface DocumentMeta {
@@ -33,6 +51,43 @@ export interface DocumentMeta {
   readonly issuedOn?: string | null;
   /** Angaben der Falleingabe, die laut Fachsystem aus diesem Dokument stammen (Feld und Seite). */
   readonly references?: readonly DocumentReference[];
+  /** Dokumentklasse als KDL-Code, z. B. AD010103. */
+  readonly documentClass?: string | null;
+  readonly receivedAt?: string | null;
+}
+
+/** Aktensichtung: Akte nach dem Auftrag geordnet (GET /api/v1/processes/{id}/dossier). */
+export interface Dossier {
+  readonly profile: {
+    readonly id: string; readonly releaseId: string; readonly label: string;
+    readonly validationLevel: string; readonly reviewState: string;
+    readonly documentClasses: Record<string, string>; readonly topics: Record<string, string>;
+  } | null;
+  readonly order: {
+    readonly periodFrom: string | null; readonly periodTo: string | null;
+    readonly questions: readonly DossierQuestion[];
+    readonly requestedDocuments: readonly DossierRequest[];
+  } | null;
+  readonly counts: Record<string, number>;
+  /** Zahl der Dokumente mit fast gleichem Text wie ein früheres; fehlt bei älteren Servern. */
+  readonly similarCount?: number;
+  readonly entries: readonly DossierEntry[];
+}
+export interface DossierQuestion {
+  readonly id: string; readonly topic: string; readonly text: string;
+  readonly documentClasses: readonly string[]; readonly missingClasses: readonly string[];
+}
+export interface DossierRequest {
+  readonly documentClass: string; readonly requestedOn: string | null; readonly dueOn: string | null;
+  readonly state: 'RECEIVED' | 'LATE' | 'MISSING'; readonly documentId: string | null; readonly receivedOn: string | null;
+}
+export interface DossierEntry {
+  readonly documentId: string;
+  readonly level: 'QUESTION' | 'CASE' | 'OUTSIDE_PERIOD' | 'UNASSIGNED' | 'DUPLICATE';
+  readonly reasons: readonly { kind: string; value: string | null }[];
+  readonly duplicateOf: string | null;
+  /** Früheres Dokument mit fast gleichem Text; die Stufe bleibt davon unberührt. */
+  readonly similarTo?: string | null;
 }
 
 export interface DocumentReference { readonly field: string; readonly page: number }
@@ -58,7 +113,71 @@ export interface ProcessDetail {
   readonly documents: DocumentMeta[];
   readonly history: HistoryEntry[];
   readonly actions: string[];
+  /** Vorgang hat einen Auftrag zur Akte; dann gibt es eine Stellungnahme je Frage. */
+  readonly hasOrder?: boolean;
 }
+
+export interface StatementEvidence { readonly documentId: string; readonly page: number }
+export interface StatementAnswer {
+  readonly finding: string | null;
+  readonly statement: string;
+  readonly evidence: StatementEvidence[];
+  readonly updatedBy: string;
+  readonly updatedAt: string;
+}
+export interface StatementIssue {
+  readonly questionId: string | null;
+  readonly code: string;
+  readonly severity: 'BLOCKING' | 'HINT';
+  readonly field: 'FINDING' | 'STATEMENT' | 'EVIDENCE' | null;
+  readonly values: string[];
+}
+export interface StatementFinding {
+  readonly id: string;
+  readonly label: string;
+  readonly requiresEvidence: boolean;
+  readonly onlyWhenDocumentsMissing: boolean;
+}
+/** Stellungnahme je Frage mit Vollständigkeit (GET /api/v1/processes/{id}/statement). */
+export interface Statement {
+  readonly editable: boolean;
+  readonly complete: boolean;
+  readonly blocking: number;
+  readonly profileReviewState: string | null;
+  readonly documentClasses: Record<string, string>;
+  readonly topics: Record<string, string>;
+  readonly findings: StatementFinding[];
+  readonly questions: { id: string; topic: string; text: string; missingClasses: string[]; answer: StatementAnswer | null }[];
+  readonly issues: StatementIssue[];
+}
+export type CodingKind = 'REPLACE' | 'ADD' | 'REMOVE';
+export type CodingTarget = 'MAIN_DIAGNOSIS' | 'SECONDARY_DIAGNOSIS' | 'PROCEDURE';
+export interface CodingChange { readonly kind: CodingKind; readonly target: CodingTarget; readonly fromCode: string | null; readonly toCode: string | null }
+export interface Grouping {
+  readonly status: 'GROUPED' | 'UNKNOWN' | 'UNAVAILABLE';
+  readonly drg: string | null;
+  readonly label: string | null;
+  /** Dezimaltext mit Punkt, exakt wie vom Server. */
+  readonly relativeWeight: string | null;
+  readonly amount: string | null;
+}
+export interface Coding {
+  readonly mainDiagnosis: string;
+  readonly secondaryDiagnoses: string[];
+  readonly procedures: string[];
+  readonly billedDrg?: string | null;
+  readonly grouping: Grouping;
+}
+/** Kodiervergleich (GET /api/v1/processes/{id}/coding). */
+export interface CodingComparison {
+  readonly editable: boolean;
+  readonly grouper: { available: boolean; id: string | null; releaseId: string | null; label: string | null; validationLevel: string | null; currency: string | null };
+  readonly hospital: Coding;
+  readonly assessor: Coding;
+  readonly changes: CodingChange[];
+  readonly impact: { drgChanged: boolean; relativeWeightDelta: string; amountDelta: string } | null;
+}
+export interface AnswerRequest { finding: string | null; statement: string; evidence: StatementEvidence[] }
 
 export interface Labels { readonly label: string; readonly helpText?: string }
 export interface PresentationExample { readonly id: string; readonly label: string; readonly caseFile?: string }
@@ -73,6 +192,7 @@ export interface Presentation {
 
 export interface ReleaseSummary {
   readonly releaseId: string;
+  readonly validationLevel?: string;
   readonly fields: { id: string; type: 'truth' | 'number'; required: boolean }[];
   readonly evidenceRequirements: string[];
 }
@@ -105,6 +225,7 @@ export class WorkbenchApi {
   private readonly http = inject(HttpClient);
   private readonly presentations = new Map<string, Observable<Presentation>>();
   private releasesCache?: Observable<ReleaseSummary[]>;
+  private profilesCache?: Observable<DossierProfileSummary[]>;
 
   queues(): Observable<QueueCount[]> {
     return this.http.get<QueueCount[]>('/api/v1/queues');
@@ -125,6 +246,14 @@ export class WorkbenchApi {
     );
   }
 
+  dossierSearch(id: string, query: string): Observable<DossierSearch> {
+    return this.http.get<DossierSearch>(`/api/v1/processes/${encodeURIComponent(id)}/dossier/search`, { params: { q: query } });
+  }
+
+  dossier(id: string): Observable<Dossier> {
+    return this.http.get<Dossier>(`/api/v1/processes/${encodeURIComponent(id)}/dossier`);
+  }
+
   presentation(releaseId: string): Observable<Presentation> {
     let cached = this.presentations.get(releaseId);
     if (!cached) {
@@ -136,9 +265,35 @@ export class WorkbenchApi {
     return cached;
   }
 
+  dossierProfiles(): Observable<DossierProfileSummary[]> {
+    this.profilesCache ??= this.http.get<DossierProfileSummary[]>('/api/v1/knowledge/dossier-profiles').pipe(shareReplay(1));
+    return this.profilesCache;
+  }
+
   releases(): Observable<ReleaseSummary[]> {
     this.releasesCache ??= this.http.get<ReleaseSummary[]>('/api/v1/knowledge/releases').pipe(shareReplay(1));
     return this.releasesCache;
+  }
+
+  statement(id: string): Observable<Statement> {
+    return this.http.get<Statement>(`/api/v1/processes/${encodeURIComponent(id)}/statement`);
+  }
+
+  saveAnswer(id: string, questionId: string, answer: AnswerRequest): Observable<Statement> {
+    return this.http.put<Statement>(
+      `/api/v1/processes/${encodeURIComponent(id)}/statement/questions/${encodeURIComponent(questionId)}`, answer);
+  }
+
+  coding(id: string): Observable<CodingComparison> {
+    return this.http.get<CodingComparison>(`/api/v1/processes/${encodeURIComponent(id)}/coding`);
+  }
+
+  saveCodingChanges(id: string, changes: CodingChange[]): Observable<CodingComparison> {
+    return this.http.put<CodingComparison>(`/api/v1/processes/${encodeURIComponent(id)}/coding/changes`, { changes });
+  }
+
+  completeStatement(id: string): Observable<void> {
+    return this.http.post<void>(`/api/v1/processes/${encodeURIComponent(id)}/statement/completion`, null);
   }
 
   confirm(id: string): Observable<void> {

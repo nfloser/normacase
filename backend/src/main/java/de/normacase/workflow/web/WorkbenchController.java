@@ -4,6 +4,9 @@ import de.normacase.assessment.AssessmentJson;
 import de.normacase.common.StrictJson;
 import de.normacase.common.StrictJson.Obj;
 import de.normacase.documents.DocumentStore;
+import de.normacase.documents.DossierTriage;
+import de.normacase.knowledge.DossierProfile;
+import de.normacase.knowledge.DossierProfiles;
 import de.normacase.identity.Actor;
 import de.normacase.identity.Roles;
 import de.normacase.workflow.ProcessState;
@@ -39,14 +42,19 @@ import tools.jackson.databind.node.ObjectNode;
 @RestController
 class WorkbenchController {
 
+    /** Fristen gelten in deutscher Zeit: ein Eingang am Abend zählt nicht als Folgetag. */
+    private static final java.time.ZoneId DEADLINE_ZONE = java.time.ZoneId.of("Europe/Berlin");
+
     private final JdbcClient jdbc;
     private final WorkflowService workflow;
     private final DocumentStore documents;
+    private final DossierProfiles profiles;
 
-    WorkbenchController(JdbcClient jdbc, WorkflowService workflow, DocumentStore documents) {
+    WorkbenchController(JdbcClient jdbc, WorkflowService workflow, DocumentStore documents, DossierProfiles profiles) {
         this.jdbc = jdbc;
         this.workflow = workflow;
         this.documents = documents;
+        this.profiles = profiles;
     }
 
     @GetMapping(path = "/api/v1/queues", produces = MediaType.APPLICATION_JSON_VALUE)
@@ -74,7 +82,8 @@ class WorkbenchController {
                 select p.process_id, p.external_system, p.external_case_id, p.knowledge_release, p.state, p.outcome,
                        p.received_at, p.expires_at, s.display_name, p.confirmed_by,
                        (select count(*) from documents.document d where d.process_id = p.process_id),
-                       jsonb_array_length(coalesce(p.assessment->'assessment'->'missingRequiredFields', '[]'::jsonb))
+                       jsonb_array_length(coalesce(p.assessment->'assessment'->'missingRequiredFields', '[]'::jsonb)),
+                       (select o.profile_id from documents.dossier_order o where o.process_id = p.process_id)
                 from workflow.process p left join workflow.process_subject s on s.process_id = p.process_id
                 where p.queue = :q order by p.received_at, p.process_id limit 500""")
                 .param("q", q.id())
@@ -91,6 +100,7 @@ class WorkbenchController {
                     o.put("confirmedBy", rs.getString(10));
                     o.put("documentCount", rs.getInt(11));
                     o.put("missingFieldCount", rs.getInt(12));
+                    o.put("dossierProfile", rs.getString(13));
                     return o;
                 }).list();
         return json(list);
@@ -131,7 +141,9 @@ class WorkbenchController {
             ObjectNode doc = docs.addObject().put("id", d.id()).put("title", d.title())
                     .put("mediaType", d.mediaType()).put("sha256", d.sha256()).put("sizeBytes", d.sizeBytes())
                     .put("pageCount", d.pageCount()).put("category", d.category())
-                    .put("issuedOn", d.issuedOn() == null ? null : d.issuedOn().toString());
+                    .put("issuedOn", d.issuedOn() == null ? null : d.issuedOn().toString())
+                    .put("documentClass", d.documentClass())
+                    .put("receivedAt", d.receivedAt() == null ? null : d.receivedAt().toString());
             ArrayNode refs = doc.putArray("references");
             d.references().forEach(r -> refs.addObject().put("field", r.field()).put("page", r.page()));
         });
@@ -142,6 +154,98 @@ class WorkbenchController {
                 .list();
         ArrayNode actions = o.putArray("actions");
         allowedActions(row, auth).forEach(actions::add);
+        boolean hasOrder = documents.order(id).isPresent();
+        o.put("hasOrder", hasOrder);
+        if (has(auth, Roles.ASSESSOR) && WorkflowService.statementEditable(row) && hasOrder) {
+            actions.add("completeStatement");
+        }
+        return json(o);
+    }
+
+    /**
+     * Aktensichtung: Dokumente nach Bezug zum Auftrag geordnet, mit Grund je Dokument, Dubletten und dem Stand der
+     * angeforderten Unterlagen. Ordnet nur nach Metadaten und Prüfsummen, wertet keinen Inhalt aus.
+     */
+    /**
+     * Volltextsuche in der Akte über den Text der Seiten. Der Suchbegriff ist Fallinhalt: er wird weder gespeichert
+     * noch protokolliert. Antwort mit Anzahl durchsuchbarer und gefundener Dokumente und höchstens 50 Fundstellen.
+     */
+    @GetMapping(path = "/api/v1/processes/{id}/dossier/search", produces = {MediaType.APPLICATION_JSON_VALUE,
+            MediaType.APPLICATION_PROBLEM_JSON_VALUE})
+    ResponseEntity<?> search(@PathVariable UUID id, @RequestParam("q") String query, Authentication auth) {
+        requireReader(auth);
+        workflow.find(id).orElseThrow(WorkbenchController::notFound);
+        String q = query.strip();
+        if (q.length() < 2 || q.length() > 200) {
+            return ResponseEntity.badRequest().contentType(MediaType.APPLICATION_PROBLEM_JSON)
+                    .body(de.normacase.common.Problems.of(org.springframework.http.HttpStatus.BAD_REQUEST, "invalid-query",
+                            "Suchbegriff ungültig", "Suchbegriff mit 2 bis 200 Zeichen erwartet."));
+        }
+        DocumentStore.Search result = documents.search(id, q, 50);
+        ObjectNode o = StrictJson.object();
+        o.put("searchableDocuments", result.searchableDocuments());
+        o.put("matchedDocuments", result.matchedDocuments());
+        o.put("markStart", DocumentStore.MARK_START).put("markEnd", DocumentStore.MARK_END);
+        ArrayNode hits = o.putArray("hits");
+        for (DocumentStore.Hit h : result.hits()) {
+            hits.addObject().put("documentId", h.documentId()).put("page", h.page()).put("snippet", h.snippet());
+        }
+        return json(o);
+    }
+
+    @GetMapping(path = "/api/v1/processes/{id}/dossier", produces = MediaType.APPLICATION_JSON_VALUE)
+    ResponseEntity<String> dossier(@PathVariable UUID id, Authentication auth) {
+        requireReader(auth);
+        workflow.find(id).orElseThrow(WorkbenchController::notFound);
+        var order = documents.order(id).orElse(null);
+        DossierProfile profile = order == null ? null : profiles.profile(order.profileId()).orElse(null);
+        var result = DossierTriage.triage(documents.list(id), order, profile, DEADLINE_ZONE, documents.textShingles(id));
+
+        ObjectNode o = StrictJson.object();
+        if (profile == null) {
+            o.putNull("profile");
+        } else {
+            ObjectNode p = o.putObject("profile");
+            p.put("id", profile.profileId()).put("releaseId", profile.releaseId()).put("label", profile.label())
+                    .put("validationLevel", profile.validationLevel()).put("reviewState", profile.reviewState());
+            ObjectNode classes = p.putObject("documentClasses");
+            profile.classLabels().forEach(classes::put);
+            ObjectNode topics = p.putObject("topics");
+            profile.topics().forEach(t -> topics.put(t.id(), t.label()));
+        }
+        if (order == null) {
+            o.putNull("order");
+        } else {
+            ObjectNode ord = o.putObject("order");
+            ord.put("periodFrom", order.periodFrom() == null ? null : order.periodFrom().toString());
+            ord.put("periodTo", order.periodTo() == null ? null : order.periodTo().toString());
+            ArrayNode questions = ord.putArray("questions");
+            var status = result.questions();
+            for (int i = 0; i < order.questions().size(); i++) {
+                var q = order.questions().get(i);
+                var s = status.get(i);
+                ObjectNode qn = questions.addObject().put("id", q.id()).put("topic", q.topic()).put("text", q.text());
+                s.documentClasses().forEach(qn.putArray("documentClasses")::add);
+                s.missingClasses().forEach(qn.putArray("missingClasses")::add);
+            }
+            ArrayNode requests = ord.putArray("requestedDocuments");
+            result.requests().forEach(r -> requests.addObject().put("documentClass", r.documentClass())
+                    .put("requestedOn", r.requestedOn() == null ? null : r.requestedOn().toString())
+                    .put("dueOn", r.dueOn() == null ? null : r.dueOn().toString())
+                    .put("state", r.state().name()).put("documentId", r.documentId())
+                    .put("receivedOn", r.receivedOn() == null ? null : r.receivedOn().toString()));
+        }
+        o.put("similarCount", result.entries().stream().filter(e -> e.similarTo() != null).count());
+        ObjectNode counts = o.putObject("counts");
+        result.counts().entrySet().stream().sorted(java.util.Map.Entry.comparingByKey())
+                .forEach(e -> counts.put(e.getKey().name(), e.getValue()));
+        ArrayNode entries = o.putArray("entries");
+        result.entries().forEach(e -> {
+            ObjectNode en = entries.addObject().put("documentId", e.documentId()).put("level", e.level().name())
+                    .put("duplicateOf", e.duplicateOf()).put("similarTo", e.similarTo());
+            ArrayNode reasons = en.putArray("reasons");
+            e.reasons().forEach(r -> reasons.addObject().put("kind", r.kind().name()).put("value", r.value()));
+        });
         return json(o);
     }
 

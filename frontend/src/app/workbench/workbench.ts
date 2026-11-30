@@ -5,7 +5,7 @@ import { Observable, catchError, forkJoin, map, of, switchMap } from 'rxjs';
 import { AuthService, AuthUser } from '../auth/auth.service';
 import { de, germanDateTime, label } from '../de';
 import { SystemService } from '../system/system.service';
-import { Folder, Mark, MarkCommand, Presentation, ProcessDetail, ProcessSummary, ReleaseSummary, WorkbenchApi, Workspace } from './api';
+import { DossierProfileSummary, Folder, Mark, MarkCommand, Presentation, ProcessDetail, ProcessSummary, ReleaseSummary, WorkbenchApi, Workspace } from './api';
 import { AblageDialog, COLOR_PRESETS, DEFAULT_QUEUE_COLORS, FOLDER_PREFIX, folderTree, isPersonalView } from './ablage';
 import { CaseAction, CaseFile } from './case-file';
 import { ThemeChoice, ThemeStore } from '../shared/theme';
@@ -13,6 +13,7 @@ import { exactJson } from '../shared/json';
 import { PackWorkbench } from '../extras/pack-workbench';
 import { ReferenceExamples } from '../extras/reference-examples';
 import { VolumeOverview } from '../extras/volume-overview';
+import { Area, AreaOverview } from '../extras/area-overview';
 import { EvidenceSearch } from '../extras/evidence-search';
 import {
   COLUMN_IDS, COLUMN_WIDTHS, ColumnId, DEFAULT_COLUMNS, Filters, PREVIEW_MAX, PREVIEW_MIN, SELECT_COLUMNS, SavedQuery, ViewSettings,
@@ -34,7 +35,7 @@ const EMPTY_WORKSPACE: Workspace = { folders: [], marks: [], queueColors: {} };
  */
 @Component({
   selector: 'nc-workbench',
-  imports: [CaseFile, PackWorkbench, ReferenceExamples, VolumeOverview, EvidenceSearch],
+  imports: [CaseFile, PackWorkbench, ReferenceExamples, VolumeOverview, EvidenceSearch, AreaOverview],
   templateUrl: './workbench.html',
   host: {
     '(document:keydown.f4)': 'toggleDetails($event)',
@@ -60,6 +61,7 @@ export class Workbench {
   protected readonly opened = signal<string | null>(null);
   /** Prüfanlass je Wissensstand, aus den Darstellungsdaten des Knowledge Packs. */
   private readonly requestNames = signal<ReadonlyMap<string, string>>(new Map());
+  private readonly profiles = signal<ReadonlyMap<string, DossierProfileSummary>>(new Map());
   private anchor: string | null = null;
   protected readonly query = signal('');
   /** Ansicht: Spalten, Färbung, Sortierung, gespeicherte Abfragen. Wird je Konto im Browser gehalten. */
@@ -145,6 +147,8 @@ export class Workbench {
   });
 
   constructor() {
+    this.api.dossierProfiles().pipe(catchError(() => of([] as DossierProfileSummary[])), takeUntilDestroyed(this.destroy))
+      .subscribe((list) => this.profiles.set(new Map(list.map((p) => [p.id, p]))));
     effect(() => {
       const name = this.user().username;
       untracked(() => this.view.set(this.store.load(name)));
@@ -527,7 +531,8 @@ export class Workbench {
       action.kind === 'confirm' ? this.api.confirm(id)
         : action.kind === 'approve' ? this.api.approve(id)
           : action.kind === 'reject' ? this.api.reject(id, action.reason)
-            : this.api.clarify(id, action.caseInputJson);
+            : action.kind === 'completeStatement' ? this.api.completeStatement(id)
+              : this.api.clarify(id, action.caseInputJson);
     this.busy.set(true);
     call.pipe(takeUntilDestroyed(this.destroy)).subscribe({
       next: () => {
@@ -547,7 +552,9 @@ export class Workbench {
   protected cellText(p: ProcessSummary, id: ColumnId): string {
     switch (id) {
       case 'subject': return p.displayName ?? '';
-      case 'request': return p.knowledgeRelease
+      case 'request': return p.dossierProfile
+        ? (this.profiles().get(p.dossierProfile)?.label ?? p.dossierProfile)
+        : p.knowledgeRelease
         ? (this.requestNames().get(p.knowledgeRelease) ?? p.knowledgeRelease) : de.queues['documents'];
       case 'next': return this.nextStep(p);
       case 'number': return p.externalReference.caseId;
@@ -1064,6 +1071,29 @@ export class Workbench {
     }
     this.extras.set(view);
     setTimeout(() => document.getElementById('tool-title')?.focus());
+  }
+
+  /** Fachbereiche für die Übersicht: gleiche Spalte „Auftrag“, damit der Filter genau diese Vorgänge zeigt. */
+  protected readonly areas = computed<Area[]>(() => {
+    const groups = new Map<string, ProcessSummary[]>();
+    for (const p of this.scope()) {
+      const label = this.cellText(p, 'request');
+      groups.set(label, [...(groups.get(label) ?? []), p]);
+    }
+    return [...groups].map(([label, processes]) => ({ label, processes, note: this.areaNote(processes[0]) }));
+  });
+
+  private areaNote(p: ProcessSummary): string | null {
+    const level = p.dossierProfile
+      ? this.profiles().get(p.dossierProfile)?.validationLevel
+      : this.releaseList().find((r) => r.releaseId === p.knowledgeRelease)?.validationLevel;
+    return level === 'PUBLIC_REFERENCE' ? de.overview.publicReference : null;
+  }
+
+  protected openArea(target: { area: string; queue: string | null }): void {
+    this.openQueue(target.queue ?? ALL);
+    if (!this.view().showFilters) this.updateView({ showFilters: true });
+    this.filters.set({ request: target.area });
   }
 
   protected closeExtras(): void {
