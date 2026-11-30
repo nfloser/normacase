@@ -20,7 +20,7 @@ NormaCase prüft Anträge nach festen, versionierten Regeln und zeigt zu jedem E
 
 | | |
 |---|---|
-| 118 Paritätsfälle exakt wie die frühere .NET-Engine | 132 fiktive Demo-Vorgänge in allen Arbeitslisten |
+| 118 Paritätsfälle exakt wie die frühere .NET-Engine | 135 fiktive Demo-Vorgänge in allen Arbeitslisten |
 | Bewertung p95 rund 5 ms (k6 in der CI) | Barrierefreiheit mit axe geprüft |
 
 NormaCase ist ein Neuaufbau: Die erste Fassung (.NET/React) liegt eingefroren unter [`legacy/`](legacy/). Die neue Java-Regel-Engine muss in der CI für alle 118 Prüffälle exakt dieselben Ergebnisse liefern wie die alte.
@@ -45,6 +45,20 @@ Jede Angabe in der Begründung verweist auf Dokument und Seite, aus der sie stam
 | Fax (TIFF, 2 Seiten) | Eigenes Fenster | Spalten per Ziehen |
 |---|---|---|
 | ![Pflegetagebuch als Fax](docs/screenshots/18-fax.png) | ![Dokument im eigenen Fenster](docs/screenshots/17-eigenes-fenster.png) | ![Spaltenoptionen mit Griff zum Ziehen](docs/screenshots/19-spaltenoptionen.png) |
+
+## Krankenhausabrechnungsprüfung: Akte sichten, Fragen beantworten
+
+Bei der DRG-Prüfung gibt es kein Regelwerk, das entscheidet. NormaCase ordnet die Akte nach den Fragen des Auftrags (auch bei 3.000 Dokumenten), durchsucht den Text und führt dann zur Stellungnahme: Akte links, Fragen rechts. Je Frage wählt der Gutachter ein Ergebnis, schreibt die Stellungnahme und übernimmt das Blatt, das gerade im Leser steht, als Beleg. Was noch fehlt, steht laufend oben, und ein Klick springt zum Feld. „Nicht beurteilbar“ lässt sich nur abschließen, wenn für die Frage wirklich Unterlagen fehlen. Abgeschlossen wird erst ohne offene Angaben; danach gibt eine zweite Person frei.
+
+Bringt der Auftrag die Kodierung des Krankenhauses mit, steht darüber der Kodiervergleich: Krankenhaus und Medizinischer Dienst nebeneinander, darüber die Auswirkung auf DRG, Relativgewicht und Betrag. Ersetzen, Hinzufügen und Streichen sind getrennte Handgriffe und bleiben als solche sichtbar. Gruppiert wird über eine austauschbare Schnittstelle; mitgeliefert ist nur ein **synthetischer Grouper** mit erfundenen Werten, der Unbekanntes „nicht gruppierbar“ nennt statt zu schätzen.
+
+![Kodiervergleich: Hauptdiagnose getauscht, SYN-E31 wird SYN-F32, −3.600 €](docs/screenshots/22-kodiervergleich.png)
+
+| Aktensichtung (3.000 Dokumente) | Stellungnahme mit offenen Angaben |
+|---|---|
+| ![Akte nach Fragen geordnet, ein Dokumentpaar fast gleich](docs/screenshots/20-aktensichtung.png) | ![Offene Angabe: Beleg aus der Akte fehlt](docs/screenshots/21-stellungnahme.png) |
+
+Ausprobieren: als `gutachterin.a` in der *Unterlagensichtung* den Vorgang DRG-2026-300214 öffnen, Reiter *Stellungnahme*, dort T84.5 streichen. Den ganzen Ablauf in fünf Minuten beschreibt die [Demo-Anleitung](demo/README.md).
 
 ## Arbeiten wie im Fallexplorer
 
@@ -78,6 +92,28 @@ Die Screenshots entstehen bei jedem Build automatisch aus dem laufenden Stack (`
 
 ## Lokal starten
 
+### macOS – Erststart auf einem neuen Rechner
+
+Voraussetzungen: Docker Desktop ist installiert und läuft, Git ist verfügbar (`git --version`) und eine Internetverbindung besteht. Auf dienstlichen Rechnern ist eine Freigabe für die Installation und Ausführung erforderlich. Git fehlt? `xcode-select --install` installiert die Apple Command Line Tools nach Bestätigung im Systemdialog.
+
+Den gesamten folgenden Block einmal in das macOS-Terminal kopieren (kein vorheriger ZIP-Download, kein PowerShell nötig):
+
+```bash
+git clone --depth 1 https://github.com/nfloser/normacase.git "$HOME/Downloads/normacase" && \
+cd "$HOME/Downloads/normacase" && \
+docker compose up --build -d && \
+docker compose wait demo-host && \
+test "$(docker inspect --format '{{.State.ExitCode}}' "$(docker compose ps -aq demo-host)")" = 0 && \
+curl --retry 30 --retry-connrefused --retry-delay 2 --max-time 5 -fsS http://localhost:4200/api/v1/system -o /dev/null && \
+open http://localhost:4200
+```
+
+Der Befehl lädt den aktuellen Stand herunter, startet die Dienste, wartet auf die erfolgreiche Einlieferung der fiktiven Fälle und öffnet die Prüfwerkstatt. Der erste Build dauert einige Minuten. Anmeldung: `gutachterin.a` oder `freigabe.c`, Passwort jeweils `demo`. Nur synthetische Daten verwenden.
+
+Der Download überschreibt keinen vorhandenen Ordner. Falls `~/Downloads/normacase` bereits existiert und die eigene NormaCase-Kopie enthält, dort erneut starten (ohne erneuten Download): `cd ~/Downloads/normacase && docker compose up --build -d && docker compose wait demo-host && open http://localhost:4200`. Beenden: `cd ~/Downloads/normacase && docker compose down`. Der Datenbankstand bleibt erhalten.
+
+### Aus einem bereits heruntergeladenen Repository starten
+
 Voraussetzung ist Docker (unter Windows Docker Desktop). Dann reicht ein Befehl:
 
 | System | Befehl |
@@ -85,7 +121,7 @@ Voraussetzung ist Docker (unter Windows Docker Desktop). Dann reicht ein Befehl:
 | Windows | Doppelklick auf `demo.cmd` oder in PowerShell `.\demo.ps1` |
 | macOS, Linux | `pwsh ./demo.ps1` oder `docker compose up --build` |
 
-Das Skript startet Docker Desktop bei Bedarf, baut und startet PostgreSQL, Keycloak, Backend, Oberfläche und eine Fachsystem-Attrappe, wartet, bis die 132 Demo-Vorgänge eingeliefert sind, und öffnet die Prüfwerkstatt unter <http://localhost:4200>. Der erste Start dauert einige Minuten.
+Das Skript startet Docker Desktop bei Bedarf, baut und startet PostgreSQL, Keycloak, Backend, Oberfläche und eine Fachsystem-Attrappe, wartet, bis die 135 Demo-Vorgänge eingeliefert sind, und öffnet die Prüfwerkstatt unter <http://localhost:4200>. Der erste Start dauert einige Minuten.
 
 | Aufruf | Wirkung |
 |---|---|

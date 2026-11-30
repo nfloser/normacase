@@ -1,0 +1,147 @@
+@if (failed()) {
+  <p class="notice-box" role="alert">{{ t.failed }}</p>
+} @else if (dossier(); as d) {
+  <div class="dossier">
+    @if (d.profile; as p) {
+      <p class="dossier-profile"><strong>{{ t.profile }}:</strong> {{ p.label }}
+        @if (p.reviewState !== 'APPROVED') { <span class="muted"> · {{ t.profileReview }}</span> }
+      </p>
+    }
+    @if (d.order; as o) {
+      @if (o.periodFrom || o.periodTo) {
+        <p class="dossier-period"><strong>{{ t.period }}:</strong> {{ date(o.periodFrom) }} – {{ date(o.periodTo) }}</p>
+      }
+      @if (o.questions.length) {
+        <section class="block dossier-questions" [attr.aria-label]="t.questions">
+          <h3>{{ t.questions }}</h3>
+          @for (q of o.questions; track q.id) {
+            <article class="dossier-question">
+              <div class="dossier-question-head"><span class="chip">{{ topicText(q.topic) }}</span><span class="mono muted">Nr. {{ q.id }}</span></div>
+              <p>{{ q.text }}</p>
+              @if (q.documentClasses.length) {
+                <p class="small"><strong>{{ t.firstLook }}:</strong>
+                  @for (c of q.documentClasses; track c; let last = $last) { {{ classText(c) }}@if (!last) {, } }
+                </p>
+                @if (q.missingClasses.length) {
+                  <p class="small dossier-missing"><strong>{{ t.missingInFile }}:</strong>
+                    @for (c of q.missingClasses; track c; let last = $last) { {{ classText(c) }}@if (!last) {, } }
+                  </p>
+                } @else {
+                  <p class="small muted">{{ t.allPresent }}</p>
+                }
+              }
+            </article>
+          }
+        </section>
+      }
+      @if (o.requestedDocuments.length) {
+        <section class="block">
+          <h3>{{ t.requested }}</h3>
+          <table class="data-table dossier-requests">
+            <thead><tr><th>{{ t.documents }}</th><th>{{ t.requestedOn }}</th><th>{{ t.dueOn }}</th><th>{{ t.receivedOn }}</th><th></th></tr></thead>
+            <tbody>
+              @for (r of o.requestedDocuments; track r.documentClass) {
+                <tr [attr.data-state]="r.state">
+                  <td>{{ classText(r.documentClass) }} <span class="mono muted">{{ r.documentClass }}</span></td>
+                  <td>{{ date(r.requestedOn) }}</td>
+                  <td>{{ date(r.dueOn) }}</td>
+                  <td>
+                    @if (r.documentId) { <button type="button" class="link" (click)="show(r.documentId)">{{ date(r.receivedOn) }}</button> }
+                    @else { – }
+                  </td>
+                  <td><span class="status-pill" [attr.data-request]="r.state">{{ requestState(r.state) }}</span></td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </section>
+      }
+    } @else {
+      <p class="muted">{{ t.noOrder }}</p>
+    }
+
+    <form class="dossier-search" role="search" (submit)="runSearch($event)">
+      <input type="search" class="dossier-search-input" [placeholder]="t.search" [attr.aria-label]="t.search" maxlength="200"
+        [value]="query()" (input)="query.set($any($event.target).value)">
+      <button type="submit" class="button">{{ t.searchButton }}</button>
+      @if (search().state !== 'idle') { <button type="button" class="button ghost" (click)="closeSearch()">{{ t.searchReset }}</button> }
+    </form>
+    @switch (search().state) {
+      @case ('loading') { <p class="muted small" role="status">{{ t.searching }}</p> }
+      @case ('failed') { <p class="notice-box" role="alert">{{ t.searchFailed }}</p> }
+      @case ('short') { <p class="muted small" role="status">{{ t.searchTooShort }}</p> }
+    }
+    @if (search(); as s) {
+      @if (s.state === 'ready') {
+        <section class="block dossier-hits" [attr.aria-label]="t.hits">
+          <h3>{{ t.hits }} <span class="count">{{ s.value.hits.length }}</span></h3>
+          <p class="small muted" role="status">{{ t.hitSummary(s.value.matchedDocuments, s.value.searchableDocuments, total()) }}@if (s.value.hits.length >= 50) { · {{ t.hitsLimited }} }</p>
+          @if (hits().length) {
+            <ul class="dossier-list">
+              @for (h of hits(); track h.documentId + '-' + h.page) {
+                <li [class.read]="read().has(h.documentId)">
+                  <button type="button" class="dossier-item dossier-hit" (click)="show(h.documentId, h.page)">
+                    <span class="dossier-item-title">{{ h.title }}</span>
+                    <span class="dossier-item-meta">
+                      @if (h.classLabel) { <span>{{ h.classLabel }}</span> }
+                      <span>{{ format(t.page, h.page) }}</span>
+                    </span>
+                    <span class="dossier-snippet">@for (p of h.parts; track $index) {@if (p.mark) {<mark>{{ p.text }}</mark>} @else {<span>{{ p.text }}</span>}}</span>
+                  </button>
+                </li>
+              }
+            </ul>
+          } @else {
+            <p class="muted small">{{ t.noHits }}</p>
+          }
+        </section>
+      }
+    }
+
+    <section class="block dossier-documents">
+      <div class="dossier-toolbar">
+        <h3>{{ t.documents }} <span class="count">{{ total() }}</span>
+          @if (d.similarCount) { <span class="chip subtle dossier-similar">{{ format(t.similarCount, d.similarCount) }}</span> }</h3>
+        <input type="search" class="dossier-filter" [placeholder]="t.filter" [attr.aria-label]="t.filter"
+          [value]="filter()" (input)="filter.set($any($event.target).value)">
+      </div>
+      @for (level of levels; track level) {
+        @let rows = groups()[level];
+        @if (d.counts[level]) {
+          <div class="dossier-group" [attr.data-level]="level">
+            <button type="button" class="dossier-group-head" [attr.aria-expanded]="isOpen(level)" (click)="toggle(level)">
+              <span aria-hidden="true">{{ isOpen(level) ? '▾' : '▸' }}</span>
+              {{ t.levels[level] }} <span class="count">{{ rows.length }}</span>
+            </button>
+            @if (isOpen(level)) {
+              @if (rows.length) {
+                <ul class="dossier-list">
+                  @for (r of visible(level); track r.entry.documentId) {
+                    <li [class.read]="read().has(r.entry.documentId)">
+                      <button type="button" class="dossier-item" (click)="show(r.entry.documentId)">
+                        <span class="dossier-item-title">{{ r.title }}</span>
+                        <span class="dossier-item-meta">
+                          @if (r.classLabel) { <span>{{ r.classLabel }}</span> }
+                          <span>{{ date(r.doc?.issuedOn) }}</span>
+                          @if (read().has(r.entry.documentId)) { <span class="chip subtle">{{ t.read }}</span> }
+                        </span>
+                        @if (r.reasons) { <span class="dossier-item-reason">{{ r.reasons }}</span> }
+                      </button>
+                    </li>
+                  }
+                </ul>
+                @if (more(level) > 0) {
+                  <button type="button" class="button ghost small" (click)="showMore(level)">{{ format(t.showMore, more(level)) }}</button>
+                }
+              } @else {
+                <p class="muted small">{{ filter() ? t.noMatch : t.empty }}</p>
+              }
+            }
+          </div>
+        }
+      }
+    </section>
+  </div>
+} @else {
+  <p class="muted" role="status">{{ t.loading }}</p>
+}

@@ -67,7 +67,9 @@
 
 <div class="workbench-grid">
   <nav class="explorer" [attr.aria-label]="t.navLabel">
-    <button type="button" class="nav-item all" [attr.aria-current]="queue() === 'all' ? 'true' : null" (click)="openQueue('all')">
+    <button type="button" class="nav-item overview" [attr.aria-current]="extras() === 'uebersicht' ? 'true' : null" (click)="openExtras('uebersicht')">
+      <span class="nav-icon" aria-hidden="true">▦</span><span class="nav-label">{{ t.overview.nav }}</span></button>
+    <button type="button" class="nav-item all" [attr.aria-current]="!extras() && queue() === 'all' ? 'true' : null" (click)="openQueue('all')">
       <span class="nav-icon" aria-hidden="true">☰</span><span class="nav-label">{{ t.wb.allCases }}</span><span class="nav-count">{{ count('all') }}</span></button>
     <h2 class="nav-heading">{{ t.queuesHeading }}</h2>
     @for (q of queueIds; track q) {
@@ -120,10 +122,11 @@
           <button type="button" class="button ghost" (click)="closeExtras()">← {{ t.extras.back }}</button>
           <h2 id="tool-title" tabindex="-1">{{ t.extras.views[v] }}</h2>
         </header>
-        @if (!isAssessor() && v !== 'massenfaelle') { <p class="banner">{{ t.extras.needsAssessor }}</p> }
+        @if (!isAssessor() && v !== 'massenfaelle' && v !== 'uebersicht') { <p class="banner">{{ t.extras.needsAssessor }}</p> }
         @switch (v) {
           @case ('pruefwerkstatt') { <nc-pack-workbench [releases]="releaseList()" [canAssess]="isAssessor()" [request]="extrasRequest()" /> }
           @case ('referenzfaelle') { <nc-reference-examples [releases]="releaseList()" [canAssess]="isAssessor()" (openExample)="openExtras('pruefwerkstatt', $event)" /> }
+          @case ('uebersicht') { <nc-area-overview [areas]="areas()" (openArea)="openArea($event)" /> }
           @case ('massenfaelle') { <nc-volume-overview [processes]="allProcesses()" (showInList)="showPlatformCases()" /> }
           @case ('nachweise') { <nc-evidence-search [initial]="evidenceRequest()" /> }
         }

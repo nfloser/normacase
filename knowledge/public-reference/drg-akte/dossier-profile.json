@@ -1,0 +1,70 @@
+{
+  "formatVersion": 1,
+  "profileId": "public-reference.drg-akte",
+  "releaseId": "drg-akte-2026.1",
+  "label": "Krankenhausabrechnungsprüfung (DRG)",
+  "validationLevel": "PUBLIC_REFERENCE",
+  "reviewState": "NEEDS_DOMAIN_REVIEW",
+  "sources": [
+    {
+      "id": "DVMD-KDL-2019",
+      "authority": "DVMD e. V.",
+      "title": "Klinische Dokumentenklassen-Liste (KDL), Konsolidierte Dokumentenliste Version 2019",
+      "version": "2019.1.0",
+      "sourceLocation": "http://dvmd.de/fhir/CodeSystem/kdl",
+      "retrievedAt": "2026-11-28"
+    },
+    {
+      "id": "NC-DRG-AKTE-ENTWURF-1",
+      "authority": "NormaCase",
+      "title": "Entwurf: Dokumentklassen, die je Prüfgegenstand zuerst gesichtet werden",
+      "version": "1",
+      "sourceLocation": "repository:knowledge/public-reference/drg-akte/README.de.md",
+      "retrievedAt": "2026-11-28"
+    }
+  ],
+  "documentClasses": [
+    { "code": "AD010103", "label": "Entlassungsbericht intern", "sourceId": "DVMD-KDL-2019" },
+    { "code": "AD010104", "label": "Entlassungsbericht extern", "sourceId": "DVMD-KDL-2019" },
+    { "code": "AD010106", "label": "Verlegungsbericht intern", "sourceId": "DVMD-KDL-2019" },
+    { "code": "AD020208", "label": "Befunde extern", "sourceId": "DVMD-KDL-2019" },
+    { "code": "AU010101", "label": "Anamnesebogen", "sourceId": "DVMD-KDL-2019" },
+    { "code": "AU010103", "label": "Aufnahmebogen", "sourceId": "DVMD-KDL-2019" },
+    { "code": "AU050101", "label": "Verordnung von Krankenhausbehandlung", "sourceId": "DVMD-KDL-2019" },
+    { "code": "AU190101", "label": "Einsatzprotokoll", "sourceId": "DVMD-KDL-2019" },
+    { "code": "AU190102", "label": "Notaufnahmebericht", "sourceId": "DVMD-KDL-2019" },
+    { "code": "DG020110", "label": "Röntgenbefund", "sourceId": "DVMD-KDL-2019" },
+    { "code": "DG020111", "label": "Sonographiebefund", "sourceId": "DVMD-KDL-2019" },
+    { "code": "LB120102", "label": "Laborbefund extern", "sourceId": "DVMD-KDL-2019" },
+    { "code": "LB120103", "label": "Laborbefund intern", "sourceId": "DVMD-KDL-2019" },
+    { "code": "OP150103", "label": "OP-Bericht", "sourceId": "DVMD-KDL-2019" },
+    { "code": "VL160105", "label": "Pflegebericht", "sourceId": "DVMD-KDL-2019" },
+    { "code": "VL160106", "label": "Pflegekurve", "sourceId": "DVMD-KDL-2019" }
+  ],
+  "topics": [
+    {
+      "id": "PRIMAERE_FEHLBELEGUNG",
+      "label": "Primäre Fehlbelegung",
+      "sourceId": "NC-DRG-AKTE-ENTWURF-1",
+      "documentClasses": ["AU050101", "AU190101", "AU190102", "AU010103", "AU010101", "AD010103"]
+    },
+    {
+      "id": "SEKUNDAERE_FEHLBELEGUNG",
+      "label": "Sekundäre Fehlbelegung",
+      "sourceId": "NC-DRG-AKTE-ENTWURF-1",
+      "documentClasses": ["VL160106", "VL160105", "AD010106", "AD010103"]
+    },
+    {
+      "id": "KODIERPRUEFUNG",
+      "label": "Kodierprüfung",
+      "sourceId": "NC-DRG-AKTE-ENTWURF-1",
+      "coding": true,
+      "documentClasses": ["AD010103", "OP150103", "DG020110", "DG020111", "LB120103", "LB120102"]
+    }
+  ],
+  "findings": [
+    { "id": "BESTAETIGT", "label": "Angaben des Krankenhauses bestätigt", "sourceId": "NC-DRG-AKTE-ENTWURF-1", "requiresEvidence": true, "onlyWhenDocumentsMissing": false, "agreesWithHospital": true },
+    { "id": "NICHT_BESTAETIGT", "label": "Angaben des Krankenhauses nicht bestätigt", "sourceId": "NC-DRG-AKTE-ENTWURF-1", "requiresEvidence": true, "onlyWhenDocumentsMissing": false },
+    { "id": "NICHT_BEURTEILBAR", "label": "Nicht beurteilbar, Unterlagen fehlen", "sourceId": "NC-DRG-AKTE-ENTWURF-1", "requiresEvidence": false, "onlyWhenDocumentsMissing": true }
+  ]
+}
