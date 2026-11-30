@@ -6,8 +6,9 @@ import { DecisionTrace, OutputLabel, SourceRef } from '../shared/decision-trace'
 import { ExactNumber, germanDecimal, isObject } from '../shared/json';
 import { Presentation, ProcessDetail, ReleaseSummary } from './api';
 import { DocumentReader, MissingProof, ReaderTarget } from './document-reader';
+import { DossierView } from './dossier';
 
-type Tab = 'review' | 'documents' | 'history' | 'evidence';
+type Tab = 'dossier' | 'review' | 'documents' | 'history' | 'evidence';
 export type CaseAction =
   | { kind: 'confirm' }
   | { kind: 'approve' }
@@ -21,7 +22,7 @@ interface FormEvidence { id: string; label: string; value: string }
 /** Fallakte: Ergebnis, Begründung, Angaben, Dokumente, Verlauf und Nachweis eines Vorgangs. */
 @Component({
   selector: 'nc-case-file',
-  imports: [DecisionTrace, DocumentReader, NgTemplateOutlet],
+  imports: [DecisionTrace, DocumentReader, DossierView, NgTemplateOutlet],
   templateUrl: './case-file.html',
   host: { class: 'case-detail-host', '(document:keydown.escape)': 'closeDialogs()' },
 })
@@ -37,7 +38,14 @@ export class CaseFile {
 
   protected readonly t = de.caseFile;
   protected readonly de = de;
-  protected readonly tabs: Tab[] = ['review', 'documents', 'history', 'evidence'];
+  /** Aktensichtung nur, wenn es Dokumente gibt; bei der Unterlagensichtung steht sie vorn. */
+  protected readonly tabs = computed<Tab[]>(() => {
+    const d = this.detail();
+    if (!d.documents.length) return ['review', 'documents', 'history', 'evidence'];
+    return d.state === 'DOCUMENT_REVIEW'
+      ? ['dossier', 'documents', 'review', 'history', 'evidence']
+      : ['review', 'dossier', 'documents', 'history', 'evidence'];
+  });
   protected readonly tab = signal<Tab>('review');
   protected readonly rejecting = signal(false);
   protected readonly rejectReason = signal('CRITERIA_UNCLEAR');
@@ -96,14 +104,14 @@ export class CaseFile {
   private lastProcess: string | null = null;
 
   constructor() {
-    // Beim Wechsel des Vorgangs: Unterlagensichtung beginnt bei den Dokumenten, alles andere bei der Prüfung.
+    // Beim Wechsel des Vorgangs: Unterlagensichtung beginnt bei der Aktensichtung, alles andere bei der Prüfung.
     effect(() => {
       const d = this.detail();
       untracked(() => {
         if (d.processId === this.lastProcess) return;
         this.lastProcess = d.processId;
         this.readerTarget.set(null);
-        this.tab.set(d.state === 'DOCUMENT_REVIEW' && d.documents.length ? 'documents' : 'review');
+        this.tab.set(d.state === 'DOCUMENT_REVIEW' && d.documents.length ? 'dossier' : 'review');
       });
     });
   }
@@ -137,17 +145,24 @@ export class CaseFile {
     this.readerTarget.set({ documentId: ref.documentId, page: ref.page, seq: (this.readerTarget()?.seq ?? 0) + 1 });
   }
 
+  /** Aus der Aktensichtung: Dokument im Leser öffnen. */
+  protected openFromDossier(documentId: string): void {
+    this.tab.set('documents');
+    this.readerTarget.set({ documentId, page: 1, seq: (this.readerTarget()?.seq ?? 0) + 1 });
+  }
+
   protected select(tab: Tab): void {
     this.readerTarget.set(null);
     this.tab.set(tab);
   }
 
   protected tabKeys(event: KeyboardEvent): void {
-    const index = this.tabs.indexOf(this.tab());
+    const tabs = this.tabs();
+    const index = tabs.indexOf(this.tab());
     const next = event.key === 'ArrowRight' ? index + 1 : event.key === 'ArrowLeft' ? index - 1 : null;
     if (next === null) return;
     event.preventDefault();
-    const tab = this.tabs[(next + this.tabs.length) % this.tabs.length];
+    const tab = tabs[(next + tabs.length) % tabs.length];
     this.select(tab);
     document.getElementById('tab-' + tab)?.focus();
   }

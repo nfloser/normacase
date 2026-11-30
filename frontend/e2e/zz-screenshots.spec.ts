@@ -220,3 +220,13 @@ test('Screenshots der Prüfwerkstatt', async ({ page }) => {
   await page.locator('.case-table tbody tr').first().click();
   await shot(page, 'erledigt');
 });
+
+test('Screenshots der Aktensichtung', async ({ page }) => {
+  await login(page, 'gutachterin.a');
+  let file = await open(page, /Unterlagensichtung/, 'DRG-2026-300417');
+  await expect(file.locator('.dossier-group').first()).toBeVisible();
+  await shot(page, 'aktensichtung-grosse-akte');
+  file = await open(page, /Unterlagensichtung/, 'DRG-2026-300101');
+  await expect(file.locator('.dossier-requests')).toBeVisible();
+  await shot(page, 'aktensichtung-angeforderte-unterlagen');
+});

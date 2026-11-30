@@ -7,6 +7,8 @@
 - Nachlieferung von Unterlagen zu einem offenen Vorgang; bis 5.000 Dokumente je Vorgang
 - `GET /api/v1/processes/{id}/dossier`: Akte nach Bezug zur Frage geordnet, mit Grund je Dokument, exakten Dubletten und dem Stand angeforderter Unterlagen (eingegangen, verspätet, fehlt)
 - Aktenprofil Krankenhausabrechnungsprüfung (DRG) als öffentliche Referenz, fachlich nicht freigegeben
+- Reiter „Aktensichtung“ in der Fallakte: Fragen, fehlende Dokumentklassen, angeforderte Unterlagen mit Frist, Gruppen mit Grund je Dokument, Filter; Unterlagensichtung beginnt dort
+- Drei DRG-Vorführfälle, darunter eine große Akte mit 3.000 Dokumenten in 30 Lieferungen
 
 ## 1.0.0 – 2026-11-24
 

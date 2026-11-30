@@ -219,3 +219,30 @@ test('Extras: Prüfwerkstatt mit Beispiel und Referenzfälle mit Abgleich', asyn
   await expect(page.locator('.case-table')).toBeVisible();
   await logout(page);
 });
+
+test('Aktensichtung: große Akte nach der Frage geordnet', async ({ page }) => {
+  await login(page, 'gutachterin.a');
+  await page.getByRole('button', { name: /Unterlagensichtung/ }).click();
+  await page.locator('.case-table tbody tr').filter({ hasText: 'DRG-2026-300417' }).click();
+  const file = page.getByRole('region', { name: 'Fallakte' });
+  await expect(file.getByRole('tab', { name: /Aktensichtung/ })).toHaveAttribute('aria-selected', 'true');
+  await expect(file.locator('.dossier-profile')).toContainText('fachlich nicht freigegeben');
+  await expect(file.locator('.dossier-question')).toHaveCount(2);
+  await expect(file.locator('.dossier-toolbar .count')).toHaveText('3000');
+  const first = file.locator('.dossier-group').first();
+  await expect(first).toHaveAttribute('data-level', 'QUESTION');
+  await expect(first.locator('.dossier-item').first()).toContainText('Frage');
+  await expect(file.locator('.dossier-group[data-level=DUPLICATE] .dossier-group-head')).toContainText('250');
+
+  // Filter über Titel und Klasse, dann Dokument im Leser öffnen.
+  await file.locator('.dossier-filter').fill('Entlassungsbericht');
+  await file.locator('.dossier-item').first().click();
+  await expect(file.getByRole('tab', { name: /Dokumente/ })).toHaveAttribute('aria-selected', 'true');
+  await expect(file.locator('.file-item[aria-pressed=true]')).toContainText('Entlassungsbericht');
+
+  // Erstauftrag: Entlassungsbericht nach Frist nachgeliefert, Notaufnahmebericht fehlt.
+  await page.locator('.case-table tbody tr').filter({ hasText: 'DRG-2026-300101' }).click();
+  await expect(file.locator('.dossier-requests')).toContainText('Nach Frist eingegangen');
+  await expect(file.locator('.dossier-requests')).toContainText('Fehlt');
+  await logout(page);
+});
