@@ -374,6 +374,8 @@ export const de = {
     remove: 'Streichen',
     add: 'Hinzufügen',
     undo: 'Rückgängig',
+    promote: 'Als Hauptdiagnose',
+    swapped: 'getauscht',
     apply: 'Übernehmen',
     cancel: 'Abbrechen',
     codeFor: { MAIN_DIAGNOSIS: 'ICD-10-GM, z. B. I50.13', SECONDARY_DIAGNOSIS: 'ICD-10-GM, z. B. E86', PROCEDURE: 'OPS, z. B. 8-930' } as Record<string, string>,

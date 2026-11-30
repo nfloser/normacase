@@ -114,18 +114,55 @@ export class CodingView {
     const e = this.editing();
     const code = normalize(this.draft());
     if (!e || !code) return;
+    if (e.target === 'MAIN_DIAGNOSIS' && e.fromCode && this.isUnchangedSecondary(code)) {
+      this.save([...this.changes(), ...swap(e.fromCode, code)]);
+      return;
+    }
     const change: CodingChange = e.fromCode
       ? { kind: 'REPLACE', target: e.target, fromCode: e.fromCode, toCode: code }
       : { kind: 'ADD', target: e.target, fromCode: null, toCode: code };
     this.save([...this.changes(), change]);
   }
 
+  /** Nebendiagnose wird Hauptdiagnose und umgekehrt; beide Ersetzungen in einem Schritt. */
+  protected promote(code: string): void {
+    const c = this.coding();
+    if (!c) return;
+    this.save([...this.changes(), ...swap(c.hospital.mainDiagnosis, code)]);
+  }
+
+  /** Tausch nur, solange weder Hauptdiagnose noch diese Nebendiagnose schon geändert sind. */
+  protected canPromote(code: string): boolean {
+    const c = this.coding();
+    return !!c && this.isUnchangedSecondary(code) && !c.changes.some((ch) => ch.target === 'MAIN_DIAGNOSIS');
+  }
+
+  private isUnchangedSecondary(code: string): boolean {
+    const c = this.coding();
+    return !!c && c.hospital.secondaryDiagnoses.includes(code)
+      && !c.changes.some((ch) => ch.target === 'SECONDARY_DIAGNOSIS' && ch.fromCode === code);
+  }
+
   protected remove(target: CodingTarget, fromCode: string): void {
     this.save([...this.changes(), { kind: 'REMOVE', target, fromCode, toCode: null }]);
   }
 
+  /** Ein Tausch besteht aus zwei Ersetzungen; Rückgängig an einer Zeile nimmt beide zurück. */
   protected undo(change: CodingChange): void {
-    this.save(this.changes().filter((c) => c !== change));
+    const partner = this.swapPartner(change);
+    this.save(this.changes().filter((c) => c !== change && c !== partner));
+  }
+
+  private swapPartner(change: CodingChange): CodingChange | undefined {
+    if (change.kind !== 'REPLACE') return undefined;
+    const other = change.target === 'MAIN_DIAGNOSIS' ? 'SECONDARY_DIAGNOSIS' : change.target === 'SECONDARY_DIAGNOSIS' ? 'MAIN_DIAGNOSIS' : null;
+    return other ? this.changes().find((c) => c.kind === 'REPLACE' && c.target === other
+      && c.fromCode === change.toCode && c.toCode === change.fromCode) : undefined;
+  }
+
+  /** Teil eines Tauschs? Dann zeigt die Tabelle „getauscht“ statt „ersetzt“. */
+  protected swapped(change: CodingChange | null): boolean {
+    return !!change && !!this.swapPartner(change);
   }
 
   protected cancel(): void {
@@ -175,6 +212,13 @@ export class CodingView {
   protected grouped(g: Grouping): boolean {
     return g.status === 'GROUPED';
   }
+}
+
+function swap(main: string, secondary: string): CodingChange[] {
+  return [
+    { kind: 'REPLACE', target: 'MAIN_DIAGNOSIS', fromCode: main, toCode: secondary },
+    { kind: 'REPLACE', target: 'SECONDARY_DIAGNOSIS', fromCode: secondary, toCode: main },
+  ];
 }
 
 function normalize(code: string): string {

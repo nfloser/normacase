@@ -46,7 +46,7 @@
                   </form>
                 } @else {
                   <span class="mono" [class.coding-removed]="r.change?.kind === 'REMOVE'">{{ r.assessor ?? r.hospital }}</span>
-                  @if (r.change) { <span class="coding-tag" [attr.data-kind]="r.change.kind">{{ t.kinds[r.change.kind] }}</span> }
+                  @if (r.change) { <span class="coding-tag" [attr.data-kind]="r.change.kind">{{ swapped(r.change) ? t.swapped : t.kinds[r.change.kind] }}</span> }
                 }
               </td>
               <td class="coding-actions">
@@ -56,6 +56,9 @@
                   } @else if (r.hospital) {
                     <button type="button" class="link" [disabled]="busy()" (click)="startReplace(target, r.hospital)">{{ t.replace }}</button>
                     @if (target !== 'MAIN_DIAGNOSIS') { <button type="button" class="link" [disabled]="busy()" (click)="remove(target, r.hospital)">{{ t.remove }}</button> }
+                    @if (target === 'SECONDARY_DIAGNOSIS' && canPromote(r.hospital)) {
+                      <button type="button" class="link" [disabled]="busy()" (click)="promote(r.hospital)">{{ t.promote }}</button>
+                    }
                   }
                 }
               </td>

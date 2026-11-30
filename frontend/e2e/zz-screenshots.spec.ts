@@ -237,3 +237,18 @@ test('Screenshots der Aktensichtung', async ({ page }) => {
   await expect(file.locator('.statement-status')).toContainText('Beleg aus der Akte fehlt');
   await shot(page, 'stellungnahme-offene-angaben');
 });
+
+test('Screenshots des Kodiervergleichs', async ({ page }) => {
+  await login(page, 'gutachterin.a');
+  const file = await open(page, /Unterlagensichtung/, 'DRG-2026-300417');
+  await file.getByRole('tab', { name: /Stellungnahme/ }).click();
+  const coding = file.locator('.coding');
+  await expect(coding.locator('.coding-side[data-side=hospital]')).toContainText('SYN-E31');
+  // Herzinsuffizienz statt Pneumonie als Hauptdiagnose: ein Handgriff, beide Ersetzungen.
+  await coding.locator('tbody[data-target=SECONDARY_DIAGNOSIS] tr').filter({ hasText: 'I50.13' })
+    .getByRole('button', { name: 'Als Hauptdiagnose' }).click();
+  await expect(coding.locator('.coding-side[data-side=assessor]')).toContainText('SYN-F32');
+  await expect(coding.locator('.coding-tag')).toHaveText(['getauscht', 'getauscht']);
+  await expect(coding.locator('.coding-delta')).toContainText('−3.600,00 €');
+  await shot(page, 'kodiervergleich');
+});
