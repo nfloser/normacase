@@ -296,15 +296,22 @@ test('Stellungnahme: offene Angaben laufend sehen, Beleg aus dem Leser, abschlie
   await expect(coding.locator('.coding-side[data-side=assessor]')).toContainText('SYN-I12');
   await expect(coding.locator('.coding-delta')).toContainText('−1.880,00 €');
   await expect(coding.locator('tr[data-kind=REMOVE]')).toContainText('gestrichen');
-  // Ersetzen ist etwas anderes als Hinzufügen: unbekannte Kombination, keine Schätzung.
+  // Prüfumfang vorab: Frage 01 beauftragt Haupt- und Nebendiagnosen, Prozeduren nicht.
+  await expect(coding.locator('tbody[data-target=SECONDARY_DIAGNOSIS] .coding-scope')).toHaveText('Frage 01');
+  await expect(coding.locator('tbody[data-target=PROCEDURE] .coding-scope')).toHaveText('nicht beauftragt');
+  // Ersetzen ist etwas anderes als Hinzufügen: unbekannte Kombination, keine Schätzung. Vorher fragt NormaCase nach.
   await coding.locator('tbody[data-target=PROCEDURE]').getByRole('button', { name: /Hinzufügen/ }).click();
+  await expect(coding.locator('.coding-ask')).toContainText('Zu Prozeduren liegt keine Frage vor');
+  await coding.getByRole('button', { name: 'Trotzdem ändern' }).click();
   await coding.locator('#coding-procedure-new').fill('8-930');
   await coding.getByRole('button', { name: 'Übernehmen' }).click();
   await expect(coding.locator('.coding-side[data-side=assessor]')).toContainText('Nicht gruppierbar');
   await expect(status).toContainText('Kodierung des MD ist nicht gruppierbar');
+  await expect(status).toContainText('Geändert, obwohl keine Frage danach fragt: Prozeduren');
   await coding.locator('tbody[data-target=PROCEDURE] tr[data-kind=ADD]').getByRole('button', { name: 'Rückgängig: Änderung an 8-930' }).click();
   await expect(coding.locator('.coding-side[data-side=assessor]')).toContainText('SYN-I12');
   await expect(status).not.toContainText('nicht gruppierbar');
+  await expect(status).not.toContainText('keine Frage danach');
 
   const q1 = file.locator('.statement-question[data-question="01"]');
   await q1.getByLabel('Angaben des Krankenhauses nicht bestätigt').check();
