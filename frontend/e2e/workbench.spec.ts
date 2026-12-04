@@ -191,6 +191,33 @@ test('Meine Ablage: Ordner, Kontextmenü, Lesezeichen und Notiz', async ({ page 
   await logout(page);
 });
 
+test('Abfragen: auf dem Server speichern und mit der Rolle Gutachter teilen', async ({ page }) => {
+  await login(page, 'gutachterin.a');
+  await page.getByRole('button', { name: /Unterlagensichtung/ }).first().click();
+  await page.getByRole('button', { name: 'Als Abfrage speichern', exact: true }).click();
+  await page.locator('#query-name').fill('Unterlagen fürs Team');
+  await page.locator('#query-share').selectOption('gutachter');
+  await page.getByRole('button', { name: 'Speichern', exact: true }).click();
+  const own = page.locator('.nav-query').filter({ hasText: 'Unterlagen fürs Team' });
+  await expect(own).toContainText('geteilt');
+  // Nach dem Neuladen kommt die Abfrage vom Server, nicht aus dem Browser.
+  await page.reload();
+  await expect(page.locator('.nav-query').filter({ hasText: 'Unterlagen fürs Team' })).toBeVisible();
+  await logout(page);
+
+  await login(page, 'gutachter.b');
+  const shared = page.locator('.nav-query-shared').filter({ hasText: 'Unterlagen fürs Team' });
+  await expect(shared).toContainText('gutachterin.a');
+  await shared.click();
+  await expect(page.locator('.case-table')).toHaveAttribute('aria-label', 'Unterlagensichtung');
+  await logout(page);
+
+  await login(page, 'gutachterin.a');
+  await page.locator('.nav-query').filter({ hasText: 'Unterlagen fürs Team' }).getByRole('button', { name: /löschen/ }).click();
+  await expect(page.locator('.nav-query').filter({ hasText: 'Unterlagen fürs Team' })).toHaveCount(0);
+  await logout(page);
+});
+
 test('Extras: Prüfwerkstatt mit Beispiel und Referenzfälle mit Abgleich', async ({ page }) => {
   await login(page, 'gutachterin.a');
   const extras = async (name: string) => {

@@ -160,16 +160,22 @@ export function sanitize(v: unknown): ViewSettings {
     showNav: o['showNav'] !== false,
     includePlatform: o['includePlatform'] === true,
     sort: sort(o['sort']),
-    queries: queries
-      .filter((q): q is Record<string, unknown> => !!q && typeof q === 'object' && typeof q['name'] === 'string' && typeof q['queue'] === 'string')
-      .slice(0, 20)
-      .map((q) => ({
-        name: String(q['name']).slice(0, 60),
-        queue: String(q['queue']),
-        columns: columns(q['columns']),
-        filters: storableFilters(q['filters']),
-        clauses: storableClauses(q['clauses']),
-        sort: sort(q['sort']),
-      })),
+    queries: queries.map((q) => savedQuery(q)).filter((q): q is SavedQuery => q !== null).slice(0, 20),
+  };
+}
+
+/** Eine gespeicherte Abfrage aus Browser oder Server; unbekannte Felder und Namensfilter fallen weg. */
+export function savedQuery(v: unknown, name?: string): SavedQuery | null {
+  if (!v || typeof v !== 'object') return null;
+  const q = v as Record<string, unknown>;
+  const label = name ?? q['name'];
+  if (typeof label !== 'string' || typeof q['queue'] !== 'string') return null;
+  return {
+    name: label.slice(0, 60),
+    queue: String(q['queue']),
+    columns: columns(q['columns']),
+    filters: storableFilters(q['filters']),
+    clauses: storableClauses(q['clauses']),
+    sort: sort(q['sort']),
   };
 }

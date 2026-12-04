@@ -2,6 +2,11 @@
 
 ## Unveröffentlicht
 
+**Abfragen auf dem Server und im Team**
+- Gespeicherte Abfragen liegen im Konto statt im Browser (`/api/v1/queries`), bis 50 je Konto
+- Lesend teilen mit einer eigenen Rolle (Gutachter, Freigabe); ändern und löschen nur durch die anlegende Person; links „Geteilte Abfragen“ mit Besitzer
+- Filter und Bedingungen auf Namen lehnt der Server ab; Abfragen aus dem Browser werden beim ersten Laden übernommen
+
 **Abfrage-Editor**
 - Bedingungen wie in Azure DevOps: Feld (alle Spalten und Arbeitsliste), Operator je Feldart, Wert, verknüpft mit Und/Oder, aufeinanderfolgende Zeilen in Klammern gruppierbar
 - Text: enthält, ist, ist nicht (mit Auswahl der vorhandenen Werte); Zahl und Datum: =, <, >, zwischen; Fristen „in den nächsten N Tagen“ nach deutschem Kalendertag

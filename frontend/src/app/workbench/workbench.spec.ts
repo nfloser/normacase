@@ -14,7 +14,7 @@ describe('Workbench', () => {
     workspace = { folders: [], marks: [], queueColors: {} };
   });
 
-  async function render(roles = ['gutachter']) {
+  async function render(roles = ['gutachter'], queries: object = { own: [], shared: [] }) {
     TestBed.configureTestingModule({ imports: [Workbench], providers: [provideHttpClient(), provideHttpClientTesting()] });
     http = TestBed.inject(HttpTestingController);
     const fixture = TestBed.createComponent(Workbench);
@@ -22,6 +22,7 @@ describe('Workbench', () => {
     fixture.detectChanges();
     http.expectOne('/api/v1/knowledge/dossier-profiles')
       .flush([{ id: 'public-reference.drg-akte', releaseId: 'drg-akte-2026.1', label: 'Krankenhausabrechnung (DRG)', validationLevel: 'PUBLIC_REFERENCE', reviewState: 'NEEDS_DOMAIN_REVIEW' }]);
+    http.expectOne('/api/v1/queries').flush(queries);
     http.expectOne('/api/v1/system').flush({ product: 'NormaCase', platformVersion: '0.1.0', retentionMode: 'zero-retention' });
     http.expectOne('/api/v1/knowledge/releases').flush([{ releaseId: 'demo-g-2026.1', fields: [{ id: 'request_complete', type: 'truth', required: true }], evidenceRequirements: ['supporting_document'] }]);
     await fixture.whenStable();
@@ -212,10 +213,12 @@ describe('Workbench', () => {
     expect(el.querySelectorAll('.case-table tbody tr').length).toBe(1);
 
     fixture.componentInstance['saveQuery']('Nicht erfüllt');
+    const saved = http.expectOne((r) => r.method === 'POST' && r.url === '/api/v1/queries');
+    expect(saved.request.body).toMatchObject({ name: 'Nicht erfüllt', sharedWith: null, definition: { queue: 'all', filters: { result: 'Voraussetzungen nicht erfüllt' } } });
+    expect(JSON.stringify(saved.request.body)).not.toContain('andere');
+    saved.flush({ id: 'q1', name: 'Nicht erfüllt', owner: 'gutachterin.a', sharedWith: null, editable: true, updatedAt: '2026-12-04T10:00:00Z', definition: saved.request.body.definition });
+    http.expectOne('/api/v1/queries').flush({ own: [{ id: 'q1', name: 'Nicht erfüllt', owner: 'gutachterin.a', sharedWith: null, editable: true, updatedAt: '2026-12-04T10:00:00Z', definition: saved.request.body.definition }], shared: [] });
     fixture.detectChanges();
-    const stored = JSON.parse(localStorage.getItem('normacase.workbench.view.v2.gutachterin.a')!);
-    expect(stored.queries[0]).toMatchObject({ name: 'Nicht erfüllt', queue: 'all', filters: { result: 'Voraussetzungen nicht erfüllt' } });
-    expect(JSON.stringify(stored)).not.toContain('andere');
     expect(el.querySelector('.explorer')!.textContent).toContain('Nicht erfüllt');
   });
 
@@ -251,10 +254,12 @@ describe('Workbench', () => {
     change('input[aria-label="Wert Zeile 2"]', 'VG-a');
     expect(editor().textContent).toContain('gelten nur in dieser Sitzung');
     fixture.componentInstance['saveQuery']('Nicht erfüllt');
-    fixture.detectChanges();
-    const stored = JSON.parse(localStorage.getItem('normacase.workbench.view.v2.gutachterin.a')!);
+    const saved = http.expectOne((r) => r.method === 'POST' && r.url === '/api/v1/queries');
+    const stored = { queries: [{ name: 'Nicht erfüllt', ...saved.request.body.definition }] };
     expect(stored.queries[0].clauses).toEqual([{ join: 'and', grouped: false, field: 'result', op: 'is', value: 'Voraussetzungen nicht erfüllt', value2: '' }]);
-    expect(JSON.stringify(stored)).not.toContain('VG-a');
+    expect(JSON.stringify(saved.request.body)).not.toContain('VG-a');
+    saved.flush({});
+    http.expectOne('/api/v1/queries').flush({ own: [], shared: [] });
 
     // Zurücksetzen leert auch den Editor; die Abfrage stellt die Bedingung wieder her.
     fixture.componentInstance['clearAllFilters']();
@@ -264,6 +269,42 @@ describe('Workbench', () => {
     await settle(fixture);
     expect(rows()).toBe(1);
     expect(editor()).not.toBeNull();
+  });
+
+  it('übernimmt Browser-Abfragen einmal ins Konto und zeigt geteilte Abfragen anderer', async () => {
+    localStorage.setItem('normacase.workbench.view.v2.gutachterin.a', JSON.stringify({
+      queries: [{ name: 'Alt', queue: 'all', columns: ['number'], filters: { subject: 'Kessler', status: 'Bestätigt' }, sort: { key: 'number', asc: true } }],
+    }));
+    const shared = { id: 's1', name: 'Fristen Team', owner: 'gutachter.b', sharedWith: 'gutachter', editable: false, updatedAt: '2026-12-04T10:00:00Z',
+      definition: { queue: 'all', columns: ['number', 'expires'], filters: {}, clauses: [], sort: { key: 'expires', asc: true } } };
+    const fixture = await render(['gutachter'], { own: [], shared: [shared] });
+    const el = fixture.nativeElement as HTMLElement;
+    const migrate = http.expectOne((r) => r.method === 'POST' && r.url === '/api/v1/queries');
+    expect(migrate.request.body).toMatchObject({ name: 'Alt', sharedWith: null, definition: { filters: { status: 'Bestätigt' } } });
+    expect(JSON.stringify(migrate.request.body)).not.toContain('Kessler');
+    migrate.flush({});
+    http.expectOne('/api/v1/queries').flush({ own: [{ ...shared, id: 'o1', name: 'Alt', owner: 'gutachterin.a', editable: true, sharedWith: null }], shared: [shared] });
+    fixture.detectChanges();
+    expect(JSON.parse(localStorage.getItem('normacase.workbench.view.v2.gutachterin.a')!).queries).toEqual([]);
+    const explorer = el.querySelector('.explorer')!.textContent!;
+    expect(explorer).toContain('Geteilte Abfragen');
+    expect(explorer).toContain('Fristen Team');
+    expect(explorer).toContain('gutachter.b');
+
+    // Teilen beim Speichern mit einer eigenen Rolle.
+    fixture.componentInstance['openQueryDialog']();
+    fixture.detectChanges();
+    const select = el.querySelector<HTMLSelectElement>('#query-share')!;
+    expect(Array.from(select.options).map((o) => o.textContent!.trim())).toEqual(['Niemandem', 'Allen mit der Rolle Gutachter']);
+    select.value = 'gutachter';
+    select.dispatchEvent(new Event('change'));
+    el.querySelector<HTMLInputElement>('#query-name')!.value = 'Alt';
+    el.querySelector<HTMLFormElement>('.dialog-form')!.dispatchEvent(new Event('submit'));
+    // Gleichnamige eigene Abfrage wird ersetzt, nicht doppelt angelegt.
+    const update = http.expectOne((r) => r.method === 'PUT' && r.url === '/api/v1/queries/o1');
+    expect(update.request.body.sharedWith).toBe('gutachter');
+    update.flush({});
+    http.expectOne('/api/v1/queries').flush({ own: [], shared: [] });
   });
 
   it('blendet die Vorschau mit F4 aus, öffnet mit Doppelklick und kehrt zurück', async () => {

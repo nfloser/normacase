@@ -65,7 +65,7 @@ Ausprobieren: als `gutachterin.a` in der *Unterlagensichtung* den Vorgang DRG-20
 ![Fallliste mit Zeilenfärbung nach Bearbeitungsstand, Fallakte ausgeblendet](docs/screenshots/09-fallliste.png)
 
 - **Arbeitslisten** nach Bearbeitungsstand: Zur Freigabe vorbereitet, Informationen nachfordern, Gegenprüfung erforderlich, Technische Klärung, Unterlagensichtung; dazu Bestätigt und Versendet.
-- **Fallliste wie eine Abfrage in Azure DevOps**: Zeilenfärbung (abschaltbar), Spaltenoptionen mit Reihenfolge per Ziehen, Filter je Spalte, Sortierung, gespeicherte Abfragen. Dazu ein **Abfrage-Editor** mit Bedingungen, Und/Oder und Klammern, etwa „Frist in den nächsten 7 Tagen und Ergebnis ist Angaben unvollständig“. Vorschau unten oder rechts, Größe per Trenner, Fallakte per F4 aus- und einblenden, Doppelklick öffnet die Vollansicht.
+- **Fallliste wie eine Abfrage in Azure DevOps**: Zeilenfärbung (abschaltbar), Spaltenoptionen mit Reihenfolge per Ziehen, Filter je Spalte, Sortierung, gespeicherte Abfragen. Dazu ein **Abfrage-Editor** mit Bedingungen, Und/Oder und Klammern, etwa „Frist in den nächsten 7 Tagen und Ergebnis ist Angaben unvollständig“. Abfragen liegen im Konto und lassen sich mit einer Rolle teilen. Vorschau unten oder rechts, Größe per Trenner, Fallakte per F4 aus- und einblenden, Doppelklick öffnet die Vollansicht.
 - **Meine Ablage** je Konto: eigene Ordner mit Unterordnern und Farben, Lesezeichen, Farbmarkierung, Notizen, eigene Arbeitslistenfarben. Alles auch per Rechtsklick (oder Umschalt+F10).
 - **Hell, dunkel oder wie das System**, mit einer gemeinsamen Farbfamilie für Arbeitslisten und Markierungen.
 
