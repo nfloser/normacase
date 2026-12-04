@@ -793,3 +793,6 @@ nc-query-editor { display: block; flex: none; max-height: 40vh; overflow: auto; 
 .qe-value > * + * { margin-left: .35rem; }
 .qe-days { width: 5rem; }
 .query-editor-foot { display: flex; gap: 1rem; align-items: center; margin-top: .35rem; }
+/* Gespeicherte Abfragen: geteilte eigene markiert, fremde mit Besitzer. */
+.nav-shared { margin-left: auto; font-size: .7rem; color: var(--nc-info); }
+.nav-query-shared .nav-owner { margin-left: auto; font-size: .72rem; }

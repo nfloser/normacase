@@ -94,7 +94,10 @@ export function rowTone(p: Pick<ProcessSummary, 'state' | 'outcome'>): 'ready' |
   }
 }
 
-/** Hält die Ansichtseinstellungen je Konto im Browser. Speicher kann fehlen oder gesperrt sein; dann gilt der Standard. */
+/**
+ * Ansicht im Browser für ältere Server ohne Kontospeicher und als Quelle für die einmalige Übernahme ins Konto.
+ * Speicher kann fehlen oder gesperrt sein; dann gilt der Standard.
+ */
 @Injectable({ providedIn: 'root' })
 export class ViewStore {
   load(username: string): ViewSettings {
@@ -111,6 +114,22 @@ export class ViewStore {
       globalThis.localStorage?.setItem(this.key(username), JSON.stringify(view));
     } catch {
       // Ohne Speicher bleibt die Ansicht nur für diese Sitzung erhalten.
+    }
+  }
+
+  has(username: string): boolean {
+    try {
+      return globalThis.localStorage?.getItem(this.key(username)) != null;
+    } catch {
+      return false;
+    }
+  }
+
+  clear(username: string): void {
+    try {
+      globalThis.localStorage?.removeItem(this.key(username));
+    } catch {
+      // nichts zu tun
     }
   }
 
@@ -160,16 +179,31 @@ export function sanitize(v: unknown): ViewSettings {
     showNav: o['showNav'] !== false,
     includePlatform: o['includePlatform'] === true,
     sort: sort(o['sort']),
-    queries: queries
-      .filter((q): q is Record<string, unknown> => !!q && typeof q === 'object' && typeof q['name'] === 'string' && typeof q['queue'] === 'string')
-      .slice(0, 20)
-      .map((q) => ({
-        name: String(q['name']).slice(0, 60),
-        queue: String(q['queue']),
-        columns: columns(q['columns']),
-        filters: storableFilters(q['filters']),
-        clauses: storableClauses(q['clauses']),
-        sort: sort(q['sort']),
-      })),
+    queries: queries.map((q) => savedQuery(q)).filter((q): q is SavedQuery => q !== null).slice(0, 20),
+  };
+}
+
+/** Eine gespeicherte Abfrage aus Browser oder Server; unbekannte Felder und Namensfilter fallen weg. */
+export function savedQuery(v: unknown, name?: string): SavedQuery | null {
+  if (!v || typeof v !== 'object') return null;
+  const q = v as Record<string, unknown>;
+  const label = name ?? q['name'];
+  if (typeof label !== 'string' || typeof q['queue'] !== 'string') return null;
+  return {
+    name: label.slice(0, 60),
+    queue: String(q['queue']),
+    columns: columns(q['columns']),
+    filters: storableFilters(q['filters']),
+    clauses: storableClauses(q['clauses']),
+    sort: sort(q['sort']),
+  };
+}
+
+/** Darstellung ohne Abfragen, wie sie das Konto speichert ({@code PUT /api/v1/preferences/view}). */
+export function displaySettings(v: ViewSettings): Omit<ViewSettings, 'queries'> {
+  return {
+    columns: v.columns, rowColors: v.rowColors, showFilters: v.showFilters, showDetails: v.showDetails,
+    previewPosition: v.previewPosition, previewSize: v.previewSize, density: v.density, showNav: v.showNav,
+    includePlatform: v.includePlatform, sort: v.sort,
   };
 }

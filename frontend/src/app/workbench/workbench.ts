@@ -5,7 +5,7 @@ import { Observable, catchError, forkJoin, map, of, switchMap } from 'rxjs';
 import { AuthService, AuthUser } from '../auth/auth.service';
 import { de, germanDateTime, label } from '../de';
 import { SystemService } from '../system/system.service';
-import { DossierProfileSummary, Folder, Mark, MarkCommand, Presentation, ProcessDetail, ProcessSummary, ReleaseSummary, WorkbenchApi, Workspace } from './api';
+import { DossierProfileSummary, Folder, Mark, MarkCommand, Presentation, ProcessDetail, ProcessSummary, ReleaseSummary, SavedQueries, SavedQueryRequest, WorkbenchApi, Workspace } from './api';
 import { AblageDialog, COLOR_PRESETS, DEFAULT_QUEUE_COLORS, FOLDER_PREFIX, folderTree, isPersonalView } from './ablage';
 import { CaseAction, CaseFile } from './case-file';
 import { ThemeChoice, ThemeStore } from '../shared/theme';
@@ -17,7 +17,7 @@ import { Area, AreaOverview } from '../extras/area-overview';
 import { EvidenceSearch } from '../extras/evidence-search';
 import {
   COLUMN_IDS, COLUMN_WIDTHS, ColumnId, DEFAULT_COLUMNS, Filters, PREVIEW_MAX, PREVIEW_MIN, SELECT_COLUMNS, SavedQuery, ViewSettings,
-  ViewStore, DEFAULT_VIEW, DENSITIES, PLATFORM_SYSTEM, clampPreview, rowTone, storableFilters,
+  ViewStore, DEFAULT_VIEW, DENSITIES, PLATFORM_SYSTEM, clampPreview, displaySettings, rowTone, sanitize, savedQuery, storableFilters,
 } from './case-view';
 import { QueryEditor } from './query-editor';
 import { Clause, FieldValue, QUERY_FIELDS, QueryField, activeCount, berlinDay, matches, storableClauses } from './query';
@@ -29,6 +29,14 @@ const PERSONAL = ['approval', 'done'];
 const QUEUES = [...WORK_LISTS, ...PERSONAL];
 const ALL = 'all';
 const EMPTY_WORKSPACE: Workspace = { folders: [], marks: [], queueColors: {} };
+
+/** Abfrage in der Liste links: vom Server mit Kennung, sonst aus dem Browser (ältere Server). */
+interface ListedQuery {
+  readonly id: string | null;
+  readonly query: SavedQuery;
+  readonly sharedWith: string | null;
+  readonly owner: string | null;
+}
 
 /**
  * Prüfwerkstatt nach dem bewährten Fallexplorer: Körbe wie Ordner, Vorgänge wie ein Postfach, darunter oder daneben
@@ -72,6 +80,27 @@ export class Workbench {
   /** Bedingungen des Abfrage-Editors; gelten bis zum Leeren, gespeichert nur über „Als Abfrage speichern“. */
   protected readonly clauses = signal<Clause[]>([]);
   protected readonly queryEditor = signal(false);
+  /** Abfragen auf dem Server; {@code null}, solange nicht geladen oder nicht angeboten – dann gilt der Browser. */
+  protected readonly serverQueries = signal<SavedQueries | null>(null);
+  /** Rolle, mit der die Abfrage im Speichern-Dialog geteilt werden soll; leer heißt nicht geteilt. */
+  protected readonly queryShare = signal('');
+  private migrated = false;
+  /** Liegt die Ansicht im Konto? Bis zur Antwort des Servers (oder bei älteren Servern) gilt der Browser. */
+  private viewOnServer = false;
+  protected readonly ownQueries = computed<ListedQuery[]>(() => {
+    const s = this.serverQueries();
+    if (!s) return this.view().queries.map((query) => ({ id: null, query, sharedWith: null, owner: null }));
+    return s.own.flatMap((q) => {
+      const query = savedQuery(q.definition, q.name);
+      return query ? [{ id: q.id, query, sharedWith: q.sharedWith, owner: q.owner }] : [];
+    });
+  });
+  protected readonly sharedQueries = computed<ListedQuery[]>(() => (this.serverQueries()?.shared ?? []).flatMap((q) => {
+    const query = savedQuery(q.definition, q.name);
+    return query ? [{ id: q.id, query, sharedWith: q.sharedWith, owner: q.owner }] : [];
+  }));
+  /** Rollen, mit denen die angemeldete Person Abfragen teilen kann. */
+  protected readonly shareRoles = computed(() => ['gutachter', 'freigabe'].filter((r) => this.user().roles.includes(r)));
   protected readonly activeClauses = computed(() => activeCount(this.clauses()));
   /** Bezeichnungen der Felder im Editor: Spaltennamen der Liste und die Arbeitsliste. */
   protected readonly fieldLabels = computed(() => Object.fromEntries(QUERY_FIELDS.map((f) =>
@@ -165,6 +194,8 @@ export class Workbench {
   constructor() {
     this.api.dossierProfiles().pipe(catchError(() => of([] as DossierProfileSummary[])), takeUntilDestroyed(this.destroy))
       .subscribe((list) => this.profiles.set(new Map(list.map((p) => [p.id, p]))));
+    this.loadQueries();
+    this.loadViewPreference();
     effect(() => {
       const name = this.user().username;
       untracked(() => this.view.set(this.store.load(name)));
@@ -328,7 +359,7 @@ export class Workbench {
   protected splitterUp(): void {
     if (!this.resizing) return;
     this.resizing = false;
-    this.store.save(this.user().username, this.view());
+    this.persistView();
   }
 
   protected splitterKeys(event: KeyboardEvent): void {
@@ -661,6 +692,7 @@ export class Workbench {
   }
 
   protected openQueryDialog(): void {
+    this.queryShare.set('');
     this.queryDialog.set(true);
     this.focusLater('#query-name');
   }
@@ -754,14 +786,94 @@ export class Workbench {
     this.columnDialog.set(null);
   }
 
-  protected saveQuery(name: string): void {
+  /**
+   * Ansicht aus dem Konto. Hat das Konto noch keine, wird die Ansicht aus dem Browser einmal übernommen. Danach bleibt
+   * im Browser nichts mehr, außer Abfragen, die noch auf ihre Übernahme warten.
+   */
+  private loadViewPreference(): void {
+    this.api.viewPreference().pipe(catchError(() => of(null)), takeUntilDestroyed(this.destroy)).subscribe((r) => {
+      if (!r) return;
+      this.viewOnServer = true;
+      if (r.settings && typeof r.settings === 'object') {
+        this.view.set({ ...sanitize(r.settings), queries: this.view().queries });
+        this.persistLocal();
+      } else if (this.store.has(this.user().username)) {
+        this.persistView();
+      }
+    });
+  }
+
+  private persistView(): void {
+    if (!this.viewOnServer) {
+      this.store.save(this.user().username, this.view());
+      return;
+    }
+    this.api.saveViewPreference(displaySettings(this.view())).pipe(catchError(() => of(null)), takeUntilDestroyed(this.destroy)).subscribe();
+    this.persistLocal();
+  }
+
+  /** Im Browser bleibt nur, was noch übernommen werden muss. */
+  private persistLocal(): void {
+    const name = this.user().username;
+    if (this.view().queries.length) this.store.save(name, { ...DEFAULT_VIEW, queries: this.view().queries });
+    else this.store.clear(name);
+  }
+
+  private loadQueries(): void {
+    this.api.queries().pipe(catchError(() => of(null)), takeUntilDestroyed(this.destroy)).subscribe((s) => {
+      const queries = s ? { own: s.own ?? [], shared: s.shared ?? [] } : null;
+      this.serverQueries.set(queries);
+      if (queries) this.migrateLocalQueries(queries);
+    });
+  }
+
+  /**
+   * Abfragen aus dem Browser beim ersten Laden ins Konto übernehmen (#402). Danach liegen sie nur noch auf dem Server;
+   * eine schon vorhandene gleichnamige Abfrage bleibt, wie sie ist.
+   */
+  private migrateLocalQueries(server: SavedQueries): void {
+    const local = this.view().queries;
+    if (this.migrated || !local.length) return;
+    this.migrated = true;
+    const names = new Set(server.own.map((q) => q.name));
+    const create = local.filter((q) => !names.has(q.name))
+      .map((q) => this.api.createQuery(this.queryRequest(q.name, null, q)).pipe(catchError(() => of(null))));
+    (create.length ? forkJoin(create) : of([])).pipe(takeUntilDestroyed(this.destroy)).subscribe(() => {
+      this.updateView({ queries: [] });
+      this.loadQueries();
+    });
+  }
+
+  private queryRequest(name: string, sharedWith: string | null, q: Omit<SavedQuery, 'name'>): SavedQueryRequest {
+    return {
+      name, sharedWith,
+      definition: { queue: q.queue, columns: q.columns, filters: storableFilters(q.filters), clauses: storableClauses(q.clauses), sort: q.sort },
+    };
+  }
+
+  protected saveQuery(name: string, sharedWith: string | null = null): void {
     const trimmed = name.trim().slice(0, 60);
     if (!trimmed) return;
     const query: SavedQuery = { name: trimmed, queue: this.queue(), columns: this.columns(), filters: storableFilters(this.filters()),
       clauses: storableClauses(this.clauses()), sort: this.sort() };
-    this.updateView({ queries: [...this.view().queries.filter((q) => q.name !== trimmed), query].slice(-20) });
-    this.queryDialog.set(false);
-    this.flash(de.wb.querySaved(trimmed));
+    const server = this.serverQueries();
+    if (!server) {
+      this.updateView({ queries: [...this.view().queries.filter((q) => q.name !== trimmed), query].slice(-20) });
+      this.queryDialog.set(false);
+      this.flash(de.wb.querySaved(trimmed));
+      return;
+    }
+    const existing = server.own.find((q) => q.name === trimmed);
+    const request = this.queryRequest(trimmed, sharedWith || null, query);
+    (existing ? this.api.updateQuery(existing.id, request) : this.api.createQuery(request))
+      .pipe(takeUntilDestroyed(this.destroy)).subscribe({
+        next: () => {
+          this.queryDialog.set(false);
+          this.flash(de.wb.querySaved(trimmed));
+          this.loadQueries();
+        },
+        error: (err: unknown) => this.error.set(problemDetail(err) ?? de.wb.querySaveFailed),
+      });
   }
 
   protected openQuery(q: SavedQuery): void {
@@ -776,7 +888,15 @@ export class Workbench {
     this.queryEditor.update((v) => !v);
   }
 
-  protected deleteQuery(name: string): void {
+  protected deleteQuery(item: ListedQuery): void {
+    if (item.id) {
+      this.api.deleteQuery(item.id).pipe(takeUntilDestroyed(this.destroy)).subscribe({
+        next: () => this.loadQueries(),
+        error: () => this.error.set(de.wb.queryDeleteFailed),
+      });
+      return;
+    }
+    const name = item.query.name;
     this.updateView({ queries: this.view().queries.filter((q) => q.name !== name) });
   }
 
@@ -1146,7 +1266,7 @@ export class Workbench {
 
   private updateView(change: Partial<ViewSettings>): void {
     this.view.update((v) => ({ ...v, ...change }));
-    this.store.save(this.user().username, this.view());
+    this.persistView();
   }
 
   protected stateLabel(state: string): string {
@@ -1198,4 +1318,10 @@ function focusRow(el: HTMLElement | null): void {
   el.focus({ preventScroll: true });
   el.scrollIntoView?.({ block: 'nearest' });
   if (scroller) scroller.scrollLeft = left;
+}
+
+/** Klartext aus einer Problem-Details-Antwort des Servers, falls vorhanden. */
+function problemDetail(err: unknown): string | null {
+  const body = (err as { error?: { detail?: unknown } } | null)?.error;
+  return typeof body?.detail === 'string' ? body.detail : null;
 }
