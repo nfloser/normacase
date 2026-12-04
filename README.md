@@ -50,13 +50,15 @@ Jede Angabe in der Begründung verweist auf Dokument und Seite, aus der sie stam
 
 Bei der DRG-Prüfung gibt es kein Regelwerk, das entscheidet. NormaCase ordnet die Akte nach den Fragen des Auftrags (auch bei 3.000 Dokumenten), durchsucht den Text und führt dann zur Stellungnahme: Akte links, Fragen rechts. Je Frage wählt der Gutachter ein Ergebnis, schreibt die Stellungnahme und übernimmt das Blatt, das gerade im Leser steht, als Beleg. Was noch fehlt, steht laufend oben, und ein Klick springt zum Feld. „Nicht beurteilbar“ lässt sich nur abschließen, wenn für die Frage wirklich Unterlagen fehlen. Abgeschlossen wird erst ohne offene Angaben; danach gibt eine zweite Person frei.
 
-Bringt der Auftrag die Kodierung des Krankenhauses mit, steht darüber der Kodiervergleich: Krankenhaus und Medizinischer Dienst nebeneinander, darüber die Auswirkung auf DRG, Relativgewicht und Betrag. Ersetzen, Hinzufügen und Streichen sind getrennte Handgriffe und bleiben als solche sichtbar. Gruppiert wird über eine austauschbare Schnittstelle; mitgeliefert ist nur ein **synthetischer Grouper** mit erfundenen Werten, der Unbekanntes „nicht gruppierbar“ nennt statt zu schätzen. Welche Bereiche der Kodierung die Fragen beauftragen, steht vor der Bearbeitung da; vor einer Änderung außerhalb fragt NormaCase nach, statt erst hinterher zu warnen.
+Bringt der Auftrag die Kodierung des Krankenhauses mit, steht darüber der Kodiervergleich: Krankenhaus und Medizinischer Dienst nebeneinander, darüber die Auswirkung auf DRG, Relativgewicht und Betrag. Ersetzen, Hinzufügen und Streichen sind getrennte Handgriffe und bleiben als solche sichtbar. Gruppiert wird über eine austauschbare Schnittstelle; mitgeliefert ist nur ein **synthetischer Grouper** mit erfundenen Werten, der Unbekanntes „nicht gruppierbar“ nennt statt zu schätzen. Welche Bereiche der Kodierung die Fragen beauftragen, steht vor der Bearbeitung da; vor einer Änderung außerhalb fragt NormaCase nach, statt erst hinterher zu warnen. Beim Folgeauftrag nennt die Aktensichtung den Vorauftrag und blendet auf Wunsch aus, was dort schon begutachtet wurde.
 
 ![Kodiervergleich: Hauptdiagnose getauscht, SYN-E31 wird SYN-F32, −3.600 €](docs/screenshots/22-kodiervergleich.png)
 
 | Aktensichtung (3.000 Dokumente) | Stellungnahme mit offenen Angaben |
 |---|---|
 | ![Akte nach Fragen geordnet, ein Dokumentpaar fast gleich](docs/screenshots/20-aktensichtung.png) | ![Offene Angabe: Beleg aus der Akte fehlt](docs/screenshots/21-stellungnahme.png) |
+| **Prüfumfang vor der Änderung** | **Folgeauftrag** |
+| ![Nebendiagnose außerhalb des Prüfumfangs: NormaCase fragt vor dem Streichen nach](docs/screenshots/23-kodiervergleich-pruefumfang.png) | ![Folgeauftrag mit Vorauftrag, 17 Dokumente lagen dort schon vor](docs/screenshots/24-aktensichtung-folgeauftrag.png) |
 
 Ausprobieren: als `gutachterin.a` in der *Unterlagensichtung* den Vorgang DRG-2026-300214 öffnen, Reiter *Stellungnahme*, dort T84.5 streichen. Den ganzen Ablauf in fünf Minuten beschreibt die [Demo-Anleitung](demo/README.md).
 
