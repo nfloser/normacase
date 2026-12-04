@@ -200,8 +200,10 @@ test('Abfragen: auf dem Server speichern und mit der Rolle Gutachter teilen', as
   await page.getByRole('button', { name: 'Speichern', exact: true }).click();
   const own = page.locator('.nav-query').filter({ hasText: 'Unterlagen fürs Team' });
   await expect(own).toContainText('geteilt');
-  // Nach dem Neuladen kommt die Abfrage vom Server, nicht aus dem Browser.
-  await page.reload();
+  // Nach neuer Anmeldung mit leerem Browserspeicher kommt die Abfrage vom Server.
+  await logout(page);
+  await page.evaluate(() => localStorage.clear());
+  await login(page, 'gutachterin.a');
   await expect(page.locator('.nav-query').filter({ hasText: 'Unterlagen fürs Team' })).toBeVisible();
   await logout(page);
 
