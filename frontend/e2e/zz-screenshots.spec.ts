@@ -265,4 +265,44 @@ test('Screenshots des Kodiervergleichs', async ({ page }) => {
   await expect(coding.locator('.coding-delta')).toContainText('−3.600,00 €');
   await coding.locator('.coding-head').scrollIntoViewIfNeeded();
   await shot(page, 'kodiervergleich');
+  // Prüfumfang: Frage 02 fragt nur nach der Hauptdiagnose; vor dem Streichen einer Nebendiagnose fragt NormaCase nach.
+  await coding.locator('tbody[data-target=SECONDARY_DIAGNOSIS] tr').filter({ hasText: 'E86' })
+    .getByRole('button', { name: 'E86 streichen' }).click();
+  await expect(coding.locator('.coding-ask')).toContainText('Zu Nebendiagnosen liegt keine Frage vor');
+  await shot(page, 'kodiervergleich-pruefumfang');
+  await coding.getByRole('button', { name: 'Abbrechen' }).click();
+});
+
+test('Screenshot des Folgeauftrags', async ({ page }) => {
+  await login(page, 'gutachterin.a');
+  const file = await full(page, /Versendet/, 'DRG-2026-300214');
+  await file.getByRole('tab', { name: /Aktensichtung/ }).click();
+  await expect(file.locator('.dossier-order-type')).toContainText('Folgeauftrag');
+  await file.locator('.dossier-only-new input').check();
+  await file.locator('.dossier-order-type').scrollIntoViewIfNeeded();
+  await shot(page, 'aktensichtung-folgeauftrag');
+});
+
+test('Screenshot des Abfrage-Editors', async ({ page }) => {
+  await login(page, 'gutachterin.a');
+  await page.getByRole('button', { name: /Abfrage-Editor/ }).first().click();
+  const editor = page.locator('nc-query-editor');
+  const add = editor.getByRole('button', { name: /Bedingung hinzufügen/ });
+  await add.click();
+  await editor.getByLabel('Feld Zeile 1').selectOption('missing');
+  await editor.getByLabel('Operator Zeile 1').selectOption('gt');
+  await editor.getByLabel('Wert Zeile 1').fill('0');
+  await add.click();
+  await editor.getByLabel('Verknüpfung Zeile 2').selectOption('and');
+  await editor.getByLabel('Feld Zeile 2').selectOption('expires');
+  await editor.getByLabel('Operator Zeile 2').selectOption('next');
+  await editor.getByLabel('Anzahl Tage Zeile 2').fill('30');
+  await add.click();
+  await editor.getByLabel('Verknüpfung Zeile 3').selectOption('or');
+  await editor.getByLabel('Zeile 3 mit der vorigen klammern').check();
+  await editor.getByLabel('Feld Zeile 3').selectOption('queue');
+  await editor.getByLabel('Operator Zeile 3').selectOption('is');
+  await editor.getByLabel('Wert Zeile 3').selectOption('Unterlagensichtung');
+  await expect(page.locator('.query-editor-toggle .count')).toHaveText('3');
+  await shot(page, 'abfrage-editor');
 });

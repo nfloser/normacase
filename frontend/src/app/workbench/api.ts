@@ -340,6 +340,30 @@ export class WorkbenchApi {
       { responseType: 'blob' });
   }
 
+  queries(): Observable<SavedQueries> {
+    return this.http.get<SavedQueries>('/api/v1/queries');
+  }
+
+  createQuery(request: SavedQueryRequest): Observable<ServerQuery> {
+    return this.http.post<ServerQuery>('/api/v1/queries', request);
+  }
+
+  updateQuery(id: string, request: SavedQueryRequest): Observable<ServerQuery> {
+    return this.http.put<ServerQuery>(`/api/v1/queries/${encodeURIComponent(id)}`, request);
+  }
+
+  deleteQuery(id: string): Observable<void> {
+    return this.http.delete<void>(`/api/v1/queries/${encodeURIComponent(id)}`);
+  }
+
+  viewPreference(): Observable<{ settings: unknown }> {
+    return this.http.get<{ settings: unknown }>('/api/v1/preferences/view');
+  }
+
+  saveViewPreference(settings: unknown): Observable<unknown> {
+    return this.http.put('/api/v1/preferences/view', { settings });
+  }
+
   workspace(): Observable<Workspace> {
     return this.http.get<Workspace>('/api/v1/workspace');
   }
@@ -364,3 +388,16 @@ export class WorkbenchApi {
     return this.http.put<void>(`/api/v1/workspace/queue-colors/${encodeURIComponent(queue)}`, { color });
   }
 }
+
+/** Gespeicherte Abfrage auf dem Server; {@code definition} ist die Ansicht der Fallliste ohne Namen. */
+export interface ServerQuery {
+  readonly id: string;
+  readonly name: string;
+  readonly owner: string;
+  readonly sharedWith: 'gutachter' | 'freigabe' | null;
+  readonly editable: boolean;
+  readonly updatedAt: string;
+  readonly definition: unknown;
+}
+export interface SavedQueries { readonly own: ServerQuery[]; readonly shared: ServerQuery[] }
+export interface SavedQueryRequest { name: string; sharedWith: string | null; definition: unknown }

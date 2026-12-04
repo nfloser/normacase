@@ -1,0 +1,74 @@
+<section class="query-editor" [attr.aria-label]="t.title">
+  <header class="query-editor-head">
+    <h2>{{ t.title }}@if (active()) { <span class="count">{{ active() }}</span> }</h2>
+    <span class="spacer"></span>
+    @if (clauses().length) { <button type="button" class="button ghost" (click)="clear()">{{ t.clear }}</button> }
+    <button type="button" class="icon-button" (click)="closed.emit()" [attr.aria-label]="t.close" [title]="t.close"><span aria-hidden="true">×</span></button>
+  </header>
+
+  @if (clauses().length) {
+    <table class="query-table">
+      <thead>
+        <tr>
+          <th scope="col" class="qe-group"><span class="sr-only">{{ t.group }}</span></th>
+          <th scope="col">{{ t.join }}</th>
+          <th scope="col">{{ t.field }}</th>
+          <th scope="col">{{ t.operator }}</th>
+          <th scope="col">{{ t.value }}</th>
+          <th scope="col"><span class="sr-only">{{ t.remove }}</span></th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (c of clauses(); track $index; let i = $index; let first = $first) {
+          <tr [attr.data-grouped]="inGroup(i)" [attr.data-opens]="opens(i)" [attr.data-incomplete]="!complete(c)">
+            <td class="qe-group">
+              <input type="checkbox" [checked]="c.grouped" [disabled]="first" (change)="setGrouped(i, $any($event.target).checked)"
+                [attr.aria-label]="t.groupWith(i + 1)" [title]="t.groupWith(i + 1)">
+            </td>
+            <td>
+              @if (!first) {
+                <select [value]="c.join" (change)="setJoin(i, $any($event.target).value)" [attr.aria-label]="t.joinFor(i + 1)">
+                  <option value="and" [selected]="c.join === 'and'">{{ t.and }}</option>
+                  <option value="or" [selected]="c.join === 'or'">{{ t.or }}</option>
+                </select>
+              }
+            </td>
+            <td>
+              <select [id]="'qe-field-' + i" (change)="setField(i, $any($event.target).value)" [attr.aria-label]="t.fieldFor(i + 1)">
+                @for (f of fields; track f) { <option [value]="f" [selected]="c.field === f">{{ labels()[f] }}</option> }
+              </select>
+            </td>
+            <td>
+              <select (change)="setOp(i, $any($event.target).value)" [attr.aria-label]="t.operatorFor(i + 1)">
+                @for (o of ops(c); track o) { <option [value]="o" [selected]="c.op === o">{{ t.ops[o] }}</option> }
+              </select>
+            </td>
+            <td class="qe-value">
+              @if (choices(c); as list) {
+                <select (change)="setValue(i, $any($event.target).value)" [attr.aria-label]="t.valueFor(i + 1)">
+                  <option value="" [selected]="!c.value">–</option>
+                  @for (o of list; track o) { <option [value]="o" [selected]="c.value === o">{{ o }}</option> }
+                </select>
+              } @else if (c.op === 'next') {
+                <input type="number" min="0" max="3650" step="1" class="qe-days" [value]="c.value" (input)="setValue(i, $any($event.target).value)" [attr.aria-label]="t.daysFor(i + 1)"> <span>{{ t.days }}</span>
+              } @else {
+                @let type = kind(c) === 'date' ? 'date' : kind(c) === 'number' ? 'number' : 'text';
+                <input [type]="type" [value]="c.value" (input)="setValue(i, $any($event.target).value)" [attr.maxlength]="type === 'text' ? maxValue : null"
+                  [attr.aria-label]="t.valueFor(i + 1)" autocomplete="off" spellcheck="false">
+                @if (c.op === 'between') {
+                  <span>{{ t.and }}</span>
+                  <input [type]="type" [value]="c.value2" (input)="setValue(i, $any($event.target).value, true)" [attr.aria-label]="t.value2For(i + 1)" autocomplete="off">
+                }
+              }
+            </td>
+            <td><button type="button" class="icon-button" (click)="remove(i)" [attr.aria-label]="t.removeRow(i + 1)" [title]="t.removeRow(i + 1)"><span aria-hidden="true">−</span></button></td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  }
+  <div class="query-editor-foot">
+    <button type="button" class="link" [disabled]="clauses().length >= max" (click)="add()">＋ {{ t.add }}</button>
+    @if (sessionOnly()) { <span class="small muted">{{ t.sessionOnly.replace('{0}', labels()['subject']) }}</span> }
+  </div>
+</section>
