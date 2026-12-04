@@ -784,3 +784,23 @@ details.raw pre { margin: 0; max-height: 340px; overflow: auto; padding: .7rem; 
 .statement-layout > .split-questions { container-type: inline-size; }
 .split-questions > nc-coding { display: block; padding: 1rem 1rem 0; }
 .split-questions > nc-coding:empty { display: none; }
+
+/* Abfrage-Editor über der Fallliste (wie in Azure DevOps): Zeilen mit Und/Oder, Klammern links als Balken. */
+nc-query-editor { display: block; flex: none; max-height: 40vh; overflow: auto; border-bottom: 1px solid var(--nc-border); background: var(--nc-surface); }
+.query-editor { padding: .6rem 1rem .5rem; }
+.query-editor-head { display: flex; align-items: center; gap: .5rem; }
+.query-editor-head h2 { margin: 0; font-size: .95rem; }
+.query-table { border-collapse: collapse; margin-top: .4rem; font-size: .85rem; }
+.query-table th { text-align: left; font-weight: 600; color: var(--nc-text-2); font-size: .75rem; padding: .15rem .4rem; }
+.query-table td { padding: .2rem .4rem; vertical-align: middle; }
+.query-table select, .query-table input:not([type=checkbox]) { font: inherit; padding: .2rem .35rem; border: 1px solid var(--nc-border); border-radius: var(--nc-radius); background: var(--nc-surface); color: var(--nc-text); }
+.query-table .qe-group { width: 1.8rem; text-align: center; }
+.query-table tr[data-grouped='true'] td.qe-group { box-shadow: inset 3px 0 0 var(--nc-accent); }
+.query-table tr[data-incomplete='true'] td:not(.qe-group):not(:last-child) { opacity: .75; }
+.qe-value { white-space: nowrap; }
+.qe-value > * + * { margin-left: .35rem; }
+.qe-days { width: 5rem; }
+.query-editor-foot { display: flex; gap: 1rem; align-items: center; margin-top: .35rem; }
+/* Gespeicherte Abfragen: geteilte eigene markiert, fremde mit Besitzer. */
+.nav-shared { margin-left: auto; font-size: .7rem; color: var(--nc-info); }
+.nav-query-shared .nav-owner { margin-left: auto; font-size: .72rem; }

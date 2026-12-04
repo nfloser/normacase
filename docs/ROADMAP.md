@@ -54,8 +54,8 @@ System Design, Architektur, Datenschutz und Datenhaltung, Qualität und Betrieb,
 
 ## Phase 6 – Abfragen wie in Azure DevOps (geplant)
 - Spaltenbreiten per Ziehen anpassen (#400)
-- Abfrage-Editor mit Bedingungen und Und/Oder (#401)
-- Abfragen serverseitig speichern und im Team teilen (#402)
+- Abfrage-Editor mit Bedingungen und Und/Oder (#401, in Arbeit)
+- Abfragen serverseitig speichern und im Team teilen (#402, in Arbeit)
 
 ## Danach
 

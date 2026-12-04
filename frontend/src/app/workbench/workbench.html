@@ -54,6 +54,7 @@
   @if (!opened()) {
     <span class="divider" aria-hidden="true"></span>
     <button type="button" class="button ghost" [attr.aria-pressed]="view().showFilters" (click)="toggleFilters()">⚲ {{ t.wb.filters }}@if (activeFilters()) { <span class="count">{{ activeFilters() }}</span> }</button>
+    <button type="button" class="button ghost query-editor-toggle" [attr.aria-pressed]="queryEditor()" (click)="toggleQueryEditor()">⋮≡ {{ t.wb.queryEditorButton }}@if (activeClauses()) { <span class="count">{{ activeClauses() }}</span> }</button>
     <button type="button" class="button ghost" (click)="openColumnOptions()">☰ {{ t.wb.columnOptions }}</button>
     <button type="button" class="icon-button" (click)="openQueryDialog()" [attr.aria-label]="t.wb.saveQuery" [title]="t.wb.saveQuery"><span aria-hidden="true">☆</span></button>
     <span class="divider" aria-hidden="true"></span>
@@ -100,12 +101,21 @@
     <button type="button" class="nav-item" [attr.aria-current]="queue() === 'unfiled' ? 'true' : null" (click)="openQueue('unfiled')">
       <span class="nav-folder-icon muted" aria-hidden="true"><svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.25 4.25c0-.4.35-.75.75-.75h2.85l1.5 1.6h5.65c.4 0 .75.35.75.75v6.15c0 .4-.35.75-.75.75H3c-.4 0-.75-.35-.75-.75z" fill="none" stroke="currentColor" stroke-width="1.3"/></svg></span><span class="nav-label">{{ t.wb.ablage.unfiled }}</span><span class="nav-count">{{ count('unfiled') }}</span></button>
     <h2 class="nav-heading">{{ t.wb.myQueries }}</h2>
-    @for (q of view().queries; track q.name) {
+    @for (q of ownQueries(); track q.id ?? q.query.name) {
       <div class="nav-query">
-        <button type="button" class="nav-item" (click)="openQuery(q)"><span class="nav-star" aria-hidden="true">☆</span><span class="nav-label">{{ q.name }}</span></button>
-        <button type="button" class="icon-button small" [attr.aria-label]="t.wb.deleteQuery(q.name)" [title]="t.wb.deleteQuery(q.name)" (click)="deleteQuery(q.name)">×</button>
+        <button type="button" class="nav-item" (click)="openQuery(q.query)"><span class="nav-star" aria-hidden="true">☆</span><span class="nav-label">{{ q.query.name }}</span>
+          @if (q.sharedWith) { <span class="nav-shared" [title]="t.wb.sharedWith(t.wb.roleNames[q.sharedWith])">{{ t.wb.sharedShort }}</span> }</button>
+        <button type="button" class="icon-button small" [attr.aria-label]="t.wb.deleteQuery(q.query.name)" [title]="t.wb.deleteQuery(q.query.name)" (click)="deleteQuery(q)">×</button>
       </div>
     } @empty { <p class="nav-help">{{ t.wb.noQueries }}</p> }
+    @if (sharedQueries().length) {
+      <h2 class="nav-heading">{{ t.wb.sharedQueries }}</h2>
+      @for (q of sharedQueries(); track q.id) {
+        <button type="button" class="nav-item nav-query-shared" (click)="openQuery(q.query)" [title]="t.wb.sharedBy(q.owner ?? '')">
+          <span class="nav-star" aria-hidden="true">☆</span><span class="nav-label">{{ q.query.name }}</span><span class="nav-owner muted">{{ q.owner }}</span>
+        </button>
+      }
+    }
     <label class="nav-toggle"><input type="checkbox" [checked]="view().includePlatform" (change)="setIncludePlatform($any($event.target).checked)"> {{ t.wb.includePlatform }}</label>
     @if (view().rowColors) {
       <ul class="tone-legend" [attr.aria-label]="t.wb.rowColors">
@@ -148,6 +158,9 @@
       </section>
       </div>
     } @else {
+    @if (queryEditor()) {
+      <nc-query-editor [clauses]="clauses()" [labels]="fieldLabels()" [options]="fieldOptions()" (changed)="clauses.set($event)" (closed)="queryEditor.set(false)" />
+    }
     <div #area class="list-and-pane" [attr.data-pane]="view().previewPosition" [style.--pane-size]="view().previewSize + '%'">
       <div class="list-scroll">
         <table class="case-table" [attr.data-density]="view().density" [class.row-colors]="view().rowColors" [style.min-width.px]="tableMinWidth()" [attr.aria-label]="queueLabel(queue())">
@@ -200,7 +213,7 @@
         @switch (list().state) {
           @case ('loading') { <p class="empty-state" role="status">{{ t.wb.loading }}</p> }
           @case ('error') { <p class="empty-state" role="alert">{{ t.wb.loadFailed }}</p> }
-          @default { @if (!visible().length) { <p class="empty-state">{{ query() || activeFilters() ? t.wb.noMatches : t.wb.noCases }}</p> } }
+          @default { @if (!visible().length) { <p class="empty-state">{{ query() || activeFilters() || activeClauses() ? t.wb.noMatches : t.wb.noCases }}</p> } }
         }
       </div>
       @if (view().showDetails) {
@@ -229,7 +242,7 @@
 </div>
 
 <footer class="statusbar">
-  <span role="status">{{ visible().length }} {{ t.wb.ofCases }} {{ inQueue().length }} {{ t.wb.cases }} · {{ selectedVisible().length }} {{ t.wb.selected }} · {{ activeFilters() || query() ? t.wb.filterActive : t.wb.noFilter }}</span>@if (activeFilters() || query()) { <button type="button" class="link" (click)="clearAllFilters()">{{ t.wb.resetFilters }}</button> }<span class="shortcuts muted">{{ t.wb.shortcuts }}</span><span class="spacer"></span>
+  <span role="status">{{ visible().length }} {{ t.wb.ofCases }} {{ inQueue().length }} {{ t.wb.cases }} · {{ selectedVisible().length }} {{ t.wb.selected }} · {{ activeFilters() || activeClauses() || query() ? t.wb.filterActive : t.wb.noFilter }}</span>@if (activeFilters() || activeClauses() || query()) { <button type="button" class="link" (click)="clearAllFilters()">{{ t.wb.resetFilters }}</button> }<span class="shortcuts muted">{{ t.wb.shortcuts }}</span><span class="spacer"></span>
   <span class="muted">@if (system(); as s) { @if (s.status === 'ok') { {{ t.system.platform }} {{ s.info.platformVersion }} · {{ t.system.retention[s.info.retentionMode] }} · } }{{ t.syntheticNotice }}</span>
 </footer>
 @if (notice()) { <p class="toast" role="status">{{ notice() }}</p> }
@@ -274,9 +287,17 @@
 @if (queryDialog()) {
   <div class="dialog-backdrop">
     <div class="dialog-card" tabindex="-1" (keydown.escape)="queryDialog.set(false)" role="dialog" aria-modal="true" aria-labelledby="query-title">
-    <form class="dialog-form" (submit)="$event.preventDefault(); saveQuery(name.value)">
+    <form class="dialog-form" (submit)="$event.preventDefault(); saveQuery(name.value, queryShare() || null)">
       <h3 id="query-title">{{ t.wb.saveQuery }}</h3>
       <label class="field"><span>{{ t.wb.queryName }}</span><input #name id="query-name" type="text" maxlength="60" required autocomplete="off"></label>
+      @if (serverQueries() && shareRoles().length) {
+        <label class="field"><span>{{ t.wb.shareWith }}</span>
+          <select id="query-share" (change)="queryShare.set($any($event.target).value)">
+            <option value="">{{ t.wb.shareNobody }}</option>
+            @for (r of shareRoles(); track r) { <option [value]="r">{{ t.wb.shareRole(t.wb.roleNames[r]) }}</option> }
+          </select>
+        </label>
+      }
       <div class="dialog-actions">
         <span class="spacer"></span>
         <button type="button" class="button ghost" (click)="queryDialog.set(false)">{{ t.wb.cancel }}</button>
