@@ -65,4 +65,15 @@ class DossierProfileTest {
         assertThat(broken).isNotEqualTo(drg());
         assertThatThrownBy(() -> DossierProfile.read(broken)).isInstanceOf(InvalidDocumentException.class);
     }
+
+    @Test
+    void readsOrderTypesAndRejectsUnknownSource() throws Exception {
+        DossierProfile profile = DossierProfile.read(drg());
+        assertThat(profile.orderType("ERSTAUFTRAG").orElseThrow().followUp()).isFalse();
+        assertThat(profile.orderType("FOLGEAUFTRAG").orElseThrow().followUp()).isTrue();
+        String broken = drg().replace("\"label\": \"Folgeauftrag\", \"sourceId\": \"NC-DRG-AKTE-ENTWURF-1\"",
+                "\"label\": \"Folgeauftrag\", \"sourceId\": \"UNBEKANNT\"");
+        assertThat(broken).isNotEqualTo(drg());
+        assertThatThrownBy(() -> DossierProfile.read(broken)).isInstanceOf(InvalidDocumentException.class);
+    }
 }

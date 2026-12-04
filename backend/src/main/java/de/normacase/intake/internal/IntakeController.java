@@ -94,6 +94,7 @@ class IntakeController {
         OpenProcess request = parse(body);
         if (request.order() != null) {
             checkProfile(request.order(), profiles);
+            checkPreviousDocuments(request);
         }
         var ref = workflow.open(request, actor, lenient(prefer));
         jdbc.sql("""
@@ -156,10 +157,36 @@ class IntakeController {
         return response(HttpStatus.CREATED, processId, false);
     }
 
-    /** Profil und Prüfgegenstände des Auftrags müssen im Knowledge-Verzeichnis bekannt sein. */
+    /** Dokumente des Vorauftrags müssen in derselben Einlieferung stehen. */
+    static void checkPreviousDocuments(OpenProcess request) {
+        var previous = request.order().previousOrder();
+        if (previous == null) {
+            return;
+        }
+        Set<String> ids = new java.util.HashSet<>();
+        request.documents().forEach(d -> ids.add(d.id()));
+        for (String id : previous.documentIds()) {
+            if (!ids.contains(id)) {
+                throw new InvalidDocumentException("$.order.previousOrder.documentIds",
+                        "Dokument des Vorauftrags fehlt in der Einlieferung");
+            }
+        }
+    }
+
+    /** Profil, Auftragsart und Prüfgegenstände des Auftrags müssen im Knowledge-Verzeichnis bekannt sein. */
     static void checkProfile(DossierOrder order, DossierProfiles profiles) {
         DossierProfile profile = profiles.profile(order.profileId())
                 .orElseThrow(() -> new InvalidDocumentException("$.order.profile", "Unbekanntes Aktenprofil"));
+        boolean followUp = false;
+        if (order.orderType() != null) {
+            followUp = profile.orderType(order.orderType())
+                    .orElseThrow(() -> new InvalidDocumentException("$.order.orderType", "Auftragsart nicht im Aktenprofil"))
+                    .followUp();
+        }
+        if (followUp != (order.previousOrder() != null)) {
+            throw new InvalidDocumentException("$.order.previousOrder",
+                    followUp ? "Folgeauftrag ohne Vorauftrag" : "Vorauftrag nur bei einem Folgeauftrag");
+        }
         for (Question q : order.questions()) {
             if (profile.topic(q.topic()).isEmpty()) {
                 throw new InvalidDocumentException("$.order.questions", "Prüfgegenstand nicht im Aktenprofil: " + q.topic());
@@ -254,7 +281,7 @@ class IntakeController {
 
     /** Auftrag zur Akte: Aktenprofil, Bezugszeitraum, Fragen mit Prüfgegenstand, angeforderte Unterlagen. */
     static DossierOrder order(Obj o) {
-        o.allow(Set.of("profile", "period", "questions", "requestedDocuments", "hospitalCoding"));
+        o.allow(Set.of("profile", "period", "questions", "requestedDocuments", "hospitalCoding", "orderType", "previousOrder"));
         Obj period = o.optObject("period");
         if (period != null) {
             period.allow(Set.of("from", "to"));
@@ -270,7 +297,18 @@ class IntakeController {
                     Obj r = Obj.of(n, p).allow(Set.of("documentClass", "requestedOn", "dueOn"));
                     return new RequestedDocument(r.string("documentClass"), r.optDate("requestedOn"), r.optDate("dueOn"));
                 }),
-                hospitalCoding(o.optObject("hospitalCoding")));
+                hospitalCoding(o.optObject("hospitalCoding")), o.optString("orderType"),
+                previousOrder(o.optObject("previousOrder")));
+    }
+
+    /** Vorauftrag eines Folgeauftrags: Kennung im Fachsystem, Abschlusstag, Dokumente dieser Einlieferung von dort. */
+    static DocumentStore.PreviousOrder previousOrder(Obj o) {
+        if (o == null) {
+            return null;
+        }
+        o.allow(Set.of("reference", "completedOn", "documentIds"));
+        return new DocumentStore.PreviousOrder(o.string("reference"), o.optDate("completedOn"),
+                o.list("documentIds", IntakeController::code));
     }
 
     /** Kodierung des Krankenhauses: abgerechnete DRG, Haupt- und Nebendiagnosen (ICD-10-GM), Prozeduren (OPS). */

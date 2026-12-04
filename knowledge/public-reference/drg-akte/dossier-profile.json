@@ -66,5 +66,9 @@
     { "id": "BESTAETIGT", "label": "Angaben des Krankenhauses bestätigt", "sourceId": "NC-DRG-AKTE-ENTWURF-1", "requiresEvidence": true, "onlyWhenDocumentsMissing": false, "agreesWithHospital": true },
     { "id": "NICHT_BESTAETIGT", "label": "Angaben des Krankenhauses nicht bestätigt", "sourceId": "NC-DRG-AKTE-ENTWURF-1", "requiresEvidence": true, "onlyWhenDocumentsMissing": false },
     { "id": "NICHT_BEURTEILBAR", "label": "Nicht beurteilbar, Unterlagen fehlen", "sourceId": "NC-DRG-AKTE-ENTWURF-1", "requiresEvidence": false, "onlyWhenDocumentsMissing": true }
+  ],
+  "orderTypes": [
+    { "id": "ERSTAUFTRAG", "label": "Erstauftrag", "sourceId": "NC-DRG-AKTE-ENTWURF-1" },
+    { "id": "FOLGEAUFTRAG", "label": "Folgeauftrag", "sourceId": "NC-DRG-AKTE-ENTWURF-1", "followUp": true }
   ]
 }

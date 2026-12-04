@@ -281,6 +281,12 @@ test('Stellungnahme: offene Angaben laufend sehen, Beleg aus dem Leser, abschlie
   await page.getByRole('button', { name: /Unterlagensichtung/ }).click();
   await page.locator('.case-table tbody tr').filter({ hasText: 'DRG-2026-300214' }).click();
   const file = page.getByRole('region', { name: 'Fallakte' });
+  // Folgeauftrag: Unterlagen aus dem Vorauftrag lassen sich ausblenden, ohne dass die Akte umsortiert wird.
+  await file.getByRole('tab', { name: /Aktensichtung/ }).click();
+  await expect(file.locator('.dossier-order-type')).toContainText('Folgeauftrag · Vorauftrag DRG-2026-300214-1');
+  await expect(file.locator('.dossier-group[data-level=QUESTION]')).toContainText('OP-Bericht');
+  await file.locator('.dossier-only-new input').check();
+  await expect(file.locator('.dossier-group[data-level=QUESTION]')).not.toContainText('OP-Bericht');
   await file.getByRole('tab', { name: /Stellungnahme/ }).click();
   const status = file.locator('.statement-status');
   await expect(status).toContainText('4 Angaben offen');

@@ -38,6 +38,8 @@ export class DossierView {
   protected readonly dossier = signal<Dossier | null>(null);
   protected readonly failed = signal(false);
   protected readonly filter = signal('');
+  /** Im Folgeauftrag nur Dokumente zeigen, die nicht schon im Vorauftrag vorlagen. Gilt nur für die Sitzung. */
+  protected readonly onlyNew = signal(false);
   protected readonly open = signal<Record<string, boolean>>({ QUESTION: true });
   protected readonly limit = signal<Record<string, number>>({});
   protected readonly read = signal<ReadonlySet<string>>(new Set());
@@ -73,7 +75,9 @@ export class DossierView {
     const result: Record<string, Row[]> = Object.fromEntries(LEVELS.map((l) => [l, [] as Row[]]));
     if (!d) return result;
     const needle = this.filter().trim().toLocaleLowerCase('de-DE');
+    const onlyNew = this.onlyNew();
     for (const entry of d.entries) {
+      if (onlyNew && entry.reasons.some((r) => r.kind === 'PREVIOUS_ORDER')) continue;
       const doc = this.byId().get(entry.documentId);
       const title = doc?.title ?? entry.documentId;
       const code = doc?.documentClass ?? null;
@@ -100,6 +104,7 @@ export class DossierView {
     this.failed.set(false);
     this.read.set(new Set());
     this.limit.set({});
+    this.onlyNew.set(false);
     this.closeSearch();
     this.loading = this.api.dossier(id).subscribe({
       next: (d) => this.dossier.set(d),

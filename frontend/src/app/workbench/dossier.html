@@ -8,6 +8,14 @@
       </p>
     }
     @if (d.order; as o) {
+      @if (o.orderType; as ot) {
+        <p class="dossier-order-type"><strong>{{ t.orderType }}:</strong> {{ ot.label }}
+          @if (o.previousOrder; as po) {
+            · {{ format(t.previousOrder, po.reference) }}@if (po.completedOn) {, {{ format(t.previousCompleted, date(po.completedOn)) }}}
+            <span class="muted"> · {{ t.previousDocuments(po.documentCount) }}</span>
+          }
+        </p>
+      }
       @if (o.periodFrom || o.periodTo) {
         <p class="dossier-period"><strong>{{ t.period }}:</strong> {{ date(o.periodFrom) }} – {{ date(o.periodTo) }}</p>
       }
@@ -106,6 +114,9 @@
       <div class="dossier-toolbar">
         <h3>{{ t.documents }} <span class="count">{{ total() }}</span>
           @if (d.similarCount) { <span class="chip subtle dossier-similar">{{ format(t.similarCount, d.similarCount) }}</span> }</h3>
+        @if (d.order?.previousOrder?.documentCount) {
+          <label class="dossier-only-new small"><input type="checkbox" [checked]="onlyNew()" (change)="onlyNew.set($any($event.target).checked)"> {{ t.onlyNew }}</label>
+        }
         <input type="search" class="dossier-filter" [placeholder]="t.filter" [attr.aria-label]="t.filter"
           [value]="filter()" (input)="filter.set($any($event.target).value)">
       </div>
