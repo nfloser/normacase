@@ -47,6 +47,11 @@ System Design, Architektur, Datenschutz und Datenhaltung, Qualität und Betrieb,
 - Kodiervergleich Krankenhaus gegen MD mit Grouper-Schnittstelle und synthetischem Stub
 - Übersicht mit Fachbereichen
 
+## Nächste Version – DRG-Auftrag (in Arbeit: #478, #479)
+- Prüfumfang der Kodierung je Frage, vorab sichtbar, Nachfrage vor Änderungen außerhalb
+- Auftragsart und Folgeauftrag mit Unterlagen aus dem Vorauftrag
+- Offen: Sozialmedizinische Fallberatung (SFB) als eigenes Profil, sobald ihre Kapitel und Ergebnisse fachlich beschrieben sind; Korrespondenz mit Versandstatus
+
 ## Phase 6 – Abfragen wie in Azure DevOps (geplant)
 - Spaltenbreiten per Ziehen anpassen (#400)
 - Abfrage-Editor mit Bedingungen und Und/Oder (#401)

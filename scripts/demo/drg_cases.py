@@ -1,7 +1,7 @@
 """Fiktive Aufträge zur Krankenhausabrechnungsprüfung (DRG) für die Aktensichtung.
 
-Drei Vorgänge mit Auftrag (Prüfgegenstand, Bezugszeitraum, angeforderte Unterlagen) und Dokumentklassen nach der
-KDL. Die Dokumente sind Textexporte, wie sie aus Krankenhausinformationssystemen kommen. Der dritte Vorgang ist eine
+Drei Vorgänge mit Auftrag (Auftragsart, Prüfgegenstand, Bezugszeitraum, angeforderte Unterlagen) und Dokumentklassen
+nach der KDL; einer ist ein Folgeauftrag mit den Unterlagen des Vorauftrags. Die Dokumente sind Textexporte, wie sie aus Krankenhausinformationssystemen kommen. Der dritte Vorgang ist eine
 große Akte mit 3.000 Dokumenten, die in Teilen nachgeliefert wird.
 
 Alles wird beim Einliefern erzeugt, deterministisch (fester Zufallsstartwert), damit wiederholtes Einliefern
@@ -83,7 +83,7 @@ def primary() -> dict:
     later.append({**later[0], "id": "entlassung-fax", "title": "Entlassungsbericht (Fax)"})
     return {
         "number": "DRG-2026-300101", "displayName": "Brandt, Henrik · DRG · Primäre Fehlbelegung",
-        "order": {"profile": PROFILE, "period": {"from": stay[0], "to": stay[1]},
+        "order": {"profile": PROFILE, "orderType": "ERSTAUFTRAG", "period": {"from": stay[0], "to": stay[1]},
                   "questions": [{"id": "01", "topic": "PRIMAERE_FEHLBELEGUNG",
                                  "text": "Bestand die medizinische Notwendigkeit der Aufnahme in ein Krankenhaus zur stationären Behandlung?"}],
                   "requestedDocuments": [request("AD010103", "2026-10-15", "2026-10-19"), request("AU190102"),
@@ -121,11 +121,17 @@ def coding() -> dict:
         if i % 3 == 0:
             docs.append(doc(f"labor-{day}", f"Laborbefund intern {de(day)}", "LB120103", day,
                             [f"CRP {12 + (90 if 3 <= i <= 6 else 0)} mg/l", "Leukozyten im Normbereich" if i < 3 else "Leukozytose"]))
+    # Folgeauftrag: Einweisung, Aufnahme, OP, Röntgen, Entlassungsbericht und Pflegekurven lagen schon im
+    # Vorauftrag vor und kommen erneut mit; neu sind Verlegung, Sonographie, Konsil, Labor und der Scan.
+    previous = ["einweisung", "aufnahmebogen", "op-bericht", "roentgen-postop", "entlassung"] + [f"kurve-{d}" for d in days]
     return {
-        "number": "DRG-2026-300214", "displayName": "Vogt, Ilse · DRG · Kodierprüfung und Verweildauer",
-        "order": {"profile": PROFILE, "period": {"from": stay[0], "to": stay[1]},
+        "number": "DRG-2026-300214", "displayName": "Vogt, Ilse · DRG · Folgeauftrag Kodierung und Verweildauer",
+        "order": {"profile": PROFILE, "orderType": "FOLGEAUFTRAG",
+                  "previousOrder": {"reference": "DRG-2026-300214-1", "completedOn": "2026-10-28", "documentIds": previous},
+                  "period": {"from": stay[0], "to": stay[1]},
                   "questions": [
-                      {"id": "01", "topic": "KODIERPRUEFUNG", "text": "Ist die Hauptdiagnose korrekt kodiert?"},
+                      {"id": "01", "topic": "KODIERPRUEFUNG", "text": "Sind Haupt- und Nebendiagnosen korrekt kodiert?",
+                       "codingScope": ["MAIN_DIAGNOSIS", "SECONDARY_DIAGNOSIS"]},
                       {"id": "02", "topic": "SEKUNDAERE_FEHLBELEGUNG",
                        "text": "War die stationäre Behandlung in vollem Umfang medizinisch notwendig?"}],
                   "requestedDocuments": [request(c) for c in ("AD010103", "OP150103", "VL160106", "VL160105", "AD010106", "LB120103")],
@@ -217,11 +223,12 @@ def large() -> dict:
     first, rest = docs[:BATCH], docs[BATCH:]
     return {
         "number": "DRG-2026-300417", "displayName": "Kessler, Ruth · DRG · große Akte (3.000 Dokumente)",
-        "order": {"profile": PROFILE, "period": {"from": stay[0], "to": stay[1]},
+        "order": {"profile": PROFILE, "orderType": "ERSTAUFTRAG", "period": {"from": stay[0], "to": stay[1]},
                   "questions": [
                       {"id": "01", "topic": "SEKUNDAERE_FEHLBELEGUNG",
                        "text": "War die stationäre Behandlung in vollem Umfang medizinisch notwendig?"},
-                      {"id": "02", "topic": "KODIERPRUEFUNG", "text": "Ist die Hauptdiagnose korrekt kodiert?"}],
+                      {"id": "02", "topic": "KODIERPRUEFUNG", "text": "Ist die Hauptdiagnose korrekt kodiert?",
+                       "codingScope": ["MAIN_DIAGNOSIS"]}],
                   "requestedDocuments": [request(c) for c in ("AD010103", "VL160106", "VL160105", "AD010106", "OP150103", "LB120103")],
                   "hospitalCoding": {"billedDrg": "SYN-E31", "mainDiagnosis": "J18.9",
                                      "secondaryDiagnoses": ["I50.13", "E11.90", "E86"], "procedures": ["8-930"]}},

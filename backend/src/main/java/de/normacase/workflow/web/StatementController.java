@@ -102,6 +102,8 @@ class StatementController {
         for (int i = 0; i < s.order().questions().size(); i++) {
             var q = s.order().questions().get(i);
             ObjectNode qn = questions.addObject().put("id", q.id()).put("topic", q.topic()).put("text", q.text());
+            ArrayNode codingScope = qn.putArray("codingScope");
+            q.codingScope().forEach(t -> codingScope.add(t.name()));
             ArrayNode missing = qn.putArray("missingClasses");
             s.triage().questions().stream().filter(st -> st.questionId().equals(q.id())).findFirst()
                     .ifPresent(st -> st.missingClasses().forEach(missing::add));

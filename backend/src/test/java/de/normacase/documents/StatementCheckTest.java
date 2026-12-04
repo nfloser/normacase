@@ -173,4 +173,18 @@ class StatementCheckTest {
         assertThat(none.issues()).extracting(Issue::code)
                 .doesNotContain(Code.CODING_CHANGED_BUT_AGREED, Code.CODING_NOT_GROUPABLE);
     }
+
+    @Test
+    void codingChangeOutsideScopeIsAHintForTheWholeProcess() {
+        Evidence e = new Evidence("entlassung", 1);
+        Result r = checkWithCoding(List.of(answer("01", "BESTAETIGT", "x", e), answer("02", "NICHT_BESTAETIGT", "x", e)),
+                new StatementCheck.CodingState(1, true, List.of(CodingChange.Target.PROCEDURE)));
+        Issue outside = r.issues().stream().filter(i -> i.code() == Code.CODING_CHANGED_OUTSIDE_SCOPE).findFirst().orElseThrow();
+        assertThat(outside.questionId()).isNull();
+        assertThat(outside.values()).containsExactly("PROCEDURE");
+        assertThat(outside.severity()).isEqualTo(StatementCheck.Severity.HINT);
+        assertThat(r.complete()).isTrue();
+        Result inside = checkWithCoding(List.of(answer("02", "NICHT_BESTAETIGT", "x", e)), new StatementCheck.CodingState(1, true));
+        assertThat(inside.issues()).extracting(Issue::code).doesNotContain(Code.CODING_CHANGED_OUTSIDE_SCOPE);
+    }
 }

@@ -1,3 +1,4 @@
+import { NgTemplateOutlet } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, DestroyRef, computed, effect, inject, input, output, signal, untracked } from '@angular/core';
 import { Subscription } from 'rxjs';
@@ -25,6 +26,7 @@ interface Editing { readonly target: CodingTarget; readonly fromCode: string | n
 @Component({
   selector: 'nc-coding',
   templateUrl: './coding.html',
+  imports: [NgTemplateOutlet],
 })
 export class CodingView {
   readonly processId = input.required<string>();
@@ -44,6 +46,10 @@ export class CodingView {
   protected readonly draft = signal('');
   protected readonly error = signal<string | null>(null);
   protected readonly busy = signal(false);
+  /** Bereich außerhalb des Prüfumfangs, für den gerade nachgefragt wird, und was danach geschehen soll. */
+  protected readonly asking = signal<{ readonly target: CodingTarget; readonly run: () => void } | null>(null);
+  /** Bereiche, die der Gutachter trotz fehlender Frage bearbeiten will; gilt bis zum Neuladen. */
+  private readonly confirmed = signal<ReadonlySet<CodingTarget>>(new Set());
 
   /** Zeilen je Abschnitt: Kodes des Krankenhauses in ihrer Reihenfolge, danach hinzugefügte. */
   protected readonly rows = computed<Record<string, Row[]>>(() => {
@@ -80,17 +86,57 @@ export class CodingView {
     this.loading?.unsubscribe();
     this.coding.set(null);
     this.editing.set(null);
+    this.asking.set(null);
+    this.confirmed.set(new Set());
     this.error.set(null);
     // 404: Der Auftrag bringt keine Kodierung mit; dann gibt es nichts anzuzeigen.
     this.loading = this.api.coding(id).subscribe({ next: (c) => this.coding.set(c), error: () => this.coding.set(null) });
   }
 
+  /** Fragen, die den Bereich beauftragen. Ohne Angabe des Servers gilt alles als beauftragt. */
+  protected scopeOf(target: CodingTarget): string[] | null {
+    const scope = this.coding()?.scope;
+    return scope ? (scope[target] ?? []) : null;
+  }
+
+  protected inScope(target: CodingTarget): boolean {
+    const ids = this.scopeOf(target);
+    return ids === null || ids.length > 0;
+  }
+
+  /**
+   * Außerhalb des Prüfumfangs wird vor der ersten Bearbeitung eines Bereichs nachgefragt, nicht hinterher. Es ist
+   * keine Sperre: Nach „Trotzdem ändern“ geht es ohne weitere Nachfrage weiter.
+   */
+  private guard(target: CodingTarget, run: () => void): void {
+    if (this.inScope(target) || this.confirmed().has(target)) {
+      this.asking.set(null);
+      run();
+      return;
+    }
+    this.editing.set(null);
+    this.asking.set({ target, run });
+    queueMicrotask(() => document.getElementById(`coding-ask-${target.toLowerCase()}`)?.focus());
+  }
+
+  protected confirmOutside(): void {
+    const a = this.asking();
+    if (!a) return;
+    this.confirmed.set(new Set([...this.confirmed(), a.target]));
+    this.asking.set(null);
+    a.run();
+  }
+
+  protected cancelOutside(): void {
+    this.asking.set(null);
+  }
+
   protected startReplace(target: CodingTarget, fromCode: string): void {
-    this.open({ target, fromCode });
+    this.guard(target, () => this.open({ target, fromCode }));
   }
 
   protected startAdd(target: CodingTarget): void {
-    this.open({ target, fromCode: null });
+    this.guard(target, () => this.open({ target, fromCode: null }));
   }
 
   private open(editing: Editing): void {
@@ -128,7 +174,8 @@ export class CodingView {
   protected promote(code: string): void {
     const c = this.coding();
     if (!c) return;
-    this.save([...this.changes(), ...swap(c.hospital.mainDiagnosis, code)]);
+    // Ein Tausch ist eine Änderung der Hauptdiagnose (so zählt ihn auch der Server).
+    this.guard('MAIN_DIAGNOSIS', () => this.save([...this.changes(), ...swap(c.hospital.mainDiagnosis, code)]));
   }
 
   /** Tausch nur, solange weder Hauptdiagnose noch diese Nebendiagnose schon geändert sind. */
@@ -144,7 +191,7 @@ export class CodingView {
   }
 
   protected remove(target: CodingTarget, fromCode: string): void {
-    this.save([...this.changes(), { kind: 'REMOVE', target, fromCode, toCode: null }]);
+    this.guard(target, () => this.save([...this.changes(), { kind: 'REMOVE', target, fromCode, toCode: null }]));
   }
 
   /** Ein Tausch besteht aus zwei Ersetzungen; Rückgängig an einer Zeile nimmt beide zurück. */

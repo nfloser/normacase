@@ -207,7 +207,9 @@ paths:
         Unterlagen (RECEIVED, LATE, MISSING; Fristen in Europe/Berlin) und je Frage die Dokumentklassen, die laut
         Aktenprofil zuerst gesichtet werden, und die davon fehlenden. Das Aktenprofil ist kein Regelwerk.
         Fast gleiche Dokumente (Wort-Dreiergruppen ohne Vordruck, gleiche Klasse, Jaccard mindestens 0,6) tragen similarTo und den Grund
-        SIMILAR_CONTENT; ihre Stufe ändert sich nicht. similarCount zählt sie.
+        SIMILAR_CONTENT; ihre Stufe ändert sich nicht. similarCount zählt sie. Beim Folgeauftrag tragen Dokumente aus dem
+        Vorauftrag den Grund PREVIOUS_ORDER mit dessen Kennung, ebenfalls ohne Änderung der Stufe; order nennt orderType und
+        previousOrder.
       parameters:
         - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
       responses:
@@ -484,13 +486,17 @@ components:
         application/problem+json:
           schema: { $ref: '#/components/schemas/Problem' }
   schemas:
+    CodingTarget:
+      type: string
+      enum: [MAIN_DIAGNOSIS, SECONDARY_DIAGNOSIS, PROCEDURE]
+      description: Bereich der Kodierung (Hauptdiagnose, Nebendiagnosen, Prozeduren)
     CodingChange:
       type: object
       additionalProperties: false
       required: [kind, target]
       properties:
         kind: { type: string, enum: [REPLACE, ADD, REMOVE] }
-        target: { type: string, enum: [MAIN_DIAGNOSIS, SECONDARY_DIAGNOSIS, PROCEDURE] }
+        target: { $ref: '#/components/schemas/CodingTarget' }
         fromCode: { type: [string, 'null'], description: Kode des Krankenhauses bei REPLACE und REMOVE }
         toCode: { type: [string, 'null'], description: Neuer Kode bei REPLACE und ADD }
     Grouping:
@@ -525,6 +531,17 @@ components:
         hospital: { $ref: '#/components/schemas/Coding' }
         assessor: { $ref: '#/components/schemas/Coding' }
         changes: { type: array, items: { $ref: '#/components/schemas/CodingChange' } }
+        scope:
+          type: object
+          description: Prüfumfang. Je Bereich der Kodierung die Fragen, die ihn beauftragen; leer heißt nicht beauftragt.
+          properties:
+            MAIN_DIAGNOSIS: { type: array, items: { type: string } }
+            SECONDARY_DIAGNOSIS: { type: array, items: { type: string } }
+            PROCEDURE: { type: array, items: { type: string } }
+        outsideScope:
+          type: array
+          description: Geänderte Bereiche, nach denen keine Frage fragt. Hinweis, keine Sperre. Ein Tausch von Haupt- und Nebendiagnose zählt als Hauptdiagnose.
+          items: { $ref: '#/components/schemas/CodingTarget' }
         impact:
           type: [object, 'null']
           properties:
@@ -574,6 +591,7 @@ components:
               id: { type: string }
               topic: { type: string }
               text: { type: string }
+              codingScope: { type: array, items: { $ref: '#/components/schemas/CodingTarget' } }
               missingClasses: { type: array, items: { type: string } }
               answer:
                 type: [object, 'null']
@@ -680,6 +698,22 @@ components:
             Vorgang.
           properties:
             profile: { type: string, pattern: '^[a-z0-9][a-z0-9.-]{0,63}$', examples: [public-reference.drg-akte] }
+            orderType:
+              type: string
+              pattern: '^[A-Z][A-Z0-9_]{0,63}$'
+              description: Auftragsart aus dem Aktenprofil. Bei einer Folgeart (followUp) ist previousOrder Pflicht, sonst nicht erlaubt.
+              examples: [FOLGEAUFTRAG]
+            previousOrder:
+              type: object
+              additionalProperties: false
+              required: [reference]
+              description: >-
+                Vorauftrag eines Folgeauftrags. NormaCase hält ihn nicht vor; das Fachsystem liefert seine Unterlagen mit
+                und nennt sie in documentIds (Kennungen aus documents dieser Einlieferung).
+              properties:
+                reference: { type: string, pattern: '^[A-Za-z0-9][A-Za-z0-9._/-]{0,63}$' }
+                completedOn: { type: string, format: date }
+                documentIds: { type: array, maxItems: 5000, uniqueItems: true, items: { type: string } }
             period:
               type: object
               additionalProperties: false
@@ -696,6 +730,13 @@ components:
                   id: { type: string, pattern: '^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$' }
                   topic: { type: string, pattern: '^[A-Z][A-Z0-9_]{0,63}$', examples: [PRIMAERE_FEHLBELEGUNG] }
                   text: { type: string, maxLength: 1000 }
+                  codingScope:
+                    type: array
+                    uniqueItems: true
+                    description: >-
+                      Prüfumfang der Frage: nach welchen Bereichen der Kodierung sie fragt. Nur bei einem Prüfgegenstand
+                      zur Kodierung. Fehlt er, gilt die ganze Kodierung als beauftragt.
+                    items: { $ref: '#/components/schemas/CodingTarget' }
             requestedDocuments:
               type: array
               maxItems: 200

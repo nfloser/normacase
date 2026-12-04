@@ -34,7 +34,9 @@
         <tbody [attr.data-target]="target">
           @for (r of rows()[target]; track $index; let first = $first) {
             <tr [attr.data-kind]="r.change?.kind ?? 'SAME'">
-              <th scope="row"><span [class.sr-only]="!first">{{ t.sections[target] }}</span></th>
+              <th scope="row"><span [class.sr-only]="!first">{{ t.sections[target] }}</span>
+                @if (first) { <ng-container [ngTemplateOutlet]="scopeChip" [ngTemplateOutletContext]="{ $implicit: target }" /> }
+              </th>
               <td class="mono">{{ r.hospital ?? '–' }}</td>
               <td>
                 @if (isEditing(target, r.hospital)) {
@@ -64,7 +66,18 @@
               </td>
             </tr>
           } @empty {
-            <tr><th scope="row">{{ t.sections[target] }}</th><td class="muted">{{ t.none }}</td><td></td><td></td></tr>
+            <tr><th scope="row">{{ t.sections[target] }} <ng-container [ngTemplateOutlet]="scopeChip" [ngTemplateOutletContext]="{ $implicit: target }" /></th><td class="muted">{{ t.none }}</td><td></td><td></td></tr>
+          }
+          @if (asking()?.target === target) {
+            <tr class="coding-ask">
+              <td colspan="4">
+                <div class="coding-ask-box" role="group" [attr.aria-labelledby]="'coding-ask-text-' + target.toLowerCase()">
+                  <span [id]="'coding-ask-text-' + target.toLowerCase()">{{ t.outsideAsk.replace('{0}', t.sections[target]) }}</span>
+                  <button type="button" class="button" [id]="'coding-ask-' + target.toLowerCase()" (click)="confirmOutside()">{{ t.outsideConfirm }}</button>
+                  <button type="button" class="button ghost" (click)="cancelOutside()">{{ t.cancel }}</button>
+                </div>
+              </td>
+            </tr>
           }
           @if (c.editable && target !== 'MAIN_DIAGNOSIS') {
             <tr class="coding-add-row">
@@ -89,3 +102,10 @@
     @if (error(); as e) { <p class="error-text" role="alert">{{ e }}</p> }
   </section>
 }
+
+<ng-template #scopeChip let-target>
+  @let ids = scopeOf(target);
+  @if (ids !== null) {
+    <span class="coding-scope" [attr.data-in]="ids.length > 0">{{ ids.length ? t.inScope(ids) : t.notInScope }}</span>
+  }
+</ng-template>

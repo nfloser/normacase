@@ -149,4 +149,49 @@ describe('CodingView', () => {
     expect(text(added.querySelector('.coding-tag'))).toBe('hinzugefügt');
     expect(el.querySelectorAll('.coding-table button').length).toBe(0);
   });
+
+  it('zeigt den Prüfumfang vorab und fragt vor einer Änderung außerhalb nach, statt sie zu sperren', () => {
+    const { fixture, el, http } = render(base({ scope: { MAIN_DIAGNOSIS: ['02'], SECONDARY_DIAGNOSIS: [], PROCEDURE: [] }, outsideScope: [] }));
+    expect(text(el.querySelector('tbody[data-target=MAIN_DIAGNOSIS] .coding-scope'))).toBe('Frage 02');
+    expect(el.querySelector('tbody[data-target=MAIN_DIAGNOSIS] .coding-scope')!.getAttribute('data-in')).toBe('true');
+    expect(text(el.querySelector('tbody[data-target=PROCEDURE] .coding-scope'))).toBe('nicht beauftragt');
+
+    const row = Array.from(el.querySelectorAll('tbody[data-target=SECONDARY_DIAGNOSIS] tr')).find((r) => r.textContent!.includes('T84.5'))!;
+    Array.from(row.querySelectorAll<HTMLButtonElement>('button')).find((b) => b.textContent === 'Streichen')!.click();
+    fixture.detectChanges();
+    http.expectNone('/api/v1/processes/p-1/coding/changes');
+    const ask = el.querySelector('tbody[data-target=SECONDARY_DIAGNOSIS] .coding-ask')!;
+    expect(text(ask)).toContain('Zu Nebendiagnosen liegt keine Frage vor. Trotzdem ändern?');
+
+    // Abbrechen lässt alles, wie es war.
+    Array.from(ask.querySelectorAll<HTMLButtonElement>('button')).find((b) => b.textContent === 'Abbrechen')!.click();
+    fixture.detectChanges();
+    expect(el.querySelector('.coding-ask')).toBeNull();
+
+    Array.from(row.querySelectorAll<HTMLButtonElement>('button')).find((b) => b.textContent === 'Streichen')!.click();
+    fixture.detectChanges();
+    el.querySelector<HTMLButtonElement>('#coding-ask-secondary_diagnosis')!.click();
+    const req = http.expectOne('/api/v1/processes/p-1/coding/changes');
+    expect(req.request.body.changes[0]).toEqual({ kind: 'REMOVE', target: 'SECONDARY_DIAGNOSIS', fromCode: 'T84.5', toCode: null });
+    req.flush({ ...removed, scope: { MAIN_DIAGNOSIS: ['02'], SECONDARY_DIAGNOSIS: [], PROCEDURE: [] }, outsideScope: ['SECONDARY_DIAGNOSIS'] });
+    fixture.detectChanges();
+
+    // Einmal bestätigt, fragt derselbe Bereich nicht erneut.
+    Array.from(el.querySelectorAll<HTMLButtonElement>('tbody[data-target=SECONDARY_DIAGNOSIS] button')).find((b) => b.textContent!.includes('Hinzufügen'))!.click();
+    fixture.detectChanges();
+    expect(el.querySelector('.coding-ask')).toBeNull();
+    expect(el.querySelector('#coding-secondary_diagnosis-new')).not.toBeNull();
+  });
+
+  it('fragt bei der Hauptdiagnose nicht nach, wenn eine Frage sie beauftragt, auch nicht beim Tausch', () => {
+    const { el, http } = render(base({ scope: { MAIN_DIAGNOSIS: ['02'], SECONDARY_DIAGNOSIS: [], PROCEDURE: [] } }));
+    const row = Array.from(el.querySelectorAll('tbody[data-target=SECONDARY_DIAGNOSIS] tr')).find((r) => r.textContent!.includes('N39.0'))!;
+    Array.from(row.querySelectorAll<HTMLButtonElement>('button')).find((b) => b.textContent === 'Als Hauptdiagnose')!.click();
+    expect(http.expectOne('/api/v1/processes/p-1/coding/changes').request.body.changes).toHaveLength(2);
+  });
+
+  it('zeigt ohne Angabe des Servers keinen Prüfumfang und fragt nie nach', () => {
+    const { el } = render(base());
+    expect(el.querySelector('.coding-scope')).toBeNull();
+  });
 });
