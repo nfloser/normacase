@@ -164,6 +164,10 @@ class IntakeController {
             if (profile.topic(q.topic()).isEmpty()) {
                 throw new InvalidDocumentException("$.order.questions", "Prüfgegenstand nicht im Aktenprofil: " + q.topic());
             }
+            if (!q.codingScope().isEmpty() && !profile.topic(q.topic()).orElseThrow().coding()) {
+                throw new InvalidDocumentException("$.order.questions",
+                        "Prüfumfang der Kodierung nur bei einem Prüfgegenstand zur Kodierung: " + q.id());
+            }
         }
     }
 
@@ -258,8 +262,9 @@ class IntakeController {
         return new DossierOrder(o.string("profile"), period == null ? null : period.optDate("from"),
                 period == null ? null : period.optDate("to"),
                 o.list("questions", (n, p) -> {
-                    Obj q = Obj.of(n, p).allow(Set.of("id", "topic", "text"));
-                    return new Question(q.string("id"), q.string("topic"), q.string("text"));
+                    Obj q = Obj.of(n, p).allow(Set.of("id", "topic", "text", "codingScope"));
+                    return new Question(q.string("id"), q.string("topic"), q.string("text"),
+                            q.list("codingScope", IntakeController::codingTarget));
                 }),
                 o.list("requestedDocuments", (n, p) -> {
                     Obj r = Obj.of(n, p).allow(Set.of("documentClass", "requestedOn", "dueOn"));
@@ -278,7 +283,15 @@ class IntakeController {
                 o.list("secondaryDiagnoses", IntakeController::code), o.list("procedures", IntakeController::code));
     }
 
-    private static String code(tools.jackson.databind.JsonNode n, String path) {
+    private static de.normacase.documents.CodingChange.Target codingTarget(tools.jackson.databind.JsonNode n, String path) {
+        try {
+            return de.normacase.documents.CodingChange.Target.valueOf(code(n, path));
+        } catch (IllegalArgumentException e) {
+            throw new InvalidDocumentException(path, "Unbekannter Bereich der Kodierung");
+        }
+    }
+
+        private static String code(tools.jackson.databind.JsonNode n, String path) {
         if (n == null || !n.isString()) {
             throw new InvalidDocumentException(path, "Text erwartet");
         }

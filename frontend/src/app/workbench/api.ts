@@ -75,6 +75,8 @@ export interface Dossier {
 }
 export interface DossierQuestion {
   readonly id: string; readonly topic: string; readonly text: string;
+  /** Prüfumfang der Kodierung; leer heißt nicht eingeschränkt. Fehlt bei älteren Servern. */
+  readonly codingScope?: readonly CodingTarget[];
   readonly documentClasses: readonly string[]; readonly missingClasses: readonly string[];
 }
 export interface DossierRequest {
@@ -147,7 +149,7 @@ export interface Statement {
   readonly documentClasses: Record<string, string>;
   readonly topics: Record<string, string>;
   readonly findings: StatementFinding[];
-  readonly questions: { id: string; topic: string; text: string; missingClasses: string[]; answer: StatementAnswer | null }[];
+  readonly questions: { id: string; topic: string; text: string; codingScope?: CodingTarget[]; missingClasses: string[]; answer: StatementAnswer | null }[];
   readonly issues: StatementIssue[];
 }
 export type CodingKind = 'REPLACE' | 'ADD' | 'REMOVE';
@@ -175,6 +177,10 @@ export interface CodingComparison {
   readonly hospital: Coding;
   readonly assessor: Coding;
   readonly changes: CodingChange[];
+  /** Prüfumfang: je Bereich die Fragen, die ihn beauftragen; leer heißt nicht beauftragt. Fehlt bei älteren Servern. */
+  readonly scope?: Partial<Record<CodingTarget, string[]>>;
+  /** Geänderte Bereiche ohne Frage dazu. */
+  readonly outsideScope?: CodingTarget[];
   readonly impact: { drgChanged: boolean; relativeWeightDelta: string; amountDelta: string } | null;
 }
 export interface AnswerRequest { finding: string | null; statement: string; evidence: StatementEvidence[] }

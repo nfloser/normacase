@@ -484,13 +484,17 @@ components:
         application/problem+json:
           schema: { $ref: '#/components/schemas/Problem' }
   schemas:
+    CodingTarget:
+      type: string
+      enum: [MAIN_DIAGNOSIS, SECONDARY_DIAGNOSIS, PROCEDURE]
+      description: Bereich der Kodierung (Hauptdiagnose, Nebendiagnosen, Prozeduren)
     CodingChange:
       type: object
       additionalProperties: false
       required: [kind, target]
       properties:
         kind: { type: string, enum: [REPLACE, ADD, REMOVE] }
-        target: { type: string, enum: [MAIN_DIAGNOSIS, SECONDARY_DIAGNOSIS, PROCEDURE] }
+        target: { $ref: '#/components/schemas/CodingTarget' }
         fromCode: { type: [string, 'null'], description: Kode des Krankenhauses bei REPLACE und REMOVE }
         toCode: { type: [string, 'null'], description: Neuer Kode bei REPLACE und ADD }
     Grouping:
@@ -525,6 +529,17 @@ components:
         hospital: { $ref: '#/components/schemas/Coding' }
         assessor: { $ref: '#/components/schemas/Coding' }
         changes: { type: array, items: { $ref: '#/components/schemas/CodingChange' } }
+        scope:
+          type: object
+          description: Prüfumfang. Je Bereich der Kodierung die Fragen, die ihn beauftragen; leer heißt nicht beauftragt.
+          properties:
+            MAIN_DIAGNOSIS: { type: array, items: { type: string } }
+            SECONDARY_DIAGNOSIS: { type: array, items: { type: string } }
+            PROCEDURE: { type: array, items: { type: string } }
+        outsideScope:
+          type: array
+          description: Geänderte Bereiche, nach denen keine Frage fragt. Hinweis, keine Sperre. Ein Tausch von Haupt- und Nebendiagnose zählt als Hauptdiagnose.
+          items: { $ref: '#/components/schemas/CodingTarget' }
         impact:
           type: [object, 'null']
           properties:
@@ -574,6 +589,7 @@ components:
               id: { type: string }
               topic: { type: string }
               text: { type: string }
+              codingScope: { type: array, items: { $ref: '#/components/schemas/CodingTarget' } }
               missingClasses: { type: array, items: { type: string } }
               answer:
                 type: [object, 'null']
@@ -696,6 +712,13 @@ components:
                   id: { type: string, pattern: '^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$' }
                   topic: { type: string, pattern: '^[A-Z][A-Z0-9_]{0,63}$', examples: [PRIMAERE_FEHLBELEGUNG] }
                   text: { type: string, maxLength: 1000 }
+                  codingScope:
+                    type: array
+                    uniqueItems: true
+                    description: >-
+                      Prüfumfang der Frage: nach welchen Bereichen der Kodierung sie fragt. Nur bei einem Prüfgegenstand
+                      zur Kodierung. Fehlt er, gilt die ganze Kodierung als beauftragt.
+                    items: { $ref: '#/components/schemas/CodingTarget' }
             requestedDocuments:
               type: array
               maxItems: 200

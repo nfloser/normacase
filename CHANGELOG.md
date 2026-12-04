@@ -2,6 +2,12 @@
 
 ## Unveröffentlicht
 
+**Prüfumfang**
+- Fragen zur Kodierung nennen optional die beauftragten Bereiche (`codingScope`: Hauptdiagnose, Nebendiagnosen, Prozeduren); ohne Angabe gilt die ganze Kodierung
+- Kodiervergleich zeigt je Bereich vorab „Frage 02“ oder „nicht beauftragt“ und fragt vor der ersten Änderung außerhalb nach, statt sie zu sperren
+- Hinweis in der laufenden Vollständigkeit bei Änderungen außerhalb des Prüfumfangs; ein Tausch von Haupt- und Nebendiagnose zählt als Hauptdiagnose
+- Prüfumfang an den Fragen in Aktensichtung und Stellungnahme; Vorführfälle 300214 und 300417 mit Prüfumfang
+
 ## 1.1.0 – 2026-11-30
 
 Krankenhausabrechnungsprüfung (DRG): Akte sichten, Fragen beantworten, Kodierung vergleichen. Ausgerichtet an einer Vorführung der Begutachtungssoftware in einer Testumgebung; Aktenprofil, Ergebnisarten und Grouper sind öffentliche Referenz bzw. synthetisch und fachlich nicht freigegeben.

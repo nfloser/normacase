@@ -154,6 +154,11 @@ export class DossierView {
     return `${label(this.classLabels(), code, code)}`;
   }
 
+  /** Bereich der Kodierung, nach dem eine Frage fragt (Prüfumfang). */
+  protected scopeText(target: string): string {
+    return label(de.coding.sections, target, target);
+  }
+
   protected topicText(topic: string): string {
     return label(this.dossier()?.profile?.topics ?? {}, topic, topic);
   }

@@ -151,6 +151,71 @@ class CodingIntegrationTest {
     }
 
     @Test
+    void scopeOfTheQuestionsIsShownBeforeAndChangesOutsideItAreNamedAfterwards() throws Exception {
+        String body = """
+                {"externalReference": {"system": "host-a", "caseId": "CODING-SCOPE"},
+                 "subject": {"displayName": "Synthetische Person"},
+                 "order": {"profile": "public-reference.drg-akte",
+                           "questions": [{"id": "01", "topic": "SEKUNDAERE_FEHLBELEGUNG", "text": "Dauer notwendig?"},
+                                         {"id": "02", "topic": "KODIERPRUEFUNG", "text": "Hauptdiagnose korrekt?",
+                                          "codingScope": ["MAIN_DIAGNOSIS"]}],
+                           "hospitalCoding": %s},
+                 "documents": [%s]}""".formatted(CODING, DossierIntegrationTest.doc("e", "AD010103", "2026-09-12", "Bericht"));
+        String response = mvc.perform(post("/api/v1/intake").with(HOST).header("Idempotency-Key", "coding-scope")
+                        .contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
+        String id = StrictJson.MAPPER.readTree(response).get("processId").stringValue();
+        String path = "/api/v1/processes/" + id + "/coding";
+
+        mvc.perform(get(path).with(ASSESSOR))
+                .andExpect(jsonPath("$.scope.MAIN_DIAGNOSIS[0]").value("02"))
+                .andExpect(jsonPath("$.scope.SECONDARY_DIAGNOSIS").isEmpty())
+                .andExpect(jsonPath("$.scope.PROCEDURE").isEmpty())
+                .andExpect(jsonPath("$.outsideScope").isEmpty());
+        mvc.perform(get("/api/v1/processes/" + id + "/dossier").with(ASSESSOR))
+                .andExpect(jsonPath("$.order.questions[0].codingScope").isEmpty())
+                .andExpect(jsonPath("$.order.questions[1].codingScope[0]").value("MAIN_DIAGNOSIS"));
+
+        // Nebendiagnose gestrichen, obwohl nur nach der Hauptdiagnose gefragt ist: erlaubt, aber benannt.
+        mvc.perform(put(path + "/changes").with(ASSESSOR).contentType(MediaType.APPLICATION_JSON)
+                        .content(changes("[{\"kind\": \"REMOVE\", \"target\": \"SECONDARY_DIAGNOSIS\", \"fromCode\": \"T84.5\"}]")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.outsideScope[0]").value("SECONDARY_DIAGNOSIS"));
+        mvc.perform(get("/api/v1/processes/" + id + "/statement").with(ASSESSOR))
+                .andExpect(jsonPath("$.questions[1].codingScope[0]").value("MAIN_DIAGNOSIS"))
+                .andExpect(jsonPath("$.issues[?(@.code == 'CODING_CHANGED_OUTSIDE_SCOPE')].severity").value("HINT"))
+                .andExpect(jsonPath("$.issues[?(@.code == 'CODING_CHANGED_OUTSIDE_SCOPE')].values[0]").value("SECONDARY_DIAGNOSIS"));
+
+        // Tausch von Haupt- und Nebendiagnose zählt als Hauptdiagnose und liegt im Umfang.
+        mvc.perform(put(path + "/changes").with(ASSESSOR).contentType(MediaType.APPLICATION_JSON)
+                        .content(changes("""
+                                [{"kind": "REPLACE", "target": "MAIN_DIAGNOSIS", "fromCode": "M16.1", "toCode": "N39.0"},
+                                 {"kind": "REPLACE", "target": "SECONDARY_DIAGNOSIS", "fromCode": "N39.0", "toCode": "M16.1"}]""")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.outsideScope").isEmpty());
+    }
+
+    @Test
+    void codingScopeIsOnlyAcceptedOnCodingQuestionsAndWithKnownAreas() throws Exception {
+        String template = """
+                {"externalReference": {"system": "host-a", "caseId": "%s"},
+                 "subject": {"displayName": "Synthetische Person"},
+                 "order": {"profile": "public-reference.drg-akte",
+                           "questions": [{"id": "01", "topic": "%s", "text": "Frage?", "codingScope": %s}]},
+                 "documents": [%s]}""";
+        String doc = DossierIntegrationTest.doc("a", "AD010103", "2026-09-12", "Text");
+        mvc.perform(post("/api/v1/intake").with(HOST).header("Idempotency-Key", "scope-bad-1").contentType(MediaType.APPLICATION_JSON)
+                        .content(template.formatted("SCOPE-BAD-1", "PRIMAERE_FEHLBELEGUNG", "[\"MAIN_DIAGNOSIS\"]", doc)))
+                .andExpect(status().isBadRequest());
+        mvc.perform(post("/api/v1/intake").with(HOST).header("Idempotency-Key", "scope-bad-2").contentType(MediaType.APPLICATION_JSON)
+                        .content(template.formatted("SCOPE-BAD-2", "KODIERPRUEFUNG", "[\"ZUSATZENTGELT\"]", doc)))
+                .andExpect(status().isBadRequest());
+        mvc.perform(post("/api/v1/intake").with(HOST).header("Idempotency-Key", "scope-bad-3").contentType(MediaType.APPLICATION_JSON)
+                        .content(template.formatted("SCOPE-BAD-3", "KODIERPRUEFUNG", "[\"PROCEDURE\", \"PROCEDURE\"]", doc)))
+                .andExpect(status().isUnprocessableContent());
+    }
+
+    @Test
     void invalidHospitalCodingIsRejectedAtIntakeAndOrdersWithoutCodingHaveNone() throws Exception {
         String template = """
                 {"externalReference": {"system": "host-a", "caseId": "%s"},

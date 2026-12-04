@@ -773,6 +773,13 @@ details.raw pre { margin: 0; max-height: 340px; overflow: auto; padding: .7rem; 
 .coding-editor { display: flex; gap: .35rem; align-items: center; flex-wrap: wrap; }
 .coding-editor input { width: 9rem; text-transform: uppercase; }
 .coding .error-text { margin: 0; color: var(--nc-bad); font-size: .85rem; }
+/* Prüfumfang: beauftragt zeigt die Frage, nicht beauftragt ist neutral und wird vor dem Ändern nachgefragt. */
+.coding-scope { display: block; margin-top: .15rem; font-size: .72rem; font-weight: 500; color: var(--nc-text-2); }
+.coding-scope[data-in='true'] { color: var(--nc-info); }
+.coding-ask td { background: var(--nc-warn-bg); }
+.coding-ask-box { display: flex; gap: .5rem; align-items: center; flex-wrap: wrap; font-size: .85rem; color: var(--nc-text); }
+.coding-ask-box span { margin-right: auto; }
+.question-scope { display: inline-flex; gap: .3rem; flex-wrap: wrap; }
 .statement-layout > .split-questions { container-type: inline-size; }
 .split-questions > nc-coding { display: block; padding: 1rem 1rem 0; }
 .split-questions > nc-coding:empty { display: none; }

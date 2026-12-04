@@ -49,6 +49,18 @@ Die Bedingung „nur wenn Unterlagen fehlen“ entspricht der Beobachtung, dass 
 Unterlagen nicht zu einer vollständigen Akte passen darf. Ob die echte Gutachtenmaske weitere Ergebnisse kennt
 (z. B. teilweise bestätigt) und wie sie benannt sind, ist offen.
 
+## Prüfumfang
+
+Der Prüfumfang kommt mit dem Auftrag, nicht aus dem Profil: Eine Frage zur Kodierung nennt unter `codingScope`, nach
+welchen Bereichen sie fragt (Hauptdiagnose, Nebendiagnosen, Prozeduren). Anlass ist die Beobachtung in der
+Sandbox-Vorführung, dass die Begutachtungssoftware erst nach einer Änderung meldet, zur Hauptdiagnose liege keine
+Fragestellung vor. NormaCase zeigt den Umfang vorher und fragt vor der ersten Änderung eines nicht beauftragten
+Bereichs nach. Offen für die fachliche Prüfung:
+
+- Benennt der Auftrag der Krankenkasse den Prüfumfang je Frage in diesen drei Bereichen, oder feiner (einzelne Kodes,
+  Zusatzentgelte, Beatmungsstunden)?
+- Wie läuft eine Prüferweiterung ab, und muss NormaCase sie als eigenen Schritt mit Genehmigung abbilden?
+
 ## Abgleich mit der Kodierung
 
 Der Prüfgegenstand „Kodierprüfung“ ist mit `coding: true` gekennzeichnet, das Ergebnis „bestätigt“ mit

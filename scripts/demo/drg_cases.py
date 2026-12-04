@@ -125,7 +125,8 @@ def coding() -> dict:
         "number": "DRG-2026-300214", "displayName": "Vogt, Ilse · DRG · Kodierprüfung und Verweildauer",
         "order": {"profile": PROFILE, "period": {"from": stay[0], "to": stay[1]},
                   "questions": [
-                      {"id": "01", "topic": "KODIERPRUEFUNG", "text": "Ist die Hauptdiagnose korrekt kodiert?"},
+                      {"id": "01", "topic": "KODIERPRUEFUNG", "text": "Sind Haupt- und Nebendiagnosen korrekt kodiert?",
+                       "codingScope": ["MAIN_DIAGNOSIS", "SECONDARY_DIAGNOSIS"]},
                       {"id": "02", "topic": "SEKUNDAERE_FEHLBELEGUNG",
                        "text": "War die stationäre Behandlung in vollem Umfang medizinisch notwendig?"}],
                   "requestedDocuments": [request(c) for c in ("AD010103", "OP150103", "VL160106", "VL160105", "AD010106", "LB120103")],
@@ -221,7 +222,8 @@ def large() -> dict:
                   "questions": [
                       {"id": "01", "topic": "SEKUNDAERE_FEHLBELEGUNG",
                        "text": "War die stationäre Behandlung in vollem Umfang medizinisch notwendig?"},
-                      {"id": "02", "topic": "KODIERPRUEFUNG", "text": "Ist die Hauptdiagnose korrekt kodiert?"}],
+                      {"id": "02", "topic": "KODIERPRUEFUNG", "text": "Ist die Hauptdiagnose korrekt kodiert?",
+                       "codingScope": ["MAIN_DIAGNOSIS"]}],
                   "requestedDocuments": [request(c) for c in ("AD010103", "VL160106", "VL160105", "AD010106", "OP150103", "LB120103")],
                   "hospitalCoding": {"billedDrg": "SYN-E31", "mainDiagnosis": "J18.9",
                                      "secondaryDiagnoses": ["I50.13", "E11.90", "E86"], "procedures": ["8-930"]}},

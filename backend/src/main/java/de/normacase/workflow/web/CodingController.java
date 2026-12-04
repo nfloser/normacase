@@ -79,7 +79,11 @@ class CodingController {
         grouping(hospital.putObject("grouping"), c.hospitalGrouping());
         ObjectNode assessor = coding(o.putObject("assessor"), c.assessor());
         grouping(assessor.putObject("grouping"), c.assessorGrouping());
-        var changes = o.putArray("changes");
+        ObjectNode scope = o.putObject("scope");
+        c.scope().forEach((target, questions) -> questions.forEach(scope.putArray(target.name())::add));
+        var outside = o.putArray("outsideScope");
+        c.outsideScope().forEach(t -> outside.add(t.name()));
+                var changes = o.putArray("changes");
         c.changes().forEach(ch -> changes.addObject().put("kind", ch.kind().name()).put("target", ch.target().name())
                 .put("fromCode", ch.fromCode()).put("toCode", ch.toCode()));
         if (c.hasImpact()) {

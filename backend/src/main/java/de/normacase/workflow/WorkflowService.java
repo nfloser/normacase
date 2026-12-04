@@ -252,7 +252,8 @@ public class WorkflowService {
         var assessor = de.normacase.documents.CodingChanges.apply(hospital, changes);
         var grouping = grouper.group(new de.normacase.grouping.Grouper.Coding(assessor.mainDiagnosis(),
                 assessor.secondaryDiagnoses(), assessor.procedures()));
-        return new StatementCheck.CodingState(changes.size(), grouping.status() != de.normacase.grouping.Grouper.Status.UNKNOWN);
+        return new StatementCheck.CodingState(changes.size(), grouping.status() != de.normacase.grouping.Grouper.Status.UNKNOWN,
+                de.normacase.documents.CodingScope.outside(order, profiles.profile(order.profileId()).orElse(null), changes));
     }
 
     /** Antworten lassen sich nur in der Sichtung ändern, nicht während der Freigabe. */

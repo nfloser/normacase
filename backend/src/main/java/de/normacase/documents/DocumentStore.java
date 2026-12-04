@@ -143,7 +143,18 @@ public interface DocumentStore {
 
     List<CodingChange> codingChanges(UUID processId);
 
-    record Question(String id, String topic, String text) {
+    /**
+     * Frage des Auftrags. {@code codingScope}: Bereiche der Kodierung, nach denen die Frage fragt (Prüfumfang). Leer
+     * heißt: nicht eingeschränkt; bei einem Prüfgegenstand zur Kodierung gilt dann die ganze Kodierung als beauftragt.
+     */
+    record Question(String id, String topic, String text, List<CodingChange.Target> codingScope) {
+        public Question {
+            codingScope = codingScope == null ? List.of() : List.copyOf(codingScope);
+        }
+
+        public Question(String id, String topic, String text) {
+            this(id, topic, text, List.of());
+        }
     }
 
     record RequestedDocument(String documentClass, LocalDate requestedOn, LocalDate dueOn) {

@@ -296,10 +296,11 @@ class JdbcDocumentStore implements DocumentStore {
         for (int i = 0; i < order.questions().size(); i++) {
             Question q = order.questions().get(i);
             jdbc.sql("""
-                    insert into documents.order_question (process_id, question_id, position, topic, text)
-                    values (:p, :id, :pos, :topic, :text)""")
+                    insert into documents.order_question (process_id, question_id, position, topic, text, coding_scope)
+                    values (:p, :id, :pos, :topic, :text, :scope)""")
                     .param("p", processId).param("id", q.id()).param("pos", i + 1).param("topic", q.topic())
-                    .param("text", q.text()).update();
+                    .param("text", q.text())
+                    .param("scope", q.codingScope().stream().map(Enum::name).toArray(String[]::new)).update();
         }
         for (RequestedDocument r : order.requestedDocuments()) {
             jdbc.sql("""
@@ -379,6 +380,9 @@ class JdbcDocumentStore implements DocumentStore {
             if (q.text() == null || q.text().isBlank() || q.text().length() > 1000) {
                 throw new InvalidDocumentContentException(q.id(), "Fragetext fehlt oder ist zu lang");
             }
+            if (q.codingScope().size() != new HashSet<>(q.codingScope()).size()) {
+                throw new InvalidDocumentContentException(q.id(), "Bereich der Kodierung doppelt genannt");
+            }
         }
         Set<String> classes = new HashSet<>();
         for (RequestedDocument r : order.requestedDocuments()) {
@@ -403,8 +407,11 @@ class JdbcDocumentStore implements DocumentStore {
             return Optional.empty();
         }
         List<Question> questions = jdbc.sql("""
-                select question_id, topic, text from documents.order_question where process_id = :p order by position""")
-                .param("p", processId).query((rs, n) -> new Question(rs.getString(1), rs.getString(2), rs.getString(3))).list();
+                select question_id, topic, text, coding_scope from documents.order_question where process_id = :p
+                order by position""")
+                .param("p", processId).query((rs, n) -> new Question(rs.getString(1), rs.getString(2), rs.getString(3),
+                        java.util.Arrays.stream((String[]) rs.getArray(4).getArray())
+                                .map(de.normacase.documents.CodingChange.Target::valueOf).toList())).list();
         List<RequestedDocument> requested = jdbc.sql("""
                 select document_class, requested_on, due_on from documents.requested_document where process_id = :p
                 order by document_class""")

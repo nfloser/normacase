@@ -194,6 +194,11 @@ export class StatementView {
     return this.t.question.replace('{0}', id);
   }
 
+  /** Bereich der Kodierung, nach dem eine Frage fragt (Prüfumfang). */
+  protected scopeText(target: string): string {
+    return label(de.coding.sections, target, target);
+  }
+
   protected topicLabel(topic: string): string {
     return label(this.statement()?.topics ?? {}, topic, topic);
   }
@@ -203,10 +208,11 @@ export class StatementView {
     return label(this.t.issues, issue.code, issue.code).replace('{0}', values);
   }
 
-  /** Werte sind Dokumentklassen oder Dokument-IDs; angezeigt werden Bezeichnung bzw. Titel. */
+  /** Werte sind Dokumentklassen, Dokument-IDs oder Bereiche der Kodierung; angezeigt werden Bezeichnung bzw. Titel. */
   private valueText(value: string): string {
     const classes = this.statement()?.documentClasses ?? {};
     if (Object.hasOwn(classes, value)) return classes[value];
+    if (Object.hasOwn(de.coding.sections, value)) return de.coding.sections[value];
     return this.titles().get(value) ?? value;
   }
 

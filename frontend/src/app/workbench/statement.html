@@ -43,6 +43,9 @@
           </span>
         </header>
         <p class="statement-question-text">{{ q.text }}</p>
+        @if (q.codingScope?.length) {
+          <p class="small muted statement-scope">{{ t.codingScope }}: @for (c of q.codingScope; track c; let last = $last) { {{ scopeText(c) }}@if (!last) {, } }</p>
+        }
 
         <fieldset class="statement-findings" [id]="fieldId(q.id, 'FINDING')" tabindex="-1" [disabled]="!s.editable"
           [attr.aria-invalid]="!!issueAt(q.id, 'FINDING')">

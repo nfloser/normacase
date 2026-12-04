@@ -16,7 +16,11 @@
           <h3>{{ t.questions }}</h3>
           @for (q of o.questions; track q.id) {
             <article class="dossier-question">
-              <div class="dossier-question-head"><span class="chip">{{ topicText(q.topic) }}</span><span class="mono muted">Nr. {{ q.id }}</span></div>
+              <div class="dossier-question-head"><span class="chip">{{ topicText(q.topic) }}</span>
+                @if (q.codingScope?.length) {
+                  <span class="question-scope" [attr.aria-label]="t.codingScope">@for (c of q.codingScope; track c) { <span class="chip subtle">{{ scopeText(c) }}</span> }</span>
+                }
+                <span class="mono muted">Nr. {{ q.id }}</span></div>
               <p>{{ q.text }}</p>
               @if (q.documentClasses.length) {
                 <p class="small"><strong>{{ t.firstLook }}:</strong>

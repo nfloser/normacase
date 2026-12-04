@@ -225,6 +225,8 @@ class WorkbenchController {
                 var q = order.questions().get(i);
                 var s = status.get(i);
                 ObjectNode qn = questions.addObject().put("id", q.id()).put("topic", q.topic()).put("text", q.text());
+                ArrayNode codingScope = qn.putArray("codingScope");
+                q.codingScope().forEach(t -> codingScope.add(t.name()));
                 s.documentClasses().forEach(qn.putArray("documentClasses")::add);
                 s.missingClasses().forEach(qn.putArray("missingClasses")::add);
             }
