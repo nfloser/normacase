@@ -125,6 +125,7 @@ export const de = {
       number: 'Vorgangsnummer',
       status: 'Bearbeitungsstand',
       request: 'Prüfanlass',
+      orderType: 'Auftragsart',
       next: 'Nächster Schritt',
       result: 'Prüfergebnis',
       received: 'Eingang',

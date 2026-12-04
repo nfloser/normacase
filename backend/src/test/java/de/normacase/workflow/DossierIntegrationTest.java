@@ -229,6 +229,10 @@ class DossierIntegrationTest {
                 .andExpect(jsonPath("$.entries[?(@.documentId == 'alt')].reasons[?(@.kind == 'PREVIOUS_ORDER')].value")
                         .value("DRG-2026-300100-1"))
                 .andExpect(jsonPath("$.entries[?(@.documentId == 'neu')].reasons[?(@.kind == 'PREVIOUS_ORDER')]").isEmpty());
+        // In der Fallliste steht die Auftragsart mit der Bezeichnung aus dem Aktenprofil.
+        mvc.perform(get("/api/v1/processes").param("queue", "documents").with(WorkflowIntegrationTest.ASSESSOR))
+                .andExpect(jsonPath("$[?(@.processId == '" + id + "')].orderType.id").value("FOLGEAUFTRAG"))
+                .andExpect(jsonPath("$[?(@.processId == '" + id + "')].orderType.label").value("Folgeauftrag"));
 
         // Mit dem Auftrag geht auch die Zuordnung zum Vorauftrag.
         mvc.perform(delete("/api/v1/intake/" + id).with(WorkflowIntegrationTest.HOST)).andExpect(status().isNoContent());

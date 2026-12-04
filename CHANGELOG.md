@@ -2,6 +2,9 @@
 
 ## Unveröffentlicht
 
+**Auftragsart in der Fallliste**
+- Neue wählbare Spalte „Auftragsart“ (Erstauftrag, Folgeauftrag) mit Bezeichnung aus dem Aktenprofil, als Auswahl filterbar und im Abfrage-Editor nutzbar
+
 **Auftragsart und Folgeauftrag**
 - Auftragsarten im Aktenprofil (`orderTypes`), im DRG-Profil Erstauftrag und Folgeauftrag als Entwurf
 - Folgeauftrag nennt den Vorauftrag mit Kennung, Abschlusstag und den Dokumenten, die schon dort vorlagen; unstimmige Angaben werden beim Eingang abgelehnt

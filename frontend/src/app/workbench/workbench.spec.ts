@@ -203,6 +203,19 @@ describe('Workbench', () => {
     expect(localStorage.getItem('normacase.workbench.view.v2.gutachterin.a')).toBeNull();
   });
 
+  it('zeigt die Auftragsart als wählbare Spalte mit Bezeichnung aus dem Aktenprofil', async () => {
+    const fixture = await render();
+    const wb = fixture.componentInstance as unknown as { cellText(p: unknown, c: string): string; updateView(v: object): void };
+    expect(wb.cellText(summary('x', { orderType: { id: 'FOLGEAUFTRAG', label: 'Folgeauftrag' } }), 'orderType')).toBe('Folgeauftrag');
+    expect(wb.cellText(summary('y'), 'orderType')).toBe('');
+    wb.updateView({ columns: ['number', 'orderType'] });
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    expect(Array.from(el.querySelectorAll('.case-table thead tr:first-child th')).map((th) => th.textContent!.trim())).toContain('Auftragsart');
+    // Auswahlliste statt Freitext, wie bei Prüfanlass und Bearbeitungsstand.
+    expect(el.querySelector('select[aria-label="Filter für Auftragsart"]')).not.toBeNull();
+  });
+
   it('passt Spalten über die Spaltenoptionen an', async () => {
     const fixture = await render();
     const el = fixture.nativeElement as HTMLElement;

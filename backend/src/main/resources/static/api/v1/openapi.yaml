@@ -189,7 +189,7 @@ paths:
       parameters:
         - { name: queue, in: query, required: true, schema: { type: string, enum: [review, clarification, conflict, technical, documents, approval, done] } }
       responses:
-        '200': { description: Vorgangsliste; dossierProfile nennt das Aktenprofil des Auftrags oder ist null }
+        '200': { description: Vorgangsliste; dossierProfile nennt das Aktenprofil des Auftrags oder ist null, orderType die Auftragsart mit id und Bezeichnung aus dem Profil oder null }
   /api/v1/processes/{id}:
     get:
       summary: Fallakte mit Entscheidungspfad, Dokumenten, Verlauf und erlaubten Aktionen
