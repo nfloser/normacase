@@ -83,8 +83,9 @@ class WorkbenchController {
                        p.received_at, p.expires_at, s.display_name, p.confirmed_by,
                        (select count(*) from documents.document d where d.process_id = p.process_id),
                        jsonb_array_length(coalesce(p.assessment->'assessment'->'missingRequiredFields', '[]'::jsonb)),
-                       (select o.profile_id from documents.dossier_order o where o.process_id = p.process_id)
+                       o.profile_id, o.order_type
                 from workflow.process p left join workflow.process_subject s on s.process_id = p.process_id
+                left join documents.dossier_order o on o.process_id = p.process_id
                 where p.queue = :q order by p.received_at, p.process_id limit 500""")
                 .param("q", q.id())
                 .query((rs, n) -> {
@@ -101,6 +102,15 @@ class WorkbenchController {
                     o.put("documentCount", rs.getInt(11));
                     o.put("missingFieldCount", rs.getInt(12));
                     o.put("dossierProfile", rs.getString(13));
+                    // Auftragsart mit Bezeichnung aus dem Aktenprofil; unbekannt bleibt die Kennung stehen.
+                    String type = rs.getString(14);
+                    if (type == null) {
+                        o.putNull("orderType");
+                    } else {
+                        String label = rs.getString(13) == null ? null : profiles.profile(rs.getString(13))
+                                .flatMap(pr -> pr.orderType(type)).map(t -> t.label()).orElse(null);
+                        o.putObject("orderType").put("id", type).put("label", label == null ? type : label);
+                    }
                     return o;
                 }).list();
         return json(list);

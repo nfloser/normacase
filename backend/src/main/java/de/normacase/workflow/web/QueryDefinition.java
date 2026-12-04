@@ -40,8 +40,8 @@ final class QueryDefinition {
 
     private static Map<String, String> columns() {
         Map<String, String> m = new LinkedHashMap<>();
-        for (String c : List.of("subject", "number", "status", "request", "next", "result", "confirmedBy", "release",
-                "system", "folder")) {
+        for (String c : List.of("subject", "number", "status", "request", "orderType", "next", "result", "confirmedBy",
+                "release", "system", "folder")) {
             m.put(c, "text");
         }
         m.put("received", "date");

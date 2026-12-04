@@ -19,7 +19,7 @@ export type QueryOp = 'contains' | 'is' | 'isNot' | 'eq' | 'lt' | 'gt' | 'betwee
 export type Join = 'and' | 'or';
 
 export const FIELD_KIND: Readonly<Record<QueryField, FieldKind>> = {
-  queue: 'text', subject: 'text', number: 'text', status: 'text', request: 'text', next: 'text', result: 'text',
+  queue: 'text', subject: 'text', number: 'text', status: 'text', request: 'text', orderType: 'text', next: 'text', result: 'text',
   received: 'date', expires: 'date', missing: 'number', documents: 'number', confirmedBy: 'text', release: 'text',
   system: 'text', folder: 'text',
 };

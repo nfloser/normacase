@@ -19,6 +19,8 @@ export interface ProcessSummary {
   readonly missingFieldCount: number;
   /** Aktenprofil des Auftrags, falls einer mitgeliefert wurde. */
   readonly dossierProfile?: string | null;
+  /** Auftragsart mit Bezeichnung aus dem Aktenprofil; fehlt bei älteren Servern. */
+  readonly orderType?: { readonly id: string; readonly label: string } | null;
   /** Arbeitsliste, aus der der Vorgang geladen wurde (von der Oberfläche gesetzt). */
   readonly queue?: string;
 }
