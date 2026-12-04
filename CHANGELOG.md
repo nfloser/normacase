@@ -2,6 +2,10 @@
 
 ## Unveröffentlicht
 
+**Sicherheit und Datenschutz**
+- Anforderungsregister (`docs/sicherheit/anforderungsregister.md`): DSGVO, SGB I/V/X, SDM und BSI TR-03161 je Anforderung mit Zuständigkeit (NormaCase, Haus, Fachsystem), Umsetzung, Nachweis und Stand; keine Prüfbescheinigung
+- Die CI prüft, dass jeder genannte Test und jede Datei existiert
+
 **Auftragsart und Folgeauftrag**
 - Auftragsarten im Aktenprofil (`orderTypes`), im DRG-Profil Erstauftrag und Folgeauftrag als Entwurf
 - Folgeauftrag nennt den Vorauftrag mit Kennung, Abschlusstag und den Dokumenten, die schon dort vorlagen; unstimmige Angaben werden beim Eingang abgelehnt

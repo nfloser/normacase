@@ -1,6 +1,6 @@
 # Checkliste nach BSI TR-03161 (Teil 2 und 3)
 
-Stand: 21.11.2026 · Arbeitsliste, keine Prüfbescheinigung. Die Zuordnung folgt den Prüfbereichen der Richtlinie; die einzelnen Prüfaspekte sind vor einer echten Prüfung gegen die jeweils gültige Fassung abzugleichen. Spalte „Nachweis“ nennt Test, Konfiguration oder Dokument im Repository.
+Stand: 21.11.2026 · Arbeitsliste, keine Prüfbescheinigung. Übergreifend mit DSGVO und SGB im [Anforderungsregister](anforderungsregister.md). Die Zuordnung folgt den Prüfbereichen der Richtlinie; die einzelnen Prüfaspekte sind vor einer echten Prüfung gegen die jeweils gültige Fassung abzugleichen. Spalte „Nachweis“ nennt Test, Konfiguration oder Dokument im Repository.
 
 | Prüfbereich | Umsetzung | Nachweis | Stand |
 |---|---|---|---|
