@@ -2,6 +2,12 @@
 
 ## Unveröffentlicht
 
+**Abfrage-Editor**
+- Bedingungen wie in Azure DevOps: Feld (alle Spalten und Arbeitsliste), Operator je Feldart, Wert, verknüpft mit Und/Oder, aufeinanderfolgende Zeilen in Klammern gruppierbar
+- Text: enthält, ist, ist nicht (mit Auswahl der vorhandenen Werte); Zahl und Datum: =, <, >, zwischen; Fristen „in den nächsten N Tagen“ nach deutschem Kalendertag
+- Klammern zuerst, Und vor Oder; halb ausgefüllte Zeilen zählen nicht
+- Bedingungen werden mit der Abfrage gespeichert, Bedingungen auf Namen nur in der Sitzung; Auswertung im Browser auf den geladenen Vorgängen
+
 ## 1.1.0 – 2026-11-30
 
 Krankenhausabrechnungsprüfung (DRG): Akte sichten, Fragen beantworten, Kodierung vergleichen. Ausgerichtet an einer Vorführung der Begutachtungssoftware in einer Testumgebung; Aktenprofil, Ergebnisarten und Grouper sind öffentliche Referenz bzw. synthetisch und fachlich nicht freigegeben.

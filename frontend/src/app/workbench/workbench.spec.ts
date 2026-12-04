@@ -219,6 +219,53 @@ describe('Workbench', () => {
     expect(el.querySelector('.explorer')!.textContent).toContain('Nicht erfüllt');
   });
 
+  it('filtert mit dem Abfrage-Editor nach Bedingungen und speichert sie ohne Namensfelder', async () => {
+    localStorage.clear();
+    const fixture = await render();
+    const el = fixture.nativeElement as HTMLElement;
+    const rows = () => el.querySelectorAll('.case-table tbody tr').length;
+    expect(rows()).toBe(2);
+    el.querySelector<HTMLButtonElement>('.query-editor-toggle')!.click();
+    fixture.detectChanges();
+    const editor = () => el.querySelector('nc-query-editor')!;
+    const change = (sel: string, value: string) => {
+      const e = editor().querySelector<HTMLSelectElement | HTMLInputElement>(sel)!;
+      e.value = value;
+      e.dispatchEvent(new Event(e instanceof HTMLSelectElement ? 'change' : 'input'));
+      fixture.detectChanges();
+    };
+    Array.from(editor().querySelectorAll<HTMLButtonElement>('button')).find((b) => b.textContent!.includes('Bedingung hinzufügen'))!.click();
+    fixture.detectChanges();
+    change('select[aria-label="Feld Zeile 1"]', 'result');
+    change('select[aria-label="Operator Zeile 1"]', 'is');
+    // Für „ist“ bietet der Editor die Werte der Liste zur Auswahl an.
+    change('select[aria-label="Wert Zeile 1"]', 'Voraussetzungen nicht erfüllt');
+    expect(rows()).toBe(1);
+    expect(el.querySelector('.query-editor-toggle .count')!.textContent).toBe('1');
+
+    // Oder mit einer Namensbedingung: gilt in der Sitzung, wird aber nicht gespeichert.
+    Array.from(editor().querySelectorAll<HTMLButtonElement>('button')).find((b) => b.textContent!.includes('Bedingung hinzufügen'))!.click();
+    fixture.detectChanges();
+    change('select[aria-label="Verknüpfung Zeile 2"]', 'or');
+    change('select[aria-label="Feld Zeile 2"]', 'subject');
+    change('input[aria-label="Wert Zeile 2"]', 'VG-a');
+    expect(editor().textContent).toContain('gelten nur in dieser Sitzung');
+    fixture.componentInstance['saveQuery']('Nicht erfüllt');
+    fixture.detectChanges();
+    const stored = JSON.parse(localStorage.getItem('normacase.workbench.view.v2.gutachterin.a')!);
+    expect(stored.queries[0].clauses).toEqual([{ join: 'and', grouped: false, field: 'result', op: 'is', value: 'Voraussetzungen nicht erfüllt', value2: '' }]);
+    expect(JSON.stringify(stored)).not.toContain('VG-a');
+
+    // Zurücksetzen leert auch den Editor; die Abfrage stellt die Bedingung wieder her.
+    fixture.componentInstance['clearAllFilters']();
+    fixture.detectChanges();
+    expect(rows()).toBe(2);
+    fixture.componentInstance['openQuery'](stored.queries[0]);
+    await settle(fixture);
+    expect(rows()).toBe(1);
+    expect(editor()).not.toBeNull();
+  });
+
   it('blendet die Vorschau mit F4 aus, öffnet mit Doppelklick und kehrt zurück', async () => {
     const fixture = await render();
     const el = fixture.nativeElement as HTMLElement;

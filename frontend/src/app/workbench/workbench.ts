@@ -19,6 +19,8 @@ import {
   COLUMN_IDS, COLUMN_WIDTHS, ColumnId, DEFAULT_COLUMNS, Filters, PREVIEW_MAX, PREVIEW_MIN, SELECT_COLUMNS, SavedQuery, ViewSettings,
   ViewStore, DEFAULT_VIEW, DENSITIES, PLATFORM_SYSTEM, clampPreview, rowTone, storableFilters,
 } from './case-view';
+import { QueryEditor } from './query-editor';
+import { Clause, FieldValue, QUERY_FIELDS, QueryField, activeCount, berlinDay, matches, storableClauses } from './query';
 
 type Load<T> = { state: 'loading' } | { state: 'ready'; value: T } | { state: 'error' };
 /** Arbeitslisten wie im bisherigen Fallexplorer; Bestätigt und Versendet stehen unter „Meine Ablage“. */
@@ -35,7 +37,7 @@ const EMPTY_WORKSPACE: Workspace = { folders: [], marks: [], queueColors: {} };
  */
 @Component({
   selector: 'nc-workbench',
-  imports: [CaseFile, PackWorkbench, ReferenceExamples, VolumeOverview, EvidenceSearch, AreaOverview],
+  imports: [CaseFile, PackWorkbench, ReferenceExamples, VolumeOverview, EvidenceSearch, AreaOverview, QueryEditor],
   templateUrl: './workbench.html',
   host: {
     '(document:keydown.f4)': 'toggleDetails($event)',
@@ -67,6 +69,17 @@ export class Workbench {
   /** Ansicht: Spalten, Färbung, Sortierung, gespeicherte Abfragen. Wird je Konto im Browser gehalten. */
   protected readonly view = signal<ViewSettings>(this.store.load(''));
   protected readonly filters = signal<Filters>({});
+  /** Bedingungen des Abfrage-Editors; gelten bis zum Leeren, gespeichert nur über „Als Abfrage speichern“. */
+  protected readonly clauses = signal<Clause[]>([]);
+  protected readonly queryEditor = signal(false);
+  protected readonly activeClauses = computed(() => activeCount(this.clauses()));
+  /** Bezeichnungen der Felder im Editor: Spaltennamen der Liste und die Arbeitsliste. */
+  protected readonly fieldLabels = computed(() => Object.fromEntries(QUERY_FIELDS.map((f) =>
+    [f, f === 'queue' ? de.wb.queryEditor.queue : this.columnLabel(f)])) as Record<QueryField, string>);
+  protected readonly fieldOptions = computed(() => ({
+    ...this.options(),
+    queue: [...WORK_LISTS, ...PERSONAL].map((q) => this.queueLabel(q)),
+  }) as Partial<Record<QueryField, readonly string[]>>);
   protected readonly columnDialog = signal<ColumnId[] | null>(null);
   protected readonly queryDialog = signal(false);
   protected readonly columns = computed(() => this.view().columns);
@@ -110,8 +123,11 @@ export class Workbench {
     const filters = Object.entries(this.filters())
       .filter((e): e is [ColumnId, string] => !!e[1]?.trim())
       .map(([id, v]) => [id, v.trim().toLocaleLowerCase('de-DE')] as const);
+    const clauses = this.clauses();
+    const today = berlinDay(new Date().toISOString()) ?? '';
     const filtered = this.inQueue().filter((p) =>
       (!q || this.searchText(p).includes(q)) &&
+      matches(clauses, (f) => this.fieldValue(p, f), today) &&
       filters.every(([id, v]) => SELECT_COLUMNS.has(id)
         ? this.cellText(p, id).toLocaleLowerCase('de-DE') === v
         : this.cellText(p, id).toLocaleLowerCase('de-DE').includes(v)));
@@ -349,6 +365,7 @@ export class Workbench {
 
   protected clearAllFilters(): void {
     this.filters.set({});
+    this.clauses.set([]);
     this.query.set('');
   }
 
@@ -374,7 +391,7 @@ export class Workbench {
     { id: 'file', items: ['open', 'copy-id', 'copy-result'] },
     { id: 'edit', items: ['select-all', 'clear'] },
     { id: 'view', items: ['detail', 'orientation', 'navigation', 'density', 'columns', 'filters', 'colors', 'reset', 'refresh'] },
-    { id: 'cases', items: ['confirm', 'approve', 'new-folder', 'move', 'mark', 'bookmark', 'note', 'package', 'save-query'] },
+    { id: 'cases', items: ['confirm', 'approve', 'new-folder', 'move', 'mark', 'bookmark', 'note', 'package', 'query-editor', 'save-query'] },
     { id: 'extras', items: ['x-pruefwerkstatt', 'x-referenzfaelle', 'x-massenfaelle', 'x-nachweise'] },
   ];
 
@@ -395,7 +412,7 @@ export class Workbench {
       case 'move': case 'mark': case 'bookmark': return this.targetIds().length > 0 && !this.busy();
       case 'note': return this.targetIds().length === 1 && this.canNote(this.targetIds()) && !this.busy();
       case 'package': return this.canPackage(this.targetIds()) && !this.busy();
-      case 'detail': case 'orientation': case 'columns': case 'filters': case 'save-query': return inList;
+      case 'detail': case 'orientation': case 'columns': case 'filters': case 'save-query': case 'query-editor': return inList;
       default: return true;
     }
   }
@@ -435,6 +452,7 @@ export class Workbench {
       case 'note': this.begin('note', this.targetIds()); break;
       case 'package': this.downloadPackage(this.targetIds()); break;
       case 'save-query': this.openQueryDialog(); break;
+      case 'query-editor': this.toggleQueryEditor(); break;
       case 'x-pruefwerkstatt': case 'x-referenzfaelle': case 'x-massenfaelle': case 'x-nachweise':
         this.openExtras(action.slice(2)); break;
     }
@@ -571,6 +589,18 @@ export class Workbench {
         const id = this.mark(p.processId)?.folderId;
         return id ? (this.workspace().folders.find((f) => f.id === id)?.label ?? '') : '';
       }
+    }
+  }
+
+  /** Wert eines Vorgangs für den Abfrage-Editor: Anzeigetext der Liste, dazu Zahl oder Kalendertag. */
+  private fieldValue(p: ProcessSummary, f: QueryField): FieldValue {
+    switch (f) {
+      case 'queue': return { text: p.queue ? this.queueLabel(p.queue) : '' };
+      case 'received': return { text: this.cellText(p, f), day: berlinDay(p.receivedAt) };
+      case 'expires': return { text: this.cellText(p, f), day: berlinDay(p.expiresAt) };
+      case 'missing': return { text: this.cellText(p, f), number: p.missingFieldCount };
+      case 'documents': return { text: this.cellText(p, f), number: p.documentCount };
+      default: return { text: this.cellText(p, f) };
     }
   }
 
@@ -727,7 +757,8 @@ export class Workbench {
   protected saveQuery(name: string): void {
     const trimmed = name.trim().slice(0, 60);
     if (!trimmed) return;
-    const query: SavedQuery = { name: trimmed, queue: this.queue(), columns: this.columns(), filters: storableFilters(this.filters()), sort: this.sort() };
+    const query: SavedQuery = { name: trimmed, queue: this.queue(), columns: this.columns(), filters: storableFilters(this.filters()),
+      clauses: storableClauses(this.clauses()), sort: this.sort() };
     this.updateView({ queries: [...this.view().queries.filter((q) => q.name !== trimmed), query].slice(-20) });
     this.queryDialog.set(false);
     this.flash(de.wb.querySaved(trimmed));
@@ -737,6 +768,12 @@ export class Workbench {
     this.openQueue(q.queue === ALL || QUEUES.includes(q.queue) || isPersonalView(q.queue, this.workspace().folders) ? q.queue : ALL);
     this.updateView({ columns: q.columns, sort: q.sort, showFilters: this.view().showFilters || Object.keys(q.filters).length > 0 });
     this.filters.set({ ...q.filters });
+    this.clauses.set([...q.clauses]);
+    if (q.clauses.length) this.queryEditor.set(true);
+  }
+
+  protected toggleQueryEditor(): void {
+    this.queryEditor.update((v) => !v);
   }
 
   protected deleteQuery(name: string): void {

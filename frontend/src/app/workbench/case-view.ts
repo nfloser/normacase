@@ -1,5 +1,6 @@
 import { Injectable } from '@angular/core';
 import { ProcessSummary } from './api';
+import { Clause, storableClauses } from './query';
 
 /** Spalten der Fallliste. Die Fachwerte kommen aus der API; hier wird nur angezeigt, sortiert und gefiltert. */
 export const COLUMN_IDS = ['subject', 'number', 'status', 'request', 'next', 'result', 'received', 'expires', 'missing', 'documents', 'confirmedBy', 'release', 'system', 'folder'] as const;
@@ -33,6 +34,8 @@ export interface SavedQuery {
   readonly queue: string;
   readonly columns: readonly ColumnId[];
   readonly filters: Filters;
+  /** Bedingungen des Abfrage-Editors; ohne Namensfelder. */
+  readonly clauses: readonly Clause[];
   readonly sort: SortState;
 }
 
@@ -165,6 +168,7 @@ export function sanitize(v: unknown): ViewSettings {
         queue: String(q['queue']),
         columns: columns(q['columns']),
         filters: storableFilters(q['filters']),
+        clauses: storableClauses(q['clauses']),
         sort: sort(q['sort']),
       })),
   };
