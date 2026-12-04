@@ -215,7 +215,10 @@ test('Abfragen: auf dem Server speichern und mit der Rolle Gutachter teilen', as
   await logout(page);
 
   await login(page, 'gutachterin.a');
-  await page.locator('.nav-query').filter({ hasText: 'Unterlagen fürs Team' }).getByRole('button', { name: /löschen/ }).click();
+  // Der Löschknopf erscheint beim Darüberfahren.
+  const mine = page.locator('.nav-query').filter({ hasText: 'Unterlagen fürs Team' });
+  await mine.hover();
+  await mine.getByRole('button', { name: /löschen/ }).click();
   await expect(page.locator('.nav-query').filter({ hasText: 'Unterlagen fürs Team' })).toHaveCount(0);
   await logout(page);
 });
