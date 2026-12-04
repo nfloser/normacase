@@ -14,12 +14,12 @@ import java.util.regex.Pattern;
 
 /**
  * Aktenprofil ({@code dossier-profile.json}): Dokumentklassen, welche Klassen je Prüfgegenstand zuerst gesichtet
- * werden, und welche Ergebnisse der Gutachter je Frage wählen kann. Kein Regelwerk; es ordnet die Akte und beschreibt
- * die Form der Stellungnahme, bewertet aber nichts.
+ * werden, welche Ergebnisse der Gutachter je Frage wählen kann und welche Auftragsarten es gibt. Kein Regelwerk; es
+ * ordnet die Akte und beschreibt die Form der Stellungnahme, bewertet aber nichts.
  */
 public record DossierProfile(String profileId, String releaseId, String label, String validationLevel,
         String reviewState, List<Source> sources, List<DocumentClass> documentClasses, List<Topic> topics,
-        List<Finding> findings) {
+        List<Finding> findings, List<OrderType> orderTypes) {
 
     public static final Pattern CLASS_CODE = Pattern.compile("[A-Z]{2}[0-9]{6}");
     private static final Pattern ID = Pattern.compile("[a-z0-9][a-z0-9.-]{0,63}");
@@ -32,11 +32,17 @@ public record DossierProfile(String profileId, String releaseId, String label, S
         documentClasses = List.copyOf(documentClasses);
         topics = List.copyOf(topics);
         findings = findings == null ? List.of() : List.copyOf(findings);
+        orderTypes = orderTypes == null ? List.of() : List.copyOf(orderTypes);
+    }
+
+    public DossierProfile(String profileId, String releaseId, String label, String validationLevel, String reviewState,
+            List<Source> sources, List<DocumentClass> documentClasses, List<Topic> topics, List<Finding> findings) {
+        this(profileId, releaseId, label, validationLevel, reviewState, sources, documentClasses, topics, findings, List.of());
     }
 
     public DossierProfile(String profileId, String releaseId, String label, String validationLevel, String reviewState,
             List<Source> sources, List<DocumentClass> documentClasses, List<Topic> topics) {
-        this(profileId, releaseId, label, validationLevel, reviewState, sources, documentClasses, topics, List.of());
+        this(profileId, releaseId, label, validationLevel, reviewState, sources, documentClasses, topics, List.of(), List.of());
     }
 
     public record Source(String id, String authority, String title, String version, String sourceLocation,
@@ -70,6 +76,17 @@ public record DossierProfile(String profileId, String releaseId, String label, S
         }
     }
 
+    /**
+     * Auftragsart. {@code followUp}: Der Auftrag folgt auf einen Vorauftrag; das Fachsystem nennt ihn und welche
+     * Unterlagen schon dort vorlagen.
+     */
+    public record OrderType(String id, String label, String sourceId, boolean followUp) {
+    }
+
+    public Optional<OrderType> orderType(String id) {
+        return orderTypes.stream().filter(t -> t.id().equals(id)).findFirst();
+    }
+
     public Optional<Finding> finding(String id) {
         return findings.stream().filter(f -> f.id().equals(id)).findFirst();
     }
@@ -87,7 +104,7 @@ public record DossierProfile(String profileId, String releaseId, String label, S
     /** Liest ein Profil strikt und prüft die inneren Verweise. */
     public static DossierProfile read(String json) {
         Obj root = StrictJson.parseObject(json).allow(Set.of("formatVersion", "profileId", "releaseId", "label",
-                "validationLevel", "reviewState", "sources", "documentClasses", "topics", "findings"));
+                "validationLevel", "reviewState", "sources", "documentClasses", "topics", "findings", "orderTypes"));
         if (root.integer("formatVersion") != 1) {
             throw new InvalidDocumentException("$.formatVersion", "Nur Format 1 wird unterstützt");
         }
@@ -117,6 +134,10 @@ public record DossierProfile(String profileId, String releaseId, String label, S
                             "onlyWhenDocumentsMissing", "agreesWithHospital"));
                     return new Finding(o.string("id"), o.string("label"), o.string("sourceId"),
                             o.bool("requiresEvidence"), o.bool("onlyWhenDocumentsMissing"), o.optBool("agreesWithHospital", false));
+                }),
+                root.list("orderTypes", (n, p) -> {
+                    Obj o = Obj.of(n, p).allow(Set.of("id", "label", "sourceId", "followUp"));
+                    return new OrderType(o.string("id"), o.string("label"), o.string("sourceId"), o.optBool("followUp", false));
                 }));
         profile.validate();
         return profile;
@@ -159,6 +180,17 @@ public record DossierProfile(String profileId, String releaseId, String label, S
                     "Beleg verlangt und fehlende Unterlagen schließen sich aus: " + f.id());
             require(!(f.agreesWithHospital() && f.onlyWhenDocumentsMissing()), "$.findings",
                     "Zustimmung und fehlende Unterlagen schließen sich aus: " + f.id());
+        }
+        validateOrderTypes(sourceIds);
+    }
+
+    private void validateOrderTypes(Set<String> sourceIds) {
+        Set<String> ids = new HashSet<>();
+        for (OrderType t : orderTypes) {
+            require(TOPIC_ID.matcher(t.id()).matches(), "$.orderTypes", "Ungültige Auftragsart: " + t.id());
+            require(ids.add(t.id()), "$.orderTypes", "Auftragsart doppelt: " + t.id());
+            require(sourceIds.contains(t.sourceId()), "$.orderTypes", "Unbekannte Quelle: " + t.sourceId());
+            require(!t.label().isBlank() && t.label().length() <= 120, "$.orderTypes", "Bezeichnung fehlt: " + t.id());
         }
     }
 

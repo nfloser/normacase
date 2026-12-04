@@ -64,6 +64,10 @@ export interface Dossier {
     readonly documentClasses: Record<string, string>; readonly topics: Record<string, string>;
   } | null;
   readonly order: {
+    /** Auftragsart aus dem Aktenprofil; fehlt bei älteren Servern. */
+    readonly orderType?: { readonly id: string; readonly label: string; readonly followUp: boolean } | null;
+    /** Vorauftrag eines Folgeauftrags. */
+    readonly previousOrder?: { readonly reference: string; readonly completedOn: string | null; readonly documentCount: number } | null;
     readonly periodFrom: string | null; readonly periodTo: string | null;
     readonly questions: readonly DossierQuestion[];
     readonly requestedDocuments: readonly DossierRequest[];

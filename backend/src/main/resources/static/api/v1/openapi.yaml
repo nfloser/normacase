@@ -207,7 +207,9 @@ paths:
         Unterlagen (RECEIVED, LATE, MISSING; Fristen in Europe/Berlin) und je Frage die Dokumentklassen, die laut
         Aktenprofil zuerst gesichtet werden, und die davon fehlenden. Das Aktenprofil ist kein Regelwerk.
         Fast gleiche Dokumente (Wort-Dreiergruppen ohne Vordruck, gleiche Klasse, Jaccard mindestens 0,6) tragen similarTo und den Grund
-        SIMILAR_CONTENT; ihre Stufe ändert sich nicht. similarCount zählt sie.
+        SIMILAR_CONTENT; ihre Stufe ändert sich nicht. similarCount zählt sie. Beim Folgeauftrag tragen Dokumente aus dem
+        Vorauftrag den Grund PREVIOUS_ORDER mit dessen Kennung, ebenfalls ohne Änderung der Stufe; order nennt orderType und
+        previousOrder.
       parameters:
         - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
       responses:
@@ -696,6 +698,22 @@ components:
             Vorgang.
           properties:
             profile: { type: string, pattern: '^[a-z0-9][a-z0-9.-]{0,63}$', examples: [public-reference.drg-akte] }
+            orderType:
+              type: string
+              pattern: '^[A-Z][A-Z0-9_]{0,63}$'
+              description: Auftragsart aus dem Aktenprofil. Bei einer Folgeart (followUp) ist previousOrder Pflicht, sonst nicht erlaubt.
+              examples: [FOLGEAUFTRAG]
+            previousOrder:
+              type: object
+              additionalProperties: false
+              required: [reference]
+              description: >-
+                Vorauftrag eines Folgeauftrags. NormaCase hält ihn nicht vor; das Fachsystem liefert seine Unterlagen mit
+                und nennt sie in documentIds (Kennungen aus documents dieser Einlieferung).
+              properties:
+                reference: { type: string, pattern: '^[A-Za-z0-9][A-Za-z0-9._/-]{0,63}$' }
+                completedOn: { type: string, format: date }
+                documentIds: { type: array, maxItems: 5000, uniqueItems: true, items: { type: string } }
             period:
               type: object
               additionalProperties: false

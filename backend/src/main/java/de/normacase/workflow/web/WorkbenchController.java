@@ -217,6 +217,20 @@ class WorkbenchController {
             o.putNull("order");
         } else {
             ObjectNode ord = o.putObject("order");
+            var type = order.orderType() == null || profile == null ? null : profile.orderType(order.orderType()).orElse(null);
+            if (type == null) {
+                ord.putNull("orderType");
+            } else {
+                ord.putObject("orderType").put("id", type.id()).put("label", type.label()).put("followUp", type.followUp());
+            }
+            var previous = order.previousOrder();
+            if (previous == null) {
+                ord.putNull("previousOrder");
+            } else {
+                ord.putObject("previousOrder").put("reference", previous.reference())
+                        .put("completedOn", previous.completedOn() == null ? null : previous.completedOn().toString())
+                        .put("documentCount", previous.documentIds().size());
+            }
             ord.put("periodFrom", order.periodFrom() == null ? null : order.periodFrom().toString());
             ord.put("periodTo", order.periodTo() == null ? null : order.periodTo().toString());
             ArrayNode questions = ord.putArray("questions");

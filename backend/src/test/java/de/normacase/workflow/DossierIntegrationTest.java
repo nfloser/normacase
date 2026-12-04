@@ -195,4 +195,66 @@ class DossierIntegrationTest {
         assertThat(jdbc.sql("select count(*) from documents.document where process_id = cast(:id as uuid) and text_shingles is not null")
                 .param("id", id).query(Integer.class).single()).isEqualTo(2);
     }
+
+    static String followUp(String caseId, String orderExtra, String documents) {
+        return """
+                {"externalReference": {"system": "host-a", "caseId": "%s"},
+                 "subject": {"displayName": "Synthetische Person %s"},
+                 "order": {"profile": "public-reference.drg-akte", "period": {"from": "2026-04-04", "to": "2026-04-06"},
+                           "questions": [{"id": "01", "topic": "PRIMAERE_FEHLBELEGUNG", "text": "Aufnahme notwendig?"}]%s},
+                 "documents": %s}"""
+                .formatted(caseId, caseId, orderExtra, documents);
+    }
+
+    @Test
+    void followUpOrderNamesThePreviousOrderAndItsDocuments() throws Exception {
+        String documents = "[" + doc("alt", "AD010103", "2026-04-06", "Entlassungsbericht") + ","
+                + doc("neu", "AU190102", "2026-04-04", "Notaufnahmebericht") + "]";
+        String response = mvc.perform(post("/api/v1/intake").with(WorkflowIntegrationTest.HOST)
+                        .header("Idempotency-Key", "dossier-follow-1").contentType(MediaType.APPLICATION_JSON)
+                        .content(followUp("DOSSIER-FOLLOW-1", """
+                                , "orderType": "FOLGEAUFTRAG",
+                                  "previousOrder": {"reference": "DRG-2026-300100-1", "completedOn": "2026-10-30", "documentIds": ["alt"]}""",
+                                documents)))
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
+        String id = StrictJson.MAPPER.readTree(response).get("processId").stringValue();
+        mvc.perform(get("/api/v1/processes/" + id + "/dossier").with(WorkflowIntegrationTest.ASSESSOR))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.order.orderType.id").value("FOLGEAUFTRAG"))
+                .andExpect(jsonPath("$.order.orderType.label").value("Folgeauftrag"))
+                .andExpect(jsonPath("$.order.orderType.followUp").value(true))
+                .andExpect(jsonPath("$.order.previousOrder.reference").value("DRG-2026-300100-1"))
+                .andExpect(jsonPath("$.order.previousOrder.completedOn").value("2026-10-30"))
+                .andExpect(jsonPath("$.order.previousOrder.documentCount").value(1))
+                .andExpect(jsonPath("$.entries[?(@.documentId == 'alt')].reasons[?(@.kind == 'PREVIOUS_ORDER')].value")
+                        .value("DRG-2026-300100-1"))
+                .andExpect(jsonPath("$.entries[?(@.documentId == 'neu')].reasons[?(@.kind == 'PREVIOUS_ORDER')]").isEmpty());
+
+        // Mit dem Auftrag geht auch die Zuordnung zum Vorauftrag.
+        mvc.perform(delete("/api/v1/intake/" + id).with(WorkflowIntegrationTest.HOST)).andExpect(status().isNoContent());
+        assertThat(jdbc.sql("select count(*) from documents.previous_order_document where process_id = cast(:id as uuid)")
+                .param("id", id).query(Integer.class).single()).isZero();
+    }
+
+    @Test
+    void rejectsInconsistentOrderTypeAndPreviousOrder() throws Exception {
+        String documents = "[" + doc("a", "AD010103", "2026-04-06", "A") + "]";
+        String previous = "\"previousOrder\": {\"reference\": \"V-1\", \"documentIds\": [\"a\"]}";
+        String[][] cases = {
+                {"unbekannt", ", \"orderType\": \"ERFUNDEN\""},
+                {"ohne-vorauftrag", ", \"orderType\": \"FOLGEAUFTRAG\""},
+                {"erstauftrag-mit-vorauftrag", ", \"orderType\": \"ERSTAUFTRAG\", " + previous},
+                {"vorauftrag-ohne-art", ", " + previous},
+                {"fremdes-dokument", ", \"orderType\": \"FOLGEAUFTRAG\", " + previous.replace("[\"a\"]", "[\"b\"]")},
+        };
+        for (String[] c : cases) {
+            mvc.perform(post("/api/v1/intake").with(WorkflowIntegrationTest.HOST).header("Idempotency-Key", "dossier-type-" + c[0])
+                            .contentType(MediaType.APPLICATION_JSON).content(followUp("DOSSIER-TYPE-" + c[0], c[1], documents)))
+                    .andExpect(status().isBadRequest());
+        }
+        mvc.perform(post("/api/v1/intake").with(WorkflowIntegrationTest.HOST).header("Idempotency-Key", "dossier-type-kennung")
+                        .contentType(MediaType.APPLICATION_JSON).content(followUp("DOSSIER-TYPE-KENNUNG",
+                                ", \"orderType\": \"FOLGEAUFTRAG\", " + previous.replace("V-1", "-ungültig"), documents)))
+                .andExpect(status().isUnprocessableContent());
+    }
 }

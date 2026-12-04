@@ -114,4 +114,19 @@ class DossierTriageTest {
         assertThat(result.entries()).extracting(Entry::level).doesNotContain(Level.QUESTION);
         assertThat(result.questions()).singleElement().satisfies(q -> assertThat(q.documentClasses()).isEmpty());
     }
+
+    @Test
+    void documentsFromThePreviousOrderAreNamedButNotReordered() {
+        var followUp = new DossierOrder("test.drg", ORDER.periodFrom(), ORDER.periodTo(), ORDER.questions(),
+                ORDER.requestedDocuments(), null, "FOLGEAUFTRAG",
+                new DocumentStore.PreviousOrder("DRG-2026-300214-1", LocalDate.parse("2026-10-30"), List.of("entlassung", "kurve")));
+        var plain = byId(DossierTriage.triage(AKTE, ORDER, PROFILE, BERLIN));
+        var result = byId(DossierTriage.triage(AKTE, followUp, PROFILE, BERLIN));
+
+        assertThat(result.get("entlassung").level()).isEqualTo(plain.get("entlassung").level());
+        assertThat(result.get("entlassung").reasons()).last()
+                .isEqualTo(new DossierTriage.Reason(ReasonKind.PREVIOUS_ORDER, "DRG-2026-300214-1"));
+        assertThat(result.get("kurve").reasons()).extracting(DossierTriage.Reason::kind).contains(ReasonKind.PREVIOUS_ORDER);
+        assertThat(result.get("vorbefund").reasons()).extracting(DossierTriage.Reason::kind).doesNotContain(ReasonKind.PREVIOUS_ORDER);
+    }
 }

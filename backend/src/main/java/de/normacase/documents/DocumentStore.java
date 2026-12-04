@@ -112,13 +112,20 @@ public interface DocumentStore {
 
     /**
      * Auftrag zur Akte. {@code profileId} verweist auf ein Aktenprofil im Knowledge-Verzeichnis; Fragen tragen den
-     * Prüfgegenstand ({@code topic}) aus diesem Profil.
+     * Prüfgegenstand ({@code topic}) aus diesem Profil. {@code orderType} ist eine Auftragsart aus dem Profil oder
+     * {@code null}; {@code previousOrder} nur bei einem Folgeauftrag.
      */
     record DossierOrder(String profileId, LocalDate periodFrom, LocalDate periodTo, List<Question> questions,
-            List<RequestedDocument> requestedDocuments, HospitalCoding hospitalCoding) {
+            List<RequestedDocument> requestedDocuments, HospitalCoding hospitalCoding, String orderType,
+            PreviousOrder previousOrder) {
         public DossierOrder {
             questions = List.copyOf(questions);
             requestedDocuments = List.copyOf(requestedDocuments);
+        }
+
+        public DossierOrder(String profileId, LocalDate periodFrom, LocalDate periodTo, List<Question> questions,
+                List<RequestedDocument> requestedDocuments, HospitalCoding hospitalCoding) {
+            this(profileId, periodFrom, periodTo, questions, requestedDocuments, hospitalCoding, null, null);
         }
 
         public DossierOrder(String profileId, LocalDate periodFrom, LocalDate periodTo, List<Question> questions,
@@ -158,6 +165,17 @@ public interface DocumentStore {
     }
 
     record RequestedDocument(String documentClass, LocalDate requestedOn, LocalDate dueOn) {
+    }
+
+    /**
+     * Vorauftrag eines Folgeauftrags: Kennung im Fachsystem, Tag des Abschlusses und die Dokumente dieser Einlieferung,
+     * die schon im Vorauftrag vorlagen. NormaCase hält den Vorauftrag selbst nicht vor; das Fachsystem liefert seine
+     * Unterlagen mit dem Folgeauftrag erneut.
+     */
+    record PreviousOrder(String reference, LocalDate completedOn, List<String> documentIds) {
+        public PreviousOrder {
+            documentIds = documentIds == null ? List.of() : List.copyOf(documentIds);
+        }
     }
 
     /** {@code finding} ist eine Ergebnis-ID aus dem Aktenprofil oder {@code null}, solange nichts gewählt ist. */
