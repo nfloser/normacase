@@ -265,6 +265,22 @@ test('Screenshots des Kodiervergleichs', async ({ page }) => {
   await expect(coding.locator('.coding-delta')).toContainText('−3.600,00 €');
   await coding.locator('.coding-head').scrollIntoViewIfNeeded();
   await shot(page, 'kodiervergleich');
+  // Prüfumfang: Frage 02 fragt nur nach der Hauptdiagnose; vor dem Streichen einer Nebendiagnose fragt NormaCase nach.
+  await coding.locator('tbody[data-target=SECONDARY_DIAGNOSIS] tr').filter({ hasText: 'E86' })
+    .getByRole('button', { name: 'E86 streichen' }).click();
+  await expect(coding.locator('.coding-ask')).toContainText('Zu Nebendiagnosen liegt keine Frage vor');
+  await shot(page, 'kodiervergleich-pruefumfang');
+  await coding.getByRole('button', { name: 'Abbrechen' }).click();
+});
+
+test('Screenshot des Folgeauftrags', async ({ page }) => {
+  await login(page, 'gutachterin.a');
+  const file = await full(page, /Versendet/, 'DRG-2026-300214');
+  await file.getByRole('tab', { name: /Aktensichtung/ }).click();
+  await expect(file.locator('.dossier-order-type')).toContainText('Folgeauftrag');
+  await file.locator('.dossier-only-new input').check();
+  await file.locator('.dossier-order-type').scrollIntoViewIfNeeded();
+  await shot(page, 'aktensichtung-folgeauftrag');
 });
 
 test('Screenshot des Abfrage-Editors', async ({ page }) => {
