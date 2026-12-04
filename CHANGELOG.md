@@ -2,6 +2,11 @@
 
 ## Unveröffentlicht
 
+**Wartung**
+- Build-Image des Backends auf Maven 3.10 mit Java 25 (LTS); Dependabot schlägt keine Nicht-LTS-Images mehr vor
+- CodeQL-Aktionen gemeinsam auf 4.39.5, Dependabot aktualisiert sie künftig als Gruppe
+- `actions/checkout` in der CI auf v7
+
 ## 1.1.0 – 2026-11-30
 
 Krankenhausabrechnungsprüfung (DRG): Akte sichten, Fragen beantworten, Kodierung vergleichen. Ausgerichtet an einer Vorführung der Begutachtungssoftware in einer Testumgebung; Aktenprofil, Ergebnisarten und Grouper sind öffentliche Referenz bzw. synthetisch und fachlich nicht freigegeben.

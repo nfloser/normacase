@@ -18,13 +18,23 @@ updates:
   - package-ecosystem: github-actions
     directory: /
     schedule: { interval: monthly }
+    groups:
+      # init, analyze und upload-sarif müssen dieselbe Version haben, sonst scheitert CodeQL.
+      codeql:
+        patterns: ["github/codeql-action*"]
   - package-ecosystem: docker
     directory: /backend
     schedule: { interval: monthly }
     ignore:
       # Laufzeit bleibt auf Java-LTS (ADR 0001); Nicht-LTS-Images nicht vorschlagen.
       - dependency-name: maven
-        versions: ["3.9-eclipse-temurin-26", "3.9-eclipse-temurin-27"]
+        versions:
+          - "3.9-eclipse-temurin-26"
+          - "3.9-eclipse-temurin-27"
+          - "3.10-eclipse-temurin-26"
+          - "3.10-eclipse-temurin-27"
+          - "3.10.0-eclipse-temurin-26"
+          - "3.10.0-eclipse-temurin-27"
       - dependency-name: eclipse-temurin
         versions: ["26-jre-alpine", "27-jre-alpine"]
   - package-ecosystem: docker
