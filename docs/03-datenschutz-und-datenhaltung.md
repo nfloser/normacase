@@ -79,6 +79,9 @@ Die Vorschrift verlangt unter anderem, dass der Medizinische Dienst Identifikati
 - im befristeten Betrieb Identifikations- und Fachdaten in getrennten Tabellen führt,
 - Löschfristen als Konfiguration mit Höchstwert umsetzt und die Löschung selbst protokolliert.
 
+Alle Anforderungen aus DSGVO, SGB und BSI stehen mit Zuständigkeit, Nachweis und Stand im
+[Anforderungsregister](sicherheit/anforderungsregister.md).
+
 ### 3.4 BSI TR-03161 (Teil 2 Webanwendungen, Teil 3 Hintergrundsysteme)
 
 Die Richtlinie richtet sich an Anwendungen im Gesundheitswesen. NormaCase nutzt ihre Prüfaspekte als Checkliste. Die Zuordnung steht in [`docs/sicherheit/tr-03161-checkliste.md`](sicherheit/tr-03161-checkliste.md), jeweils mit Verweis auf Test oder Konfiguration. Schwerpunkte:

@@ -18,6 +18,8 @@ jobs:
           python-version: '3.12'
       - name: Check documentation links
         run: python scripts/check_docs.py
+      - name: Check evidence in the security register
+        run: python scripts/check_register.py
       - name: Legacy reference stays unchanged
         if: github.event_name == 'pull_request'
         run: |
