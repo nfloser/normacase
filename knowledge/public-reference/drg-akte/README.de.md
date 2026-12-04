@@ -49,6 +49,31 @@ Die Bedingung „nur wenn Unterlagen fehlen“ entspricht der Beobachtung, dass 
 Unterlagen nicht zu einer vollständigen Akte passen darf. Ob die echte Gutachtenmaske weitere Ergebnisse kennt
 (z. B. teilweise bestätigt) und wie sie benannt sind, ist offen.
 
+## Auftragsarten
+
+Das Profil kennt zwei Auftragsarten, ebenfalls als Entwurf (`NC-DRG-AKTE-ENTWURF-1`): Erstauftrag und Folgeauftrag.
+Beim Folgeauftrag (`followUp: true`) nennt das Fachsystem den Vorauftrag mit seiner Kennung und seinem Abschlusstag
+und kennzeichnet, welche der eingelieferten Unterlagen schon dort vorlagen. Die Aktensichtung zeigt das als Grund am
+Dokument und kann auf das Neue seit dem Vorauftrag einschränken; an der Einordnung ändert sich nichts.
+
+Offen für die fachliche Prüfung:
+
+- Welche Arten von Folgeaufträgen gibt es (z. B. mit oder ohne Datenkorrektur), und unterscheidet sich ihre
+  Bearbeitung so, dass das Profil sie trennen muss?
+- Soll das Ergebnis des Vorauftrags je Frage mitkommen, damit der Gutachter es neben der neuen Frage sieht?
+
+## Prüfumfang
+
+Der Prüfumfang kommt mit dem Auftrag, nicht aus dem Profil: Eine Frage zur Kodierung nennt unter `codingScope`, nach
+welchen Bereichen sie fragt (Hauptdiagnose, Nebendiagnosen, Prozeduren). Anlass ist die Beobachtung in der
+Sandbox-Vorführung, dass die Begutachtungssoftware erst nach einer Änderung meldet, zur Hauptdiagnose liege keine
+Fragestellung vor. NormaCase zeigt den Umfang vorher und fragt vor der ersten Änderung eines nicht beauftragten
+Bereichs nach. Offen für die fachliche Prüfung:
+
+- Benennt der Auftrag der Krankenkasse den Prüfumfang je Frage in diesen drei Bereichen, oder feiner (einzelne Kodes,
+  Zusatzentgelte, Beatmungsstunden)?
+- Wie läuft eine Prüferweiterung ab, und muss NormaCase sie als eigenen Schritt mit Genehmigung abbilden?
+
 ## Abgleich mit der Kodierung
 
 Der Prüfgegenstand „Kodierprüfung“ ist mit `coding: true` gekennzeichnet, das Ergebnis „bestätigt“ mit
