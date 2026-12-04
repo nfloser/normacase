@@ -14,7 +14,7 @@ describe('Workbench', () => {
     workspace = { folders: [], marks: [], queueColors: {} };
   });
 
-  async function render(roles = ['gutachter'], queries: object = { own: [], shared: [] }) {
+  async function render(roles = ['gutachter'], queries: object = { own: [], shared: [] }, view: object = { settings: null }) {
     TestBed.configureTestingModule({ imports: [Workbench], providers: [provideHttpClient(), provideHttpClientTesting()] });
     http = TestBed.inject(HttpTestingController);
     const fixture = TestBed.createComponent(Workbench);
@@ -23,6 +23,7 @@ describe('Workbench', () => {
     http.expectOne('/api/v1/knowledge/dossier-profiles')
       .flush([{ id: 'public-reference.drg-akte', releaseId: 'drg-akte-2026.1', label: 'Krankenhausabrechnung (DRG)', validationLevel: 'PUBLIC_REFERENCE', reviewState: 'NEEDS_DOMAIN_REVIEW' }]);
     http.expectOne('/api/v1/queries').flush(queries);
+    http.expectOne('/api/v1/preferences/view').flush(view);
     http.expectOne('/api/v1/system').flush({ product: 'NormaCase', platformVersion: '0.1.0', retentionMode: 'zero-retention' });
     http.expectOne('/api/v1/knowledge/releases').flush([{ releaseId: 'demo-g-2026.1', fields: [{ id: 'request_complete', type: 'truth', required: true }], evidenceRequirements: ['supporting_document'] }]);
     await fixture.whenStable();
@@ -46,7 +47,11 @@ describe('Workbench', () => {
     return fixture;
   }
 
-  afterEach(() => http.verify());
+  afterEach(() => {
+    // Ansichtsänderungen gehen ins Konto; deren Antworten sind für die meisten Tests ohne Belang.
+    http.match((r) => r.method === 'PUT' && r.url === '/api/v1/preferences/view').forEach((r) => r.flush({}));
+    http.verify();
+  });
 
   /** Beantwortet alle offenen Nachlade-Anfragen nach einer Aktion. */
   async function settle(fixture: { whenStable(): Promise<unknown>; detectChanges(): void }) {
@@ -170,7 +175,32 @@ describe('Workbench', () => {
     toggle.click();
     fixture.detectChanges();
     expect(el.querySelector('.case-table')!.classList).not.toContain('row-colors');
-    expect(JSON.parse(localStorage.getItem('normacase.workbench.view.v2.gutachterin.a')!).rowColors).toBe(false);
+    // Die Ansicht geht ins Konto, nicht in den Browser.
+    const put = http.expectOne((r) => r.method === 'PUT' && r.url === '/api/v1/preferences/view');
+    expect(put.request.body.settings.rowColors).toBe(false);
+    expect(put.request.body.settings.queries).toBeUndefined();
+    put.flush({});
+    expect(localStorage.getItem('normacase.workbench.view.v2.gutachterin.a')).toBeNull();
+  });
+
+  it('übernimmt die Ansicht aus dem Konto und die aus dem Browser nur, wenn das Konto noch keine hat', async () => {
+    localStorage.setItem('normacase.workbench.view.v2.gutachterin.a', JSON.stringify({ rowColors: false, density: 'compact' }));
+    const fixture = await render(['gutachter'], { own: [], shared: [] }, { settings: { columns: ['number', 'status'], rowColors: true, density: 'comfortable', sort: { key: 'status', asc: false } } });
+    const el = fixture.nativeElement as HTMLElement;
+    fixture.detectChanges();
+    expect(el.querySelector('.case-table')!.getAttribute('data-density')).toBe('comfortable');
+    expect(el.querySelector('.case-table')!.classList).toContain('row-colors');
+    expect(localStorage.getItem('normacase.workbench.view.v2.gutachterin.a')).toBeNull();
+    http.expectNone((r) => r.method === 'PUT' && r.url === '/api/v1/preferences/view');
+  });
+
+  it('übernimmt die Ansicht aus dem Browser einmal ins Konto', async () => {
+    localStorage.setItem('normacase.workbench.view.v2.gutachterin.a', JSON.stringify({ rowColors: false, density: 'compact' }));
+    await render();
+    const put = http.expectOne((r) => r.method === 'PUT' && r.url === '/api/v1/preferences/view');
+    expect(put.request.body.settings).toMatchObject({ rowColors: false, density: 'compact' });
+    put.flush({});
+    expect(localStorage.getItem('normacase.workbench.view.v2.gutachterin.a')).toBeNull();
   });
 
   it('passt Spalten über die Spaltenoptionen an', async () => {
@@ -285,7 +315,8 @@ describe('Workbench', () => {
     migrate.flush({});
     http.expectOne('/api/v1/queries').flush({ own: [{ ...shared, id: 'o1', name: 'Alt', owner: 'gutachterin.a', editable: true, sharedWith: null }], shared: [shared] });
     fixture.detectChanges();
-    expect(JSON.parse(localStorage.getItem('normacase.workbench.view.v2.gutachterin.a')!).queries).toEqual([]);
+    // Nach der Übernahme bleibt im Browser nichts.
+    expect(localStorage.getItem('normacase.workbench.view.v2.gutachterin.a')).toBeNull();
     const explorer = el.querySelector('.explorer')!.textContent!;
     expect(explorer).toContain('Geteilte Abfragen');
     expect(explorer).toContain('Fristen Team');

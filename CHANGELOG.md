@@ -2,6 +2,10 @@
 
 ## Unveröffentlicht
 
+**Ansicht im Konto**
+- Spalten, Sortierung, Zeilenfärbung, Vorschau, Dichte und Explorer liegen im Konto (`/api/v1/preferences/view`) statt im Browser; die Browser-Ansicht wird einmal übernommen und dann entfernt
+- Im Browser bleibt nur das Farbschema
+
 **Abfragen auf dem Server und im Team**
 - Gespeicherte Abfragen liegen im Konto statt im Browser (`/api/v1/queries`), bis 50 je Konto
 - Lesend teilen mit einer eigenen Rolle (Gutachter, Freigabe); ändern und löschen nur durch die anlegende Person; links „Geteilte Abfragen“ mit Besitzer

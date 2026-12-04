@@ -346,6 +346,14 @@ export class WorkbenchApi {
     return this.http.delete<void>(`/api/v1/queries/${encodeURIComponent(id)}`);
   }
 
+  viewPreference(): Observable<{ settings: unknown }> {
+    return this.http.get<{ settings: unknown }>('/api/v1/preferences/view');
+  }
+
+  saveViewPreference(settings: unknown): Observable<unknown> {
+    return this.http.put('/api/v1/preferences/view', { settings });
+  }
+
   workspace(): Observable<Workspace> {
     return this.http.get<Workspace>('/api/v1/workspace');
   }

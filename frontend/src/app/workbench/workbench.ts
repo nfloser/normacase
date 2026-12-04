@@ -17,7 +17,7 @@ import { Area, AreaOverview } from '../extras/area-overview';
 import { EvidenceSearch } from '../extras/evidence-search';
 import {
   COLUMN_IDS, COLUMN_WIDTHS, ColumnId, DEFAULT_COLUMNS, Filters, PREVIEW_MAX, PREVIEW_MIN, SELECT_COLUMNS, SavedQuery, ViewSettings,
-  ViewStore, DEFAULT_VIEW, DENSITIES, PLATFORM_SYSTEM, clampPreview, rowTone, savedQuery, storableFilters,
+  ViewStore, DEFAULT_VIEW, DENSITIES, PLATFORM_SYSTEM, clampPreview, displaySettings, rowTone, sanitize, savedQuery, storableFilters,
 } from './case-view';
 import { QueryEditor } from './query-editor';
 import { Clause, FieldValue, QUERY_FIELDS, QueryField, activeCount, berlinDay, matches, storableClauses } from './query';
@@ -85,6 +85,8 @@ export class Workbench {
   /** Rolle, mit der die Abfrage im Speichern-Dialog geteilt werden soll; leer heißt nicht geteilt. */
   protected readonly queryShare = signal('');
   private migrated = false;
+  /** Liegt die Ansicht im Konto? Bis zur Antwort des Servers (oder bei älteren Servern) gilt der Browser. */
+  private viewOnServer = false;
   protected readonly ownQueries = computed<ListedQuery[]>(() => {
     const s = this.serverQueries();
     if (!s) return this.view().queries.map((query) => ({ id: null, query, sharedWith: null, owner: null }));
@@ -193,6 +195,7 @@ export class Workbench {
     this.api.dossierProfiles().pipe(catchError(() => of([] as DossierProfileSummary[])), takeUntilDestroyed(this.destroy))
       .subscribe((list) => this.profiles.set(new Map(list.map((p) => [p.id, p]))));
     this.loadQueries();
+    this.loadViewPreference();
     effect(() => {
       const name = this.user().username;
       untracked(() => this.view.set(this.store.load(name)));
@@ -356,7 +359,7 @@ export class Workbench {
   protected splitterUp(): void {
     if (!this.resizing) return;
     this.resizing = false;
-    this.store.save(this.user().username, this.view());
+    this.persistView();
   }
 
   protected splitterKeys(event: KeyboardEvent): void {
@@ -781,6 +784,39 @@ export class Workbench {
     this.updateView({ columns: draft, sort });
     this.filters.update((f) => Object.fromEntries(Object.entries(f).filter(([k]) => draft.includes(k as ColumnId))));
     this.columnDialog.set(null);
+  }
+
+  /**
+   * Ansicht aus dem Konto. Hat das Konto noch keine, wird die Ansicht aus dem Browser einmal übernommen. Danach bleibt
+   * im Browser nichts mehr, außer Abfragen, die noch auf ihre Übernahme warten.
+   */
+  private loadViewPreference(): void {
+    this.api.viewPreference().pipe(catchError(() => of(null)), takeUntilDestroyed(this.destroy)).subscribe((r) => {
+      if (!r) return;
+      this.viewOnServer = true;
+      if (r.settings && typeof r.settings === 'object') {
+        this.view.set({ ...sanitize(r.settings), queries: this.view().queries });
+        this.persistLocal();
+      } else if (this.store.has(this.user().username)) {
+        this.persistView();
+      }
+    });
+  }
+
+  private persistView(): void {
+    if (!this.viewOnServer) {
+      this.store.save(this.user().username, this.view());
+      return;
+    }
+    this.api.saveViewPreference(displaySettings(this.view())).pipe(catchError(() => of(null)), takeUntilDestroyed(this.destroy)).subscribe();
+    this.persistLocal();
+  }
+
+  /** Im Browser bleibt nur, was noch übernommen werden muss. */
+  private persistLocal(): void {
+    const name = this.user().username;
+    if (this.view().queries.length) this.store.save(name, { ...DEFAULT_VIEW, queries: this.view().queries });
+    else this.store.clear(name);
   }
 
   private loadQueries(): void {
@@ -1230,7 +1266,7 @@ export class Workbench {
 
   private updateView(change: Partial<ViewSettings>): void {
     this.view.update((v) => ({ ...v, ...change }));
-    this.store.save(this.user().username, this.view());
+    this.persistView();
   }
 
   protected stateLabel(state: string): string {

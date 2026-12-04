@@ -432,6 +432,25 @@ paths:
       responses:
         '204': { description: Gelöscht }
         '404': { $ref: '#/components/responses/Problem' }
+  /api/v1/preferences/view:
+    get:
+      summary: Ansicht der Prüfwerkstatt des Kontos (settings null, wenn keine gespeichert ist)
+      responses:
+        '200': { description: Ansicht, content: { application/json: { schema: { $ref: '#/components/schemas/ViewPreference' } } } }
+    put:
+      summary: Ansicht des Kontos speichern (ersetzt die bisherige; nur Darstellung, keine Fallinhalte)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ViewPreference' }
+      responses:
+        '200': { description: Gespeichert, content: { application/json: { schema: { $ref: '#/components/schemas/ViewPreference' } } } }
+        '400': { $ref: '#/components/responses/Problem' }
+    delete:
+      summary: Ansicht zurücksetzen
+      responses:
+        '204': { description: Gelöscht }
   /api/v1/workspace:
     get:
       summary: Meine Ablage des angemeldeten Kontos (Ordner, Markierungen, Arbeitslistenfarben)
@@ -533,6 +552,24 @@ components:
         application/problem+json:
           schema: { $ref: '#/components/schemas/Problem' }
   schemas:
+    ViewPreference:
+      type: object
+      additionalProperties: false
+      properties:
+        settings:
+          type: [object, 'null']
+          additionalProperties: false
+          properties:
+            columns: { type: array, minItems: 1, uniqueItems: true, items: { type: string } }
+            rowColors: { type: boolean }
+            showFilters: { type: boolean }
+            showDetails: { type: boolean }
+            previewPosition: { type: string, enum: [bottom, right] }
+            previewSize: { type: integer, minimum: 25, maximum: 75 }
+            density: { type: string, enum: [normal, compact, comfortable] }
+            showNav: { type: boolean }
+            includePlatform: { type: boolean }
+            sort: { type: object, additionalProperties: false, properties: { key: { type: string }, asc: { type: boolean } } }
     SavedQueryRequest:
       type: object
       additionalProperties: false
