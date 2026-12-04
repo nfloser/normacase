@@ -64,6 +64,10 @@ export interface Dossier {
     readonly documentClasses: Record<string, string>; readonly topics: Record<string, string>;
   } | null;
   readonly order: {
+    /** Auftragsart aus dem Aktenprofil; fehlt bei älteren Servern. */
+    readonly orderType?: { readonly id: string; readonly label: string; readonly followUp: boolean } | null;
+    /** Vorauftrag eines Folgeauftrags. */
+    readonly previousOrder?: { readonly reference: string; readonly completedOn: string | null; readonly documentCount: number } | null;
     readonly periodFrom: string | null; readonly periodTo: string | null;
     readonly questions: readonly DossierQuestion[];
     readonly requestedDocuments: readonly DossierRequest[];
@@ -75,6 +79,8 @@ export interface Dossier {
 }
 export interface DossierQuestion {
   readonly id: string; readonly topic: string; readonly text: string;
+  /** Prüfumfang der Kodierung; leer heißt nicht eingeschränkt. Fehlt bei älteren Servern. */
+  readonly codingScope?: readonly CodingTarget[];
   readonly documentClasses: readonly string[]; readonly missingClasses: readonly string[];
 }
 export interface DossierRequest {
@@ -147,7 +153,7 @@ export interface Statement {
   readonly documentClasses: Record<string, string>;
   readonly topics: Record<string, string>;
   readonly findings: StatementFinding[];
-  readonly questions: { id: string; topic: string; text: string; missingClasses: string[]; answer: StatementAnswer | null }[];
+  readonly questions: { id: string; topic: string; text: string; codingScope?: CodingTarget[]; missingClasses: string[]; answer: StatementAnswer | null }[];
   readonly issues: StatementIssue[];
 }
 export type CodingKind = 'REPLACE' | 'ADD' | 'REMOVE';
@@ -175,6 +181,10 @@ export interface CodingComparison {
   readonly hospital: Coding;
   readonly assessor: Coding;
   readonly changes: CodingChange[];
+  /** Prüfumfang: je Bereich die Fragen, die ihn beauftragen; leer heißt nicht beauftragt. Fehlt bei älteren Servern. */
+  readonly scope?: Partial<Record<CodingTarget, string[]>>;
+  /** Geänderte Bereiche ohne Frage dazu. */
+  readonly outsideScope?: CodingTarget[];
   readonly impact: { drgChanged: boolean; relativeWeightDelta: string; amountDelta: string } | null;
 }
 export interface AnswerRequest { finding: string | null; statement: string; evidence: StatementEvidence[] }

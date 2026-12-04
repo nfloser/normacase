@@ -2,6 +2,18 @@
 
 ## Unveröffentlicht
 
+**Auftragsart und Folgeauftrag**
+- Auftragsarten im Aktenprofil (`orderTypes`), im DRG-Profil Erstauftrag und Folgeauftrag als Entwurf
+- Folgeauftrag nennt den Vorauftrag mit Kennung, Abschlusstag und den Dokumenten, die schon dort vorlagen; unstimmige Angaben werden beim Eingang abgelehnt
+- Aktensichtung zeigt Auftragsart und Vorauftrag, nennt Dokumente aus dem Vorauftrag als Grund und schränkt auf Wunsch auf das Neue ein
+- Vorführfall 300214 als Folgeauftrag
+
+**Prüfumfang**
+- Fragen zur Kodierung nennen optional die beauftragten Bereiche (`codingScope`: Hauptdiagnose, Nebendiagnosen, Prozeduren); ohne Angabe gilt die ganze Kodierung
+- Kodiervergleich zeigt je Bereich vorab „Frage 02“ oder „nicht beauftragt“ und fragt vor der ersten Änderung außerhalb nach, statt sie zu sperren
+- Hinweis in der laufenden Vollständigkeit bei Änderungen außerhalb des Prüfumfangs; ein Tausch von Haupt- und Nebendiagnose zählt als Hauptdiagnose
+- Prüfumfang an den Fragen in Aktensichtung und Stellungnahme; Vorführfälle 300214 und 300417 mit Prüfumfang
+
 **Ansicht im Konto**
 - Spalten, Sortierung, Zeilenfärbung, Vorschau, Dichte und Explorer liegen im Konto (`/api/v1/preferences/view`) statt im Browser; die Browser-Ansicht wird einmal übernommen und dann entfernt
 - Im Browser bleibt nur das Farbschema

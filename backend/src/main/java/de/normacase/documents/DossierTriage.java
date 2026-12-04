@@ -42,7 +42,9 @@ public final class DossierTriage {
     public enum ReasonKind {
         QUESTION, DOCUMENT_CLASS, IN_PERIOD, BEFORE_PERIOD, AFTER_PERIOD, NO_DATE, NO_CLASS, SAME_CONTENT,
         /** Text fast gleich wie ein früheres Dokument derselben Klasse; die Einordnung bleibt unverändert. */
-        SIMILAR_CONTENT
+        SIMILAR_CONTENT,
+        /** Lag laut Fachsystem schon im Vorauftrag vor; Wert ist dessen Kennung. Die Einordnung bleibt unverändert. */
+        PREVIOUS_ORDER
     }
 
     public record Reason(ReasonKind kind, String value) {
@@ -130,6 +132,8 @@ public final class DossierTriage {
         }
 
         Map<String, String> similarTo = similar(sorted, duplicateOf, shingles);
+        DocumentStore.PreviousOrder previous = order == null ? null : order.previousOrder();
+        Set<String> fromPrevious = previous == null ? Set.of() : Set.copyOf(previous.documentIds());
 
         List<Entry> entries = new ArrayList<>();
         for (DocumentInfo d : sorted) {
@@ -161,6 +165,9 @@ public final class DossierTriage {
                 if (similarTo.containsKey(d.id())) {
                     reasons.add(new Reason(ReasonKind.SIMILAR_CONTENT, similarTo.get(d.id())));
                 }
+            }
+            if (fromPrevious.contains(d.id())) {
+                reasons.add(new Reason(ReasonKind.PREVIOUS_ORDER, previous.reference()));
             }
             entries.add(new Entry(d.id(), level, reasons, dup, similarTo.get(d.id())));
         }

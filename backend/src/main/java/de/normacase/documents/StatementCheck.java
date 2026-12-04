@@ -47,6 +47,7 @@ public final class StatementCheck {
         CODING_CHANGED_BUT_AGREED(Severity.HINT, Field.FINDING),
         CODING_UNCHANGED_BUT_DISAGREED(Severity.HINT, Field.FINDING),
         CODING_NOT_GROUPABLE(Severity.HINT, null),
+        CODING_CHANGED_OUTSIDE_SCOPE(Severity.HINT, null),
         PROFILE_WITHOUT_FINDINGS(Severity.BLOCKING, null),
         ORDER_WITHOUT_QUESTIONS(Severity.BLOCKING, null);
 
@@ -101,9 +102,17 @@ public final class StatementCheck {
 
     /**
      * Stand des Kodiervergleichs, soweit die Prüfung ihn braucht. {@code assessorGroupable} ist nur {@code false}, wenn
-     * ein Grouper angebunden ist und die Kodierung des MD nicht kennt.
+     * ein Grouper angebunden ist und die Kodierung des MD nicht kennt. {@code outsideScope}: geänderte Bereiche der
+     * Kodierung, nach denen keine Frage fragt ({@link CodingScope#outside}).
      */
-    public record CodingState(int changes, boolean assessorGroupable) {
+    public record CodingState(int changes, boolean assessorGroupable, List<CodingChange.Target> outsideScope) {
+        public CodingState {
+            outsideScope = outsideScope == null ? List.of() : List.copyOf(outsideScope);
+        }
+
+        public CodingState(int changes, boolean assessorGroupable) {
+            this(changes, assessorGroupable, List.of());
+        }
     }
 
     public static Result check(DossierOrder order, DossierProfile profile, DossierTriage.Result triage, List<Answer> answers) {
@@ -178,7 +187,11 @@ public final class StatementCheck {
                 }
             }
         }
-        if (coding != null && !coding.assessorGroupable()) {
+        if (coding != null && !coding.outsideScope().isEmpty()) {
+            issues.add(new Issue(null, Code.CODING_CHANGED_OUTSIDE_SCOPE,
+                    coding.outsideScope().stream().map(Enum::name).toList()));
+        }
+                if (coding != null && !coding.assessorGroupable()) {
             issues.add(new Issue(null, Code.CODING_NOT_GROUPABLE, List.of()));
         }
         List<String> missingRequests = triage.requests().stream().filter(r -> r.state() == RequestState.MISSING)

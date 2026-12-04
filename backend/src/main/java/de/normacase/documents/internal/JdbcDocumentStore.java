@@ -57,6 +57,7 @@ class JdbcDocumentStore implements DocumentStore {
     private static final Pattern DOCUMENT_CLASS = Pattern.compile("[A-Z]{2}[0-9]{6}");
     private static final Pattern PROFILE = Pattern.compile("[a-z0-9][a-z0-9.-]{0,63}");
     private static final Pattern TOPIC = Pattern.compile("[A-Z][A-Z0-9_]{0,63}");
+    private static final Pattern PREVIOUS_REFERENCE = Pattern.compile("[A-Za-z0-9][A-Za-z0-9._/-]{0,63}");
 
     private final JdbcClient jdbc;
     private final Clock clock;
@@ -287,19 +288,26 @@ class JdbcDocumentStore implements DocumentStore {
     @Override
     public void storeOrder(UUID processId, DossierOrder order) {
         validateOrder(order);
+        PreviousOrder previous = order.previousOrder();
         jdbc.sql("""
-                insert into documents.dossier_order (process_id, profile_id, period_from, period_to)
-                values (:p, :profile, :from, :to)""")
+                insert into documents.dossier_order (process_id, profile_id, period_from, period_to, order_type,
+                    previous_reference, previous_completed_on)
+                values (:p, :profile, :from, :to, :type, :prev, :prevOn)""")
                 .param("p", processId).param("profile", order.profileId())
                 .param("from", order.periodFrom() == null ? null : java.sql.Date.valueOf(order.periodFrom()))
-                .param("to", order.periodTo() == null ? null : java.sql.Date.valueOf(order.periodTo())).update();
+                .param("to", order.periodTo() == null ? null : java.sql.Date.valueOf(order.periodTo()))
+                .param("type", order.orderType())
+                .param("prev", previous == null ? null : previous.reference())
+                .param("prevOn", previous == null || previous.completedOn() == null ? null
+                        : java.sql.Date.valueOf(previous.completedOn())).update();
         for (int i = 0; i < order.questions().size(); i++) {
             Question q = order.questions().get(i);
             jdbc.sql("""
-                    insert into documents.order_question (process_id, question_id, position, topic, text)
-                    values (:p, :id, :pos, :topic, :text)""")
+                    insert into documents.order_question (process_id, question_id, position, topic, text, coding_scope)
+                    values (:p, :id, :pos, :topic, :text, :scope)""")
                     .param("p", processId).param("id", q.id()).param("pos", i + 1).param("topic", q.topic())
-                    .param("text", q.text()).update();
+                    .param("text", q.text())
+                    .param("scope", q.codingScope().stream().map(Enum::name).toArray(String[]::new)).update();
         }
         for (RequestedDocument r : order.requestedDocuments()) {
             jdbc.sql("""
@@ -308,6 +316,12 @@ class JdbcDocumentStore implements DocumentStore {
                     .param("p", processId).param("c", r.documentClass())
                     .param("req", r.requestedOn() == null ? null : java.sql.Date.valueOf(r.requestedOn()))
                     .param("due", r.dueOn() == null ? null : java.sql.Date.valueOf(r.dueOn())).update();
+        }
+        if (previous != null) {
+            for (String documentId : previous.documentIds()) {
+                jdbc.sql("insert into documents.previous_order_document (process_id, document_id) values (:p, :d)")
+                        .param("p", processId).param("d", documentId).update();
+            }
         }
         HospitalCoding coding = order.hospitalCoding();
         if (coding != null) {
@@ -379,6 +393,21 @@ class JdbcDocumentStore implements DocumentStore {
             if (q.text() == null || q.text().isBlank() || q.text().length() > 1000) {
                 throw new InvalidDocumentContentException(q.id(), "Fragetext fehlt oder ist zu lang");
             }
+            if (q.codingScope().size() != new HashSet<>(q.codingScope()).size()) {
+                throw new InvalidDocumentContentException(q.id(), "Bereich der Kodierung doppelt genannt");
+            }
+        }
+        if (order.orderType() != null && !TOPIC.matcher(order.orderType()).matches()) {
+            throw new InvalidDocumentContentException("order", "Ungültige Auftragsart");
+        }
+        PreviousOrder previous = order.previousOrder();
+        if (previous != null) {
+            if (previous.reference() == null || !PREVIOUS_REFERENCE.matcher(previous.reference()).matches()) {
+                throw new InvalidDocumentContentException("order", "Ungültige Kennung des Vorauftrags");
+            }
+            if (previous.documentIds().size() > 5000 || previous.documentIds().size() != new HashSet<>(previous.documentIds()).size()) {
+                throw new InvalidDocumentContentException("order", "Dokumente des Vorauftrags doppelt oder zu viele");
+            }
         }
         Set<String> classes = new HashSet<>();
         for (RequestedDocument r : order.requestedDocuments()) {
@@ -396,15 +425,21 @@ class JdbcDocumentStore implements DocumentStore {
 
     @Override
     public Optional<DossierOrder> order(UUID processId) {
-        var head = jdbc.sql("select profile_id, period_from, period_to from documents.dossier_order where process_id = :p")
+        var head = jdbc.sql("""
+                select profile_id, period_from, period_to, order_type, previous_reference, previous_completed_on
+                from documents.dossier_order where process_id = :p""")
                 .param("p", processId)
-                .query((rs, n) -> new Object[] {rs.getString(1), date(rs.getDate(2)), date(rs.getDate(3))}).optional();
+                .query((rs, n) -> new Object[] {rs.getString(1), date(rs.getDate(2)), date(rs.getDate(3)), rs.getString(4),
+                        rs.getString(5), date(rs.getDate(6))}).optional();
         if (head.isEmpty()) {
             return Optional.empty();
         }
         List<Question> questions = jdbc.sql("""
-                select question_id, topic, text from documents.order_question where process_id = :p order by position""")
-                .param("p", processId).query((rs, n) -> new Question(rs.getString(1), rs.getString(2), rs.getString(3))).list();
+                select question_id, topic, text, coding_scope from documents.order_question where process_id = :p
+                order by position""")
+                .param("p", processId).query((rs, n) -> new Question(rs.getString(1), rs.getString(2), rs.getString(3),
+                        java.util.Arrays.stream((String[]) rs.getArray(4).getArray())
+                                .map(de.normacase.documents.CodingChange.Target::valueOf).toList())).list();
         List<RequestedDocument> requested = jdbc.sql("""
                 select document_class, requested_on, due_on from documents.requested_document where process_id = :p
                 order by document_class""")
@@ -418,8 +453,11 @@ class JdbcDocumentStore implements DocumentStore {
                 .optional()
                 .map(c -> new HospitalCoding(c[0], c[1], codes(processId, "SECONDARY_DIAGNOSIS"), codes(processId, "PROCEDURE")))
                 .orElse(null);
+        PreviousOrder previous = h[4] == null ? null : new PreviousOrder((String) h[4], (java.time.LocalDate) h[5],
+                jdbc.sql("select document_id from documents.previous_order_document where process_id = :p order by document_id")
+                        .param("p", processId).query(String.class).list());
         return Optional.of(new DossierOrder((String) h[0], (java.time.LocalDate) h[1], (java.time.LocalDate) h[2], questions,
-                requested, coding));
+                requested, coding, (String) h[3], previous));
     }
 
     private List<String> codes(UUID processId, String target) {

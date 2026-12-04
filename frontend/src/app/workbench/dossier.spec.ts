@@ -35,7 +35,7 @@ const dossier: Dossier = {
 };
 
 describe('DossierView', () => {
-  function render() {
+  function render(d: Dossier = dossier) {
     TestBed.configureTestingModule({ imports: [DossierView], providers: [provideHttpClient(), provideHttpClientTesting()] });
     const fixture = TestBed.createComponent(DossierView);
     fixture.componentRef.setInput('processId', 'p-1');
@@ -43,7 +43,7 @@ describe('DossierView', () => {
     const opened: string[] = [];
     fixture.componentInstance.openDocument.subscribe((t) => opened.push(t.documentId));
     fixture.detectChanges();
-    TestBed.inject(HttpTestingController).expectOne('/api/v1/processes/p-1/dossier').flush(dossier);
+    TestBed.inject(HttpTestingController).expectOne('/api/v1/processes/p-1/dossier').flush(d);
     fixture.detectChanges();
     return { fixture, el: fixture.nativeElement as HTMLElement, opened };
   }
@@ -112,5 +112,32 @@ describe('DossierView', () => {
     el.querySelector<HTMLButtonElement>('.dossier-search .button.ghost')!.click();
     fixture.detectChanges();
     expect(el.querySelector('.dossier-hits')).toBeNull();
+  });
+
+  it('nennt im Folgeauftrag den Vorauftrag und zeigt auf Wunsch nur das Neue', () => {
+    const followUp: Dossier = {
+      ...dossier,
+      order: { ...dossier.order!, orderType: { id: 'FOLGEAUFTRAG', label: 'Folgeauftrag', followUp: true },
+        previousOrder: { reference: 'DRG-2026-300214-1', completedOn: '2026-10-30', documentCount: 1 } },
+      entries: dossier.entries.map((e) => e.documentId === 'entlassung'
+        ? { ...e, reasons: [...e.reasons, { kind: 'PREVIOUS_ORDER', value: 'DRG-2026-300214-1' }] } : e),
+    };
+    const { fixture, el } = render(followUp);
+    const head = el.querySelector('.dossier-order-type')!.textContent!.replace(/\s+/g, ' ').trim();
+    expect(head).toBe('Auftragsart: Folgeauftrag · Vorauftrag DRG-2026-300214-1, abgeschlossen am 30.10.2026 · 1 Dokument lag dort schon vor');
+    const question = el.querySelector('.dossier-group[data-level=QUESTION]')!;
+    expect(question.textContent).toContain('lag im Vorauftrag vor');
+
+    const only = el.querySelector<HTMLInputElement>('.dossier-only-new input')!;
+    only.click();
+    fixture.detectChanges();
+    expect(el.querySelector('.dossier-group[data-level=QUESTION]')!.textContent).not.toContain('Entlassungsbericht');
+    expect(el.querySelector('.dossier-group[data-level=QUESTION] .count')!.textContent).toBe('0');
+  });
+
+  it('zeigt ohne Folgeauftrag weder Auftragsart-Zeile noch Umschalter', () => {
+    const { el } = render();
+    expect(el.querySelector('.dossier-order-type')).toBeNull();
+    expect(el.querySelector('.dossier-only-new')).toBeNull();
   });
 });

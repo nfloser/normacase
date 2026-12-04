@@ -137,6 +137,16 @@ describe('StatementView', () => {
     expect(el.querySelector<HTMLTextAreaElement>('#st-01-statement')!.value).toBe('Noch nicht gespeichert');
   });
 
+  it('nennt den Prüfumfang an der Frage und Änderungen außerhalb mit Bereich statt Code', () => {
+    const { el } = render(base({
+      questions: [{ id: '02', topic: 'KODIERPRUEFUNG', text: 'Ist die Hauptdiagnose korrekt kodiert?', codingScope: ['MAIN_DIAGNOSIS'], missingClasses: [], answer: null }],
+      issues: [{ questionId: null, code: 'CODING_CHANGED_OUTSIDE_SCOPE', severity: 'HINT', field: null, values: ['SECONDARY_DIAGNOSIS'] }],
+    }));
+    expect(el.querySelector('.statement-scope')!.textContent!.replace(/\s+/g, ' ').trim()).toBe('Prüfumfang: Hauptdiagnose');
+    expect(el.querySelector('.statement-issues')!.textContent).toContain('Geändert, obwohl keine Frage danach fragt: Nebendiagnosen');
+    expect(el.querySelector('.statement-issues')!.textContent).not.toContain('SECONDARY_DIAGNOSIS');
+  });
+
   it('sperrt die Eingabe während der Freigabe', () => {
     const { el } = render(base({ editable: false }));
     expect(el.textContent).toContain('kann nicht geändert werden');
