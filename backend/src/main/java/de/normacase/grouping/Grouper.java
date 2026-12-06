@@ -4,8 +4,8 @@ import java.math.BigDecimal;
 import java.util.List;
 
 /**
- * Gruppiert eine Kodierung. Gleiche Kodierung und gleicher Stand des Groupers ergeben dasselbe Ergebnis; kennt der
- * Grouper eine Kodierung nicht, sagt er das, statt zu schätzen.
+ * groups a coding
+ * the same coding and grouper version give the same result, an unknown coding is reported instead of guessed
  */
 public interface Grouper {
 
@@ -13,7 +13,7 @@ public interface Grouper {
 
     Grouping group(Coding coding);
 
-    /** Kodierung für die Gruppierung; Reihenfolge der Neben- und Prozedurkodes spielt keine Rolle. */
+    /** coding to group, order of secondary and procedure codes does not matter */
     record Coding(String mainDiagnosis, List<String> secondaryDiagnoses, List<String> procedures) {
         public Coding {
             secondaryDiagnoses = List.copyOf(secondaryDiagnoses);
@@ -22,8 +22,8 @@ public interface Grouper {
     }
 
     /**
-     * @param validationLevel {@code SYNTHETIC} für den Stub; ein echter Adapter meldet seinen eigenen Stand
-     * @param available       {@code false}, wenn keine Tabelle bzw. kein Adapter konfiguriert ist
+     * @param validationLevel {@code SYNTHETIC} for the stub, a real adapter reports its own level
+     * @param available       {@code false} when no table or adapter is configured
      */
     record Info(String grouperId, String releaseId, String label, String validationLevel, String currency,
             boolean available) {
@@ -31,13 +31,13 @@ public interface Grouper {
 
     enum Status {
         GROUPED,
-        /** Der Grouper kennt diese Kodierung nicht. */
+        /** the grouper does not know this coding */
         UNKNOWN,
-        /** Kein Grouper konfiguriert. */
+        /** no grouper configured */
         UNAVAILABLE
     }
 
-    /** {@code amount} = Relativgewicht × Basisfallwert, kaufmännisch auf Cent gerundet. */
+    /** {@code amount} is relative weight times base rate, rounded half up to cents */
     record Grouping(Status status, String drg, String label, BigDecimal relativeWeight, BigDecimal amount) {
 
         public static Grouping unknown() {

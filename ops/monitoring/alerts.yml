@@ -1,4 +1,4 @@
-# Alarmregeln für den Betrieb. Merkmale enthalten nie Fall- oder Personenbezug.
+# alert rules for operations, labels never carry case or personal data
 groups:
   - name: normacase
     rules:

@@ -1,6 +1,4 @@
-/**
- * Dokumente eines Vorgangs für die Dauer der Bearbeitung bereitstellen.
- */
+/** provides the documents of a process while it is being worked on */
 @ApplicationModule(displayName = "Dokumente")
 package de.normacase.documents;
 

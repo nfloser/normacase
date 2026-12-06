@@ -3,7 +3,7 @@ using NormaCase.Knowledge.Serialization;
 using NormaCase.RuleEngine.Evaluation;
 using NormaCase.Serialization;
 
-// Usage: dotnet run -- <cases.json> <output-dir>
+// usage, dotnet run -- <cases.json> <output-dir>
 var cases = JsonSerializer.Deserialize<List<Entry>>(File.ReadAllText(args[0]),
     new JsonSerializerOptions { PropertyNameCaseInsensitive = true })!;
 Directory.CreateDirectory(args[1]);

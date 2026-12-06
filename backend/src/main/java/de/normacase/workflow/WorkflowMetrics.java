@@ -7,7 +7,7 @@ import java.time.Clock;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
 
-/** Betriebskennzahlen der Körbe: Anzahl, Alter des ältesten offenen Vorgangs, überfällige Löschungen. */
+/** queue metrics with count, age of the oldest open process and overdue deletions */
 @Component
 class WorkflowMetrics implements MeterBinder {
 

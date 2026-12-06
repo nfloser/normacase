@@ -1,17 +1,17 @@
 import type { ColumnId } from './case-view';
-// Nur zur Laufzeit einer Funktion gelesen: case-view importiert dieses Modul ebenfalls.
+// only read at function runtime since case-view imports this module too
 import { SESSION_ONLY_FILTERS } from './case-view';
 
 /**
- * Abfrage-Editor wie in Azure DevOps: Bedingungen aus Feld, Operator und Wert, verknüpft mit Und/Oder, aufeinander
- * folgende Bedingungen in Klammern gruppierbar. Ausgewertet wird im Browser auf den geladenen Vorgängen; die
- * Bedingungen enthalten nur Anzeigewerte der Liste, keine Fallinhalte.
+ * query editor as in azure devops with conditions of field, operator and value joined by and or
+ * consecutive conditions can be grouped
+ * evaluated in the browser on the loaded processes, conditions hold display values of the list only and no case content
  *
- * Auswertung: Klammern zuerst, dann Und vor Oder (wie in der Mathematik). Bedingungen ohne Wert zählen nicht mit,
- * damit eine halb ausgefüllte Zeile die Liste nicht leert.
+ * evaluation does groups first, then and before or like in maths
+ * conditions without value do not count so a half filled row does not empty the list
  */
 
-/** Felder: alle Spalten der Fallliste und die Arbeitsliste. */
+/** fields are all case list columns and the queue */
 export type QueryField = ColumnId | 'queue';
 
 export type FieldKind = 'text' | 'number' | 'date';
@@ -24,7 +24,7 @@ export const FIELD_KIND: Readonly<Record<QueryField, FieldKind>> = {
   system: 'text', folder: 'text',
 };
 
-/** Reihenfolge im Editor: Arbeitsliste, dann die Spalten der Fallliste. */
+/** editor order, queue first, then the case list columns */
 export const QUERY_FIELDS = Object.keys(FIELD_KIND) as readonly QueryField[];
 
 export const OPERATORS: Readonly<Record<FieldKind, readonly QueryOp[]>> = {
@@ -34,9 +34,9 @@ export const OPERATORS: Readonly<Record<FieldKind, readonly QueryOp[]>> = {
 };
 
 /**
- * Eine Zeile des Editors. {@code join} verknüpft mit der vorigen Zeile (bei der ersten ohne Bedeutung).
- * {@code grouped}: Die Zeile gehört mit der vorigen in dieselbe Klammer. {@code value2} nur bei „zwischen“.
- * Datumswerte als JJJJ-MM-TT, „in den nächsten N Tagen“ mit N als Zahl.
+ * one editor row, {@code join} links to the previous row and means nothing on the first
+ * {@code grouped} the row shares a group with the previous one, {@code value2} only for between
+ * dates as YYYY-MM-DD, in the next N days with N as number
  */
 export interface Clause {
   readonly join: Join;
@@ -47,7 +47,7 @@ export interface Clause {
   readonly value2: string;
 }
 
-/** Wert eines Vorgangs für ein Feld: Anzeigetext, Zahl oder Kalendertag (JJJJ-MM-TT). */
+/** value of a process for a field, display text, number or calendar day as YYYY-MM-DD */
 export interface FieldValue {
   readonly text: string;
   readonly number?: number | null;
@@ -61,7 +61,7 @@ export function newClause(field: QueryField = 'status'): Clause {
   return { join: 'and', grouped: false, field, op: OPERATORS[FIELD_KIND[field]][0], value: '', value2: '' };
 }
 
-/** Ist die Zeile vollständig genug, um zu zählen? */
+/** is the row complete enough to count */
 export function complete(c: Clause): boolean {
   if (!c.value.trim()) return false;
   if (c.op === 'between' && !c.value2.trim()) return false;
@@ -69,11 +69,11 @@ export function complete(c: Clause): boolean {
   return true;
 }
 
-/** Erfüllt der Vorgang die Bedingungen? Ohne vollständige Bedingung immer wahr. */
+/** does the process match the conditions, always true without a complete condition */
 export function matches(clauses: readonly Clause[], value: (field: QueryField) => FieldValue, today: string): boolean {
   const active = clauses.filter(complete);
   if (!active.length) return true;
-  // Klammern auflösen: Eine Zeile ohne „grouped“ beginnt einen neuen Term; ihr join verbindet den Term nach außen.
+  // resolve groups, a row without grouped starts a new term and its join links the term outward
   const terms: { join: Join; value: boolean }[] = [];
   let group: { join: Join; value: boolean }[] = [];
   let groupJoin: Join = 'and';
@@ -92,7 +92,7 @@ export function matches(clauses: readonly Clause[], value: (field: QueryField) =
   return andBeforeOr(terms);
 }
 
-/** Und bindet stärker als Oder: Oder trennt Ketten, jede Kette muss ganz erfüllt sein. */
+/** and binds stronger than or, or splits chains and every chain must match fully */
 function andBeforeOr(items: readonly { join: Join; value: boolean }[]): boolean {
   let any = false;
   let chain = true;
@@ -159,14 +159,14 @@ export function parseNumber(s: string): number | null {
   return Number(t);
 }
 
-/** Kalendertag plus n Tage, ohne Zeitzonenverschiebung (Rechnung in UTC auf dem reinen Datum). */
+/** calendar day plus n days without time zone shift, computed in UTC on the plain date */
 export function addDays(day: string, n: number): string {
   const d = new Date(`${day}T00:00:00Z`);
   d.setUTCDate(d.getUTCDate() + n);
   return d.toISOString().slice(0, 10);
 }
 
-/** Kalendertag eines Zeitpunkts in deutscher Zeit, wie Fristen in NormaCase gelten. */
+/** calendar day of a timestamp in german time, as deadlines apply in normacase */
 export function berlinDay(iso: string | null | undefined): string | null {
   if (!iso) return null;
   const d = new Date(iso);
@@ -177,8 +177,8 @@ export function berlinDay(iso: string | null | undefined): string | null {
 const isField = (v: unknown): v is QueryField => typeof v === 'string' && (QUERY_FIELDS as readonly string[]).includes(v);
 
 /**
- * Bedingungen, die gespeichert werden dürfen: nur bekannte Felder und passende Operatoren, Werte begrenzt.
- * Bedingungen auf Namensfelder ({@link SESSION_ONLY_FILTERS}) gelten nur in der Sitzung und fallen hier heraus.
+ * conditions that may be stored, only known fields with fitting operators and limited values
+ * conditions on name fields, {@link SESSION_ONLY_FILTERS}, only apply in the session and are dropped here
  */
 export function storableClauses(v: unknown): Clause[] {
   if (!Array.isArray(v)) return [];
@@ -201,7 +201,7 @@ export function storableClauses(v: unknown): Clause[] {
   return out;
 }
 
-/** Zahl der Bedingungen, die gerade wirken. */
+/** number of conditions currently in effect */
 export function activeCount(clauses: readonly Clause[]): number {
   return clauses.filter(complete).length;
 }

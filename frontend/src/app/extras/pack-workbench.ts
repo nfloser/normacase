@@ -13,9 +13,9 @@ import { CaseForm, caseJson, emptyForm, formFromCase, invalidNumbers, saveJson }
 const MAX_SNAPSHOT = 1024 * 1024;
 
 /**
- * Prüfwerkstatt wie im bisherigen NormaCase: ein Regelwerk direkt ausprobieren, Beispiele laden, Ergebnis und
- * Snapshot exportieren und einen Snapshot später gegen den gespeicherten Nachweis nachprüfen.
- * Bewertet wird ausschließlich im Backend; die Oberfläche baut nur die Falleingabe.
+ * workbench as in the former normacase, try a ruleset directly, load examples, export outcome and snapshot
+ * and later verify a snapshot against the stored evidence
+ * assessment happens only in the backend, the UI only builds the case input
  */
 @Component({
   selector: 'nc-pack-workbench',
@@ -124,7 +124,7 @@ const MAX_SNAPSHOT = 1024 * 1024;
 export class PackWorkbench {
   readonly releases = input.required<ReleaseSummary[]>();
   readonly canAssess = input(true);
-  /** Vorauswahl aus den Referenzfällen. */
+  /** preselection from the reference cases */
   readonly request = input<{ releaseId: string; exampleId: string } | null>(null);
 
   protected readonly x = de.extras;
@@ -250,7 +250,7 @@ export class PackWorkbench {
     if (r) saveJson(exactJson(r.response.document, 2), 'normacase-bewertung.json');
   }
 
-  /** Snapshot: Eingabe plus Nachweis-Kennung und Prüfsummen – genug, um die Bewertung später nachzuprüfen. */
+  /** snapshot with input, evidence ID and checksums, enough to verify the assessment later */
   protected exportSnapshot(): void {
     const r = this.result();
     if (!r) return;
@@ -301,7 +301,7 @@ export class PackWorkbench {
   }
 }
 
-/** Startet mit dem ersten Regelwerk, das Beispiele hat (demo-g bevorzugt). */
+/** starts with the first ruleset that has examples, demo-g preferred */
 function preferred(list: readonly ReleaseSummary[]): string {
   return (list.find((r) => r.releaseId.startsWith('demo-g')) ?? list[0]).releaseId;
 }

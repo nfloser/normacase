@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-// Läuft gegen den kompletten Compose-Stack (Keycloak, Backend, Frontend).
+// runs against the full compose stack with keycloak, backend and frontend
 test('Anmeldung über Keycloak und Abmeldung', async ({ page }) => {
   const violations: string[] = [];
   page.on('console', (msg) => {

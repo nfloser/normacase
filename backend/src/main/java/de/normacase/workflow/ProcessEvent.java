@@ -4,7 +4,7 @@ import de.normacase.assessment.ExternalReference;
 import java.time.Instant;
 import java.util.UUID;
 
-/** Bearbeitungshandlung für den dauerhaften Nachweis; ohne Fallinhalt. */
+/** processing action for the audit trail, without case content */
 public record ProcessEvent(UUID processId, ExternalReference reference, Action action, String actor, String outcome,
         String reason, Instant at) {
 

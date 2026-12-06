@@ -22,7 +22,7 @@ interface FactRow { id: string; label: string; value: string; kind: string }
 interface FormField { id: string; label: string; type: 'truth' | 'number'; required: boolean; value: string; error?: string }
 interface FormEvidence { id: string; label: string; value: string }
 
-/** Fallakte: Ergebnis, Begründung, Angaben, Dokumente, Verlauf und Nachweis eines Vorgangs. */
+/** case file with outcome, reasoning, values, documents, history and evidence of a process */
 @Component({
   selector: 'nc-case-file',
   imports: [CodingView, DecisionTrace, DocumentReader, DossierView, NgTemplateOutlet, StatementView],
@@ -35,15 +35,16 @@ export class CaseFile {
   readonly release = input<ReleaseSummary | null>(null);
   readonly username = input.required<string>();
   readonly busy = input(false);
-  /** Vollansicht: Begründung und Dokumente nebeneinander. */
+  /** full view with reasoning and documents side by side */
   readonly wide = input(false);
   readonly act = output<CaseAction>();
 
   protected readonly t = de.caseFile;
   protected readonly de = de;
   /**
-   * Aktensichtung nur, wenn es Dokumente gibt; bei der Unterlagensichtung steht sie vorn. Mit Auftrag folgt die
-   * Stellungnahme direkt auf die Akte: erst sichten, dann antworten. Eine Prüfung ohne Regelwerk gibt es dort nicht.
+   * dossier review only when there are documents, for document review it comes first
+   * with an order the statement follows right after the dossier, review first and answer then
+   * there is no ruleset check there
    */
   protected readonly tabs = computed<Tab[]>(() => {
     const d = this.detail();
@@ -71,7 +72,7 @@ export class CaseFile {
   protected readonly evidenceLabels = computed(() => labels(this.presentation().evidenceRequirements));
   protected readonly outputLabels = computed(() => (this.presentation().outputs ?? {}) as Record<string, OutputLabel>);
 
-  /** Fundstellen je Angabe, wie das Fachsystem sie zu den Dokumenten mitgeliefert hat. */
+  /** references per value as the host system sent them with the documents */
   protected readonly sources = computed(() => {
     const out: Record<string, SourceRef[]> = {};
     for (const doc of this.detail().documents) {
@@ -83,15 +84,15 @@ export class CaseFile {
     return out;
   });
 
-  /** Nachweise, die das Regelwerk verlangt und die laut Falleingabe fehlen oder sich widersprechen. */
+  /** evidence the ruleset requires that is missing or contradictory in the case input */
   protected readonly missingProofs = computed<MissingProof[]>(() =>
     this.evidence().filter((e) => e.status === 'MISSING' || e.status === 'CONFLICTING'));
 
   protected readonly readerTarget = signal<ReaderTarget | null>(null);
-  /** Was gerade im Leser neben den Fragen steht. */
+  /** what currently sits in the reader next to the questions */
   protected readonly readerPosition = signal<{ documentId: string; page: number } | null>(null);
   protected readonly statementStatus = signal<{ complete: boolean; blocking: number } | null>(null);
-  /** Zähler: Kodiervergleich geändert, Stellungnahme prüft neu. */
+  /** counter, coding comparison changed so the statement checks again */
   protected readonly recheck = signal(0);
 
   protected readonly step = computed(() => {
@@ -110,7 +111,7 @@ export class CaseFile {
     return 'waiting';
   });
 
-  /** Ohne Bewertung erklärt die Fallakte, warum: keine Regel hinterlegt, technischer Fehler oder bereits gelöscht. */
+  /** without assessment the case file explains why, no rule, a technical error or already deleted */
   protected readonly noAssessment = computed(() => {
     const d = this.detail();
     if (d.state === 'DOCUMENT_REVIEW') return this.t.noRule;
@@ -121,7 +122,7 @@ export class CaseFile {
   private lastProcess: string | null = null;
 
   constructor() {
-    // Beim Wechsel des Vorgangs: Unterlagensichtung beginnt bei der Aktensichtung, alles andere bei der Prüfung.
+    // on process change document review starts at the dossier review, everything else at the check
     effect(() => {
       const d = this.detail();
       untracked(() => {
@@ -158,20 +159,20 @@ export class CaseFile {
     this.clarifying.set(false);
   }
 
-  /** Verweis aus der Begründung: Dokument an der Fundstelle öffnen, nebenan oder im Reiter Dokumente. */
+  /** link from the reasoning, opens the document at the reference next to it or in the documents tab */
   protected showSource(ref: SourceRef): void {
     const split = this.wide() && this.tab() === 'review';
     if (!split) this.tab.set('documents');
     this.readerTarget.set({ documentId: ref.documentId, page: ref.page, seq: (this.readerTarget()?.seq ?? 0) + 1 });
   }
 
-  /** Aus der Aktensichtung: Dokument im Leser öffnen. */
+  /** from the dossier review, opens the document in the reader */
   protected openFromDossier(target: { documentId: string; page: number }): void {
     this.tab.set('documents');
     this.readerTarget.set({ documentId: target.documentId, page: target.page, seq: (this.readerTarget()?.seq ?? 0) + 1 });
   }
 
-  /** Ohne bekannten Stand erst die Stellungnahme zeigen; dort steht, was noch fehlt. */
+  /** without a known state show the statement first, it lists what is still missing */
   protected completeStatement(): void {
     if (this.statementStatus() === null) {
       this.select('statement');
@@ -180,7 +181,7 @@ export class CaseFile {
     this.act.emit({ kind: 'completeStatement' });
   }
 
-  /** Beleg aus der Stellungnahme: im Leser daneben öffnen. */
+  /** evidence from the statement, opens next to it in the reader */
   protected showEvidence(target: { documentId: string; page: number }): void {
     this.readerTarget.set({ documentId: target.documentId, page: target.page, seq: (this.readerTarget()?.seq ?? 0) + 1 });
   }
@@ -248,7 +249,7 @@ export class CaseFile {
     this.formEvidence.update((list) => list.map((e) => (e.id === id ? { ...e, value } : e)));
   }
 
-  /** Baut die Falleingabe als JSON-Text; Zahlen werden exakt aus der Eingabe übernommen. */
+  /** builds the case input as JSON text, numbers are taken exactly from the input */
   protected submitClarify(): void {
     let valid = true;
     const facts: string[] = [];

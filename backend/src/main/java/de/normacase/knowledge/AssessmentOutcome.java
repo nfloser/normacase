@@ -1,6 +1,6 @@
 package de.normacase.knowledge;
 
-/** Plattformweite Ergebnisse. Fachliche Bezeichnungen liefert das Knowledge Pack. */
+/** platform wide outcomes, the knowledge pack provides the domain labels */
 public enum AssessmentOutcome {
     INCOMPLETE,
     HUMAN_REVIEW,

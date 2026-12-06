@@ -19,8 +19,8 @@ import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.ObjectNode;
 
 /**
- * Austauschformate: Falleingabe (Format 1) und Bewertungsdokument (Format 2), kompatibel zum Referenzstand.
- * Unbekannte oder doppelte Eigenschaften werden abgelehnt; Zahlen bleiben exakt.
+ * exchange formats, case input format 1 and assessment document format 2, compatible with the reference
+ * unknown or duplicate properties are rejected, numbers stay exact
  */
 public final class AssessmentJson {
 
@@ -30,7 +30,7 @@ public final class AssessmentJson {
     private AssessmentJson() {
     }
 
-    // ---------------------------------------------------------------- lesen
+    // reading
 
     public static CaseInput readCase(String json) {
         return readCase(StrictJson.parseObject(json));
@@ -98,9 +98,9 @@ public final class AssessmentJson {
         throw new InvalidDocumentException(path, "Ungültiger oder mehrdeutiger Fallwert");
     }
 
-    // ---------------------------------------------------------------- schreiben
+    // writing
 
-    /** Kanonische Falleingabe: sortierte Schlüssel, exakte Zahlen. Grundlage des Eingabe-Hashes. */
+    /** canonical case input with sorted keys and exact numbers, basis of the input hash */
     public static ObjectNode caseInput(CaseInput input) {
         ObjectNode canonical = StrictJson.object();
         canonical.put("formatVersion", CASE_FORMAT_VERSION);

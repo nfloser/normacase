@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 
-// Erzeugt die Screenshots für README und Case Study aus dem echten Stack (läuft nach den Ablauftests).
+// creates the screenshots for README and case study from the real stack, runs after the flow tests
 test.describe.configure({ mode: 'serial' });
 test.use({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1.5, colorScheme: 'light' });
 
@@ -162,7 +162,7 @@ test('Screenshots der Prüfwerkstatt', async ({ page }) => {
   await page.getByLabel('Darstellung').selectOption('system');
   await page.getByRole('button', { name: 'Zurück zu den Arbeitslisten' }).click();
 
-  // Meine Ablage: eigener Ordner mit Unterordner, Vorgang darin, Lesezeichen, Markierung und Notiz.
+  // my files with own folder and subfolder, a process in it, bookmark, mark and note
   const nav = page.getByRole('navigation', { name: 'Arbeitslisten und Ablage' });
   await page.getByRole('button', { name: 'Neuer Ordner' }).first().click();
   await page.getByRole('textbox', { name: 'Name', exact: true }).fill('Rückfragen KW 48');
@@ -193,7 +193,7 @@ test('Screenshots der Prüfwerkstatt', async ({ page }) => {
   await expect(page.locator('.case-table tbody tr .case-note')).toHaveText('Arztbrief bis Freitag angefordert');
   await shot(page, 'meine-ablage');
 
-  // Nachweise des aktiven Vorgangs: nur Prüfsummen, Versionen, Regel und Ergebnis.
+  // evidence of the active process, only checksums, versions, rule and outcome
   await page.locator('.case-table tbody tr').first().click();
   await page.locator('.menubar summary', { hasText: 'Extras' }).click();
   await page.getByRole('menuitem', { name: 'Nachweise prüfen' }).click();
@@ -221,7 +221,7 @@ test('Screenshots der Prüfwerkstatt', async ({ page }) => {
   await shot(page, 'erledigt');
 });
 
-/** Vollansicht eines Vorgangs: Doppelklick in der Liste. */
+/** full view of a process by double click in the list */
 async function full(page: Page, queue: RegExp, caseNumber: string) {
   await page.getByRole('button', { name: queue }).click();
   await page.locator('.case-table tbody tr').filter({ hasText: caseNumber }).dblclick();
@@ -257,7 +257,7 @@ test('Screenshots des Kodiervergleichs', async ({ page }) => {
   await file.getByRole('tab', { name: /Stellungnahme/ }).click();
   const coding = file.locator('.coding');
   await expect(coding.locator('.coding-side[data-side=hospital]')).toContainText('SYN-E31');
-  // Herzinsuffizienz statt Pneumonie als Hauptdiagnose: ein Handgriff, beide Ersetzungen.
+  // heart failure instead of pneumonia as main diagnosis, one action for both replacements
   await coding.locator('tbody[data-target=SECONDARY_DIAGNOSIS] tr').filter({ hasText: 'I50.13' })
     .getByRole('button', { name: 'I50.13 als Hauptdiagnose' }).click();
   await expect(coding.locator('.coding-side[data-side=assessor]')).toContainText('SYN-F32');
@@ -265,7 +265,7 @@ test('Screenshots des Kodiervergleichs', async ({ page }) => {
   await expect(coding.locator('.coding-delta')).toContainText('−3.600,00 €');
   await coding.locator('.coding-head').scrollIntoViewIfNeeded();
   await shot(page, 'kodiervergleich');
-  // Prüfumfang: Frage 02 fragt nur nach der Hauptdiagnose; vor dem Streichen einer Nebendiagnose fragt NormaCase nach.
+  // scope, question 02 only asks for the main diagnosis, normacase asks before a secondary diagnosis is removed
   await coding.locator('tbody[data-target=SECONDARY_DIAGNOSIS] tr').filter({ hasText: 'E86' })
     .getByRole('button', { name: 'E86 streichen' }).click();
   await expect(coding.locator('.coding-ask')).toContainText('Zu Nebendiagnosen liegt keine Frage vor');

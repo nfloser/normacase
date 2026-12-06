@@ -32,9 +32,9 @@ import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.ObjectNode;
 
 /**
- * Stellungnahme je Frage des Auftrags. Jede Antwort liefert den neuen Stand der Vollständigkeit mit, damit die
- * Oberfläche fehlende Angaben sofort zeigt statt erst beim Abschließen. Stellungnahmen sind Fallinhalt: sie stehen
- * nicht in Logs, Metriken oder Fehlermeldungen.
+ * statement per question of the order
+ * every answer returns the new completeness state so the UI shows missing data at once and not only on completion
+ * statements are case content and never appear in logs, metrics or error messages
  */
 @RestController
 class StatementController {

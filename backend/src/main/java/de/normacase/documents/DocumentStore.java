@@ -7,8 +7,8 @@ import java.util.Optional;
 import java.util.UUID;
 
 /**
- * Dokumente eines Vorgangs für die Dauer der Bearbeitung. NormaCase interpretiert Dokumente nicht;
- * sie dienen der Gutachterin als Beleg in der Fallakte und werden mit dem Vorgang gelöscht.
+ * documents of a process for the time it is being worked on
+ * normacase does not interpret documents, they serve the assessor as evidence and are deleted with the process
  */
 public interface DocumentStore {
 
@@ -22,49 +22,50 @@ public interface DocumentStore {
 
     void deleteAll(UUID processId);
 
-    /** Zahl der Dokumente eines Vorgangs (für die Obergrenze bei Nachlieferungen). */
+    /** number of documents of a process, for the limit on follow up deliveries */
     int count(UUID processId);
 
     /**
-     * Volltextsuche über den Text der Seiten (deutsche Wortstämme). Fundstellen mit Ausschnitt; die Treffer im
-     * Ausschnitt stehen zwischen {@link #MARK_START} und {@link #MARK_END}. Höchstens {@code limit} Fundstellen.
+     * full text search over page text with german stems
+     * hits come with a snippet, matches are wrapped in {@link #MARK_START} and {@link #MARK_END}, at most {@code limit}
+     * hits
      */
     Search search(UUID processId, String query, int limit);
 
     String MARK_START = "\u27E6";
     String MARK_END = "\u27E7";
 
-    /** Ergebnis der Volltextsuche: wie viele Dokumente Text haben, und die Fundstellen nach Relevanz. */
+    /** full text search result, how many documents have text and the hits by relevance */
     record Search(int searchableDocuments, int matchedDocuments, List<Hit> hits) {
     }
 
     record Hit(String documentId, int page, String snippet) {
     }
 
-    /** Auftrag zur Akte (Aktenprofil, Fragen, Bezugszeitraum, angeforderte Unterlagen); einmal je Vorgang. */
+    /** order for the dossier with profile, questions, period and requested documents, once per process */
     void storeOrder(UUID processId, DossierOrder order);
 
     Optional<DossierOrder> order(UUID processId);
 
     /**
-     * Antwort des Gutachters auf eine Frage des Auftrags speichern (ersetzt die bisherige). Die Stellungnahme ist
-     * Fallinhalt und wird mit dem Auftrag gelöscht. Prüft Frage, Länge und Belege gegen die Akte.
+     * stores the assessor answer to a question of the order and replaces the previous one
+     * the statement is case content and is deleted with the order, question, length and evidence are checked against
+     * the dossier
      */
     void saveAnswer(UUID processId, Answer answer);
 
-    /** Antworten in der Reihenfolge der Fragen; nicht beantwortete Fragen fehlen. */
+    /** answers in question order, unanswered questions are missing */
     List<Answer> answers(UUID processId);
 
-    /** Höchstlänge der Stellungnahme je Frage in Zeichen. */
+    /** maximum statement length per question in characters */
     int MAX_STATEMENT = 20_000;
 
-    /** Höchstzahl der Belege je Frage. */
+    /** maximum evidence items per question */
     int MAX_EVIDENCE = 50;
 
     /**
-     * Eingelieferter Inhalt; {@code pages} sind optionale PNG-Seitenvorschauen für PDFs. Für TIFF-Scans erzeugt
-     * NormaCase die Vorschauen selbst. {@code category}, {@code issuedOn} und {@code references} ordnen die Fallakte
-     * und belegen, auf welcher Seite eine Angabe steht.
+     * delivered content, {@code pages} are optional PNG previews for PDFs, normacase renders TIFF scans itself
+     * {@code category}, {@code issuedOn} and {@code references} order the case file and show on which page a value is
      */
     record IncomingDocument(String id, String title, String mediaType, byte[] content, List<byte[]> pages,
             String category, LocalDate issuedOn, List<Reference> references, String documentClass, List<String> textPages) {
@@ -90,7 +91,7 @@ public interface DocumentStore {
         }
     }
 
-    /** Angabe (Feld-ID des Regelwerks) und Seite, auf der sie im Dokument steht. */
+    /** value as ruleset field ID and the page that shows it */
     record Reference(String field, int page) {
     }
 
@@ -102,8 +103,8 @@ public interface DocumentStore {
     }
 
     /**
-     * Wort-Dreiergruppen je Dokument ({@link TextFingerprint}); Dokumente ohne genug Text fehlen. Nur für die
-     * Aktensichtung, damit Speichern und Abholen der Stellungnahme sie nicht mitladen.
+     * word trigrams per document, see {@link TextFingerprint}, documents with too little text are missing
+     * for the dossier view only so saving and fetching the statement do not load them
      */
     java.util.Map<String, int[]> textShingles(UUID processId);
 
@@ -111,9 +112,10 @@ public interface DocumentStore {
     }
 
     /**
-     * Auftrag zur Akte. {@code profileId} verweist auf ein Aktenprofil im Knowledge-Verzeichnis; Fragen tragen den
-     * Prüfgegenstand ({@code topic}) aus diesem Profil. {@code orderType} ist eine Auftragsart aus dem Profil oder
-     * {@code null}; {@code previousOrder} nur bei einem Folgeauftrag.
+     * order for the dossier, {@code profileId} points to a dossier profile in the knowledge directory
+     * questions carry their {@code topic} from that profile, {@code orderType} is an order type from the profile or
+     * {@code null}
+     * {@code previousOrder} only for a follow up order
      */
     record DossierOrder(String profileId, LocalDate periodFrom, LocalDate periodTo, List<Question> questions,
             List<RequestedDocument> requestedDocuments, HospitalCoding hospitalCoding, String orderType,
@@ -135,8 +137,8 @@ public interface DocumentStore {
     }
 
     /**
-     * Kodierung, wie das Krankenhaus abgerechnet hat. {@code billedDrg} ist die abgerechnete DRG, so wie das Fachsystem
-     * sie übermittelt; NormaCase prüft nur ihr Format.
+     * coding as billed by the hospital
+     * {@code billedDrg} is the billed DRG as the host system sends it, normacase only checks its format
      */
     record HospitalCoding(String billedDrg, String mainDiagnosis, List<String> secondaryDiagnoses, List<String> procedures) {
         public HospitalCoding {
@@ -145,14 +147,14 @@ public interface DocumentStore {
         }
     }
 
-    /** Änderungen des Gutachters an der Kodierung; ersetzt die bisherige Liste. Nur mit Kodierung im Auftrag. */
+    /** assessor changes to the coding, replaces the previous list, only when the order has a coding */
     void saveCodingChanges(UUID processId, List<CodingChange> changes, String updatedBy, Instant updatedAt);
 
     List<CodingChange> codingChanges(UUID processId);
 
     /**
-     * Frage des Auftrags. {@code codingScope}: Bereiche der Kodierung, nach denen die Frage fragt (Prüfumfang). Leer
-     * heißt: nicht eingeschränkt; bei einem Prüfgegenstand zur Kodierung gilt dann die ganze Kodierung als beauftragt.
+     * question of the order, {@code codingScope} lists the coding parts the question asks about
+     * empty means unrestricted, a coding question then covers the whole coding
      */
     record Question(String id, String topic, String text, List<CodingChange.Target> codingScope) {
         public Question {
@@ -168,9 +170,9 @@ public interface DocumentStore {
     }
 
     /**
-     * Vorauftrag eines Folgeauftrags: Kennung im Fachsystem, Tag des Abschlusses und die Dokumente dieser Einlieferung,
-     * die schon im Vorauftrag vorlagen. NormaCase hält den Vorauftrag selbst nicht vor; das Fachsystem liefert seine
-     * Unterlagen mit dem Folgeauftrag erneut.
+     * previous order of a follow up order with its host system ID, completion date and the documents of this delivery
+     * that were already part of it
+     * normacase keeps nothing of the previous order, the host system sends its documents again with the follow up
      */
     record PreviousOrder(String reference, LocalDate completedOn, List<String> documentIds) {
         public PreviousOrder {
@@ -178,7 +180,7 @@ public interface DocumentStore {
         }
     }
 
-    /** {@code finding} ist eine Ergebnis-ID aus dem Aktenprofil oder {@code null}, solange nichts gewählt ist. */
+    /** {@code finding} is a result ID from the dossier profile or {@code null} while nothing is chosen */
     record Answer(String questionId, String finding, String statement, List<Evidence> evidence, String updatedBy,
             Instant updatedAt) {
         public Answer {
@@ -187,7 +189,7 @@ public interface DocumentStore {
         }
     }
 
-    /** Beleg: Blatt eines Dokuments der Akte. */
+    /** evidence item, one page of a document in the dossier */
     record Evidence(String documentId, int page) {
     }
 }

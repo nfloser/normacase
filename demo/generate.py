@@ -27,7 +27,7 @@ sys.path.insert(0, str(Path(__file__).parent))
 from cases import CASES, KT, MODULES, PFLEGE, pflege_facts  # noqa: E402
 import scans  # noqa: E402
 
-rl_config.invariant = 1  # reproduzierbare PDFs
+rl_config.invariant = 1  # reproducible PDFs
 OUT = Path(__file__).parent / "cases"
 KASSE = ("Pflegekasse Nordlicht", "Postfach 10 44 20 · 28044 Bremen")
 KK = ("Krankenkasse Nordlicht", "Postfach 10 44 20 · 28044 Bremen")
@@ -95,7 +95,7 @@ def previews(pdf_path, folder, stem):
     return renamed
 
 
-# ------------------------------------------------------------------ Hilfen für Datum und Ablage
+# date and filing helpers
 
 def days_before(iso, days):
     return (date.fromisoformat(iso) - timedelta(days=days)).isoformat()
@@ -116,7 +116,7 @@ def scan_pdf(path, pages, seed):
     scans.to_image_pdf([scans.scanned(p, seed + i, angle=0.5 - i * 0.7) for i, p in enumerate(pages)], path)
 
 
-# ------------------------------------------------------------------ Pflege
+# care
 
 def pflege_docs(c, folder):
     name, first, born, addr = c["person"]
@@ -126,7 +126,7 @@ def pflege_docs(c, folder):
     f = Folder(folder)
     received = days_before(c["date"], 24)
 
-    # Antrag der versicherten Person: ausgefülltes Formular, vom Sohn/der Tochter mit dem Handy fotografiert.
+    # application of the insured person, filled in form photographed with a phone by a son or daughter
     form = scans.form_page("Antrag auf Leistungen der Pflegeversicherung", [
         ("Name, Vorname der versicherten Person", f"{name}, {first}", "line"),
         ("Geburtsdatum", born, "line"), ("Anschrift", addr, "line"),
@@ -178,7 +178,7 @@ def pflege_docs(c, folder):
     pdf(p, "Befundbericht", clinic, flow)
     f.add("befundbericht", f"Befundbericht {clinic}", p, "MEDICAL", days_before(c["date"], 18))
 
-    # Älterer Arztbrief, vom Angehörigen kopiert und gescannt: nur Bild, keine Textebene.
+    # older doctor letter copied and scanned by a relative, image only without text layer
     letter = scans.letter_page(f"{clinic} · {dept}", c["letter"][0], [
         f"Sehr geehrte Kollegin, sehr geehrter Kollege, wir berichten über {first} {name}, geb. {born}.",
         ("h", "Diagnosen"), "; ".join(f"{d[1]} ({d[0]})" for d in c["diagnoses"][:3]) + ".",
@@ -191,7 +191,7 @@ def pflege_docs(c, folder):
     plan.quantize(32).save(folder / "medikationsplan.png", optimize=True)
     f.add("medikationsplan", "Medikationsplan", folder / "medikationsplan.png", "MEDICAL", days_before(c["date"], 12))
 
-    # Pflegetagebuch: handschriftlich geführt, von der Hausarztpraxis per Fax weitergeleitet (TIFF, 2 Seiten).
+    # care diary kept by hand and forwarded by the GP practice per fax, TIFF with 2 pages
     diary = c["diary"]
     half = (len(diary) + 1) // 2
     pages = [scans.letter_page(f"Pflegetagebuch · {first} {name}", "Pflegetagebuch (14 Tage)" if i == 0 else None,
@@ -241,7 +241,7 @@ def pflege_docs(c, folder):
     return f.docs
 
 
-# ------------------------------------------------------------------ Krankenbeförderung
+# patient transport
 
 MARKERS = (("aG", "disability_marker_ag"), ("Bl", "disability_marker_bl"), ("H", "disability_marker_h"))
 
@@ -293,7 +293,7 @@ def kt_docs(c, folder):
         Spacer(1, 10 * mm), Paragraph("Mit freundlichen Grüßen<br/>Team Fahrkosten", BODY)])
     f.add("auftrag", "Prüfauftrag der Krankenkasse", p, "ORDER", ordered)
 
-    # Antrag auf Kostenübernahme, von der versicherten Person ausgefüllt und fotografiert.
+    # application for cost coverage filled in and photographed by the insured person
     form = scans.form_page("Antrag auf Übernahme der Fahrkosten", [
         ("Name, Vorname", f"{name}, {first}", "line"), ("Geburtsdatum", born, "line"), ("Anschrift", addr, "line"),
         ("Behandelnde Praxis", practice, "line"), ("Fahrten zur ambulanten Behandlung", True, "box"),
@@ -323,7 +323,7 @@ def kt_docs(c, folder):
         f.add("schwerbehindertenausweis", "Schwerbehindertenausweis (Scan)", p, "PROOF", "2023-02-01",
               [(k, 1) for _, k in MARKERS])
 
-    # Arztbrief zur Grunderkrankung, von der Praxis per Fax nachgereicht.
+    # doctor letter about the underlying disease sent later by the practice per fax
     letter = scans.letter_page(practice, "Arztbrief", [
         f"Betreff: {first} {name}, geb. {born}", ("h", "Anlass"), c["treatment"] + ".",
         ("h", "Befund"), c["letter"], f"Mit freundlichen Grüßen · {doctor}"], 1, 1, serif=False, accent=None)
@@ -365,7 +365,7 @@ def ausweis(path, holder, born, markers):
     img.save(path, optimize=True)
 
 
-# ------------------------------------------------------------------ Ausgabe
+# output
 
 MEDIA = {".pdf": "application/pdf", ".png": "image/png", ".jpg": "image/jpeg", ".tiff": "image/tiff", ".txt": "text/plain"}
 

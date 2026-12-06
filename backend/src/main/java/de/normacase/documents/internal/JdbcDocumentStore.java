@@ -33,16 +33,16 @@ import org.springframework.stereotype.Component;
 class JdbcDocumentStore implements DocumentStore {
 
     static final int MAX_DOCUMENT_BYTES = 10 * 1024 * 1024;
-    /** Je Einlieferung; große Akten kommen über Nachlieferungen in Teilen. */
+    /** per delivery, large dossiers arrive in parts through follow up deliveries */
     static final int MAX_DOCUMENTS = 100;
-    /** Je Vorgang insgesamt. */
+    /** per process in total */
     static final int MAX_PROCESS_DOCUMENTS = 5000;
     static final int MAX_PAGES = 50;
-    /** Text je Seite: genug für eine dicht beschriebene Seite, zusammen höchstens 2 Mio. Zeichen je Dokument. */
+    /** text per page, enough for a dense page, at most 2 million characters per document */
     static final int MAX_PAGE_TEXT = 100_000;
     static final int MAX_DOCUMENT_TEXT = 2_000_000;
     private static final Pattern ID = Pattern.compile("[A-Za-z0-9][A-Za-z0-9._-]{0,63}");
-    /** Obergrenze je Scan-Seite gegen Dekompressionsbomben (entspricht A4 mit 600 dpi). */
+    /** limit per scanned page against decompression bombs, about A4 at 600 dpi */
     static final long MAX_PIXELS = 40_000_000L;
     private static final byte[] PNG = {(byte) 0x89, 'P', 'N', 'G', '\r', '\n', 0x1a, '\n'};
     private static final byte[] TIFF_LE = {'I', 'I', 42, 0};
@@ -129,8 +129,8 @@ class JdbcDocumentStore implements DocumentStore {
     }
 
     /**
-     * Text je Seite: bei Textdokumenten der Inhalt selbst, sonst der vom Fachsystem mitgelieferte Text (etwa aus
-     * der Texterkennung des Scanners). Höchstens eine Textseite je Seite; ohne Seitenvorschau eine.
+     * text per page, for text documents the content itself, otherwise text sent by the host system like scanner OCR
+     * at most one text page per page, one without preview
      */
     static List<String> texts(IncomingDocument d, int pageCount) {
         if (d.mediaType().equals("text/plain")) {
@@ -138,7 +138,7 @@ class JdbcDocumentStore implements DocumentStore {
                 throw new InvalidDocumentContentException(d.id(), "Textdokumente bringen ihren Text selbst mit");
             }
             String body = new String(d.content(), StandardCharsets.UTF_8);
-            // Suchindex je Seite ist begrenzt (tsvector höchstens 1 MB): lange Textdokumente nur am Anfang durchsuchbar.
+            // the search index per page is limited to 1 MB, long text documents are only searchable at the start
             return List.of((body.length() > MAX_PAGE_TEXT ? body.substring(0, MAX_PAGE_TEXT) : body).replace('\0', ' '));
         }
         if (d.textPages().size() > Math.max(1, pageCount)) {
@@ -164,7 +164,7 @@ class JdbcDocumentStore implements DocumentStore {
         String tsquery = "websearch_to_tsquery('german', :q)";
         int matched = jdbc.sql("select count(distinct document_id) from documents.page_text where process_id = :p and tsv @@ " + tsquery)
                 .param("p", processId).param("q", query).query(Integer.class).single();
-        // Zuerst die besten Seiten wählen, erst dann Ausschnitte bilden: ts_headline ist teuer.
+        // pick the best pages first and build snippets afterwards, ts_headline is expensive
         List<Hit> hits = jdbc.sql("""
                 with q as (select %s as q), best as (
                     select t.document_id, t.page, t.body, ts_rank(t.tsv, q.q) as rank
@@ -179,7 +179,7 @@ class JdbcDocumentStore implements DocumentStore {
         return new Search(searchable, matched, hits);
     }
 
-    /** PDF und TIFF: Zahl der Vorschauseiten (bei PDF ohne Vorschau 0); Bilder und Text: eine Seite. */
+    /** PDF and TIFF give the number of preview pages, PDF without preview gives 0, images and text one page */
     private static int pageCount(IncomingDocument d, List<byte[]> pages) {
         return switch (d.mediaType()) {
             case "application/pdf", "image/tiff" -> pages.size();
@@ -446,7 +446,7 @@ class JdbcDocumentStore implements DocumentStore {
                 .param("p", processId)
                 .query((rs, n) -> new RequestedDocument(rs.getString(1), date(rs.getDate(2)), date(rs.getDate(3)))).list();
         Object[] h = head.get();
-        // Erst den Kopf lesen, dann die Kodes: keine Abfrage, während ein Ergebnis noch offen ist.
+        // read the header first and the codes afterwards, no query while a result set is still open
         HospitalCoding coding = jdbc.sql("select billed_drg, main_diagnosis from documents.hospital_coding where process_id = :p")
                 .param("p", processId)
                 .query((rs, n) -> new String[] {rs.getString(1), rs.getString(2)})

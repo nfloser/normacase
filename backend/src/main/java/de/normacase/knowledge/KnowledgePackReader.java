@@ -17,7 +17,7 @@ import de.normacase.knowledge.KnowledgePack.WorkflowTransition;
 import java.util.Set;
 import tools.jackson.databind.JsonNode;
 
-/** Liest {@code pack.json} (Format 1) strikt und prüft es fachlich-strukturell. */
+/** reads {@code pack.json} format 1 strictly and checks its structure */
 public final class KnowledgePackReader {
 
     private final KnowledgePackValidator validator = new KnowledgePackValidator();

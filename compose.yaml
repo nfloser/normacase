@@ -1,6 +1,6 @@
-# Lokaler Start mit synthetischen Daten: docker compose up --build
-# Prüfwerkstatt: http://localhost:4200 (Konten: ops/keycloak/README.md)
-# Keycloak: http://localhost:8081
+# local start with synthetic data, docker compose up --build
+# workbench at http://localhost:4200, accounts in ops/keycloak/README.md
+# keycloak at http://localhost:8081
 name: normacase
 
 services:
@@ -53,7 +53,7 @@ services:
       NORMACASE_DB_MIGRATION_USER: normacase
       NORMACASE_DB_MIGRATION_PASSWORD: normacase
     volumes:
-      # Regelwerke getrennt von der Plattform ausliefern (PLATFORM != DOMAIN KNOWLEDGE).
+      # ship rulesets separately from the platform, PLATFORM != DOMAIN KNOWLEDGE
       - ./knowledge:/opt/normacase/knowledge:ro
     depends_on:
       db:
@@ -61,7 +61,7 @@ services:
       keycloak:
         condition: service_healthy
 
-  # Fachsystem-Attrappe: liefert die fiktiven Vorgänge aus demo/cases über die Intake-API ein und beendet sich.
+  # host system mock, delivers the fictional processes from demo/cases through the intake API and exits
   demo-host:
     image: python:3.13-alpine
     command: ["python", "/app/seed.py"]
@@ -87,7 +87,7 @@ services:
       backend:
         condition: service_healthy
 
-  # Optional: docker compose --profile monitoring up
+  # optional, docker compose --profile monitoring up
   prometheus:
     image: prom/prometheus:v3.5.0
     profiles: ["monitoring"]

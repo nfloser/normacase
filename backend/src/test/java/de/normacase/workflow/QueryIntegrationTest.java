@@ -20,7 +20,7 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
 
-/** Gespeicherte Abfragen: je Konto, lesend teilbar mit einer eigenen Rolle, ohne Namensfelder. */
+/** saved queries per account, shareable read only with an own role, without name fields */
 @SpringBootTest
 @AutoConfigureMockMvc
 @Import(TestcontainersConfiguration.class)
@@ -64,7 +64,7 @@ class QueryIntegrationTest {
                 .andExpect(jsonPath("$.own[0].definition.sort.key").value("expires"));
         mvc.perform(get("/api/v1/queries").with(BEN)).andExpect(jsonPath("$.shared[?(@.id == '" + id + "')]").isEmpty());
 
-        // Geteilt mit der Rolle Gutachter: Ben sieht sie lesend, Carla (Freigabe) nicht.
+        // shared with the assessor role, ben sees it read only, carla from release does not
         mvc.perform(put("/api/v1/queries/" + id).with(ANNA).contentType(MediaType.APPLICATION_JSON)
                         .content(body("Fristen diese Woche", "gutachter", "")))
                 .andExpect(status().isOk())
@@ -74,12 +74,12 @@ class QueryIntegrationTest {
                 .andExpect(jsonPath("$.shared[?(@.id == '" + id + "')].editable").value(false));
         mvc.perform(get("/api/v1/queries").with(CARLA)).andExpect(jsonPath("$.shared[?(@.id == '" + id + "')]").isEmpty());
 
-        // Ändern und Löschen nur durch Anna; für Ben gibt es die Abfrage dafür nicht.
+        // only anna can change and delete, for ben the query does not exist for that
         mvc.perform(put("/api/v1/queries/" + id).with(BEN).contentType(MediaType.APPLICATION_JSON)
                 .content(body("Übernommen", null, ""))).andExpect(status().isNotFound());
         mvc.perform(delete("/api/v1/queries/" + id).with(BEN)).andExpect(status().isNotFound());
 
-        // Name je Konto eindeutig, aber Ben darf denselben Namen verwenden.
+        // names are unique per account but ben may use the same name
         mvc.perform(post("/api/v1/queries").with(ANNA).contentType(MediaType.APPLICATION_JSON)
                 .content(body("Fristen diese Woche", null, ""))).andExpect(status().isConflict());
         create(BEN, body("Fristen diese Woche", null, ""));
@@ -91,13 +91,13 @@ class QueryIntegrationTest {
 
     @Test
     void namesAreNeverStoredAndInvalidDefinitionsAreRejected() throws Exception {
-        // Filter oder Bedingung auf den Namen der Person: abgelehnt, nicht stillschweigend gekürzt.
+        // a filter or condition on the person name is rejected and not silently cut
         mvc.perform(post("/api/v1/queries").with(ANNA).contentType(MediaType.APPLICATION_JSON)
                 .content(body("Mit Namen", null, ", \"subject\": \"Kessler\""))).andExpect(status().isBadRequest());
         mvc.perform(post("/api/v1/queries").with(ANNA).contentType(MediaType.APPLICATION_JSON)
                 .content(body("Mit Namen 2", null, "").replace("\"field\": \"queue\"", "\"field\": \"subject\"")))
                 .andExpect(status().isBadRequest());
-        // Operator passt nicht zum Feld, unbekannte Spalte, fremde Rolle zum Teilen, ohne Rolle.
+        // operator does not fit the field, unknown column, foreign role for sharing, no role
         mvc.perform(post("/api/v1/queries").with(ANNA).contentType(MediaType.APPLICATION_JSON)
                 .content(body("Op", null, "").replace("\"op\": \"next\"", "\"op\": \"contains\""))).andExpect(status().isBadRequest());
         mvc.perform(post("/api/v1/queries").with(ANNA).contentType(MediaType.APPLICATION_JSON)

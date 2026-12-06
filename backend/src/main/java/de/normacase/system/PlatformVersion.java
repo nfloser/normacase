@@ -4,7 +4,7 @@ import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.info.BuildProperties;
 import org.springframework.stereotype.Component;
 
-/** Plattformversion; getrennt von der Version des Regelwerks. */
+/** platform version, separate from the ruleset version */
 @Component
 public class PlatformVersion {
 

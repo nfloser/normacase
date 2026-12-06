@@ -17,7 +17,7 @@ import org.springframework.web.servlet.config.annotation.InterceptorRegistry;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 import tools.jackson.databind.json.JsonMapper;
 
-/** Begrenzt schreibende, teure Aufrufe je Konto; Überschreitung ergibt 429 mit Retry-After. */
+/** limits expensive write calls per account, exceeding it gives 429 with retry-after */
 @Configuration(proxyBeanMethods = false)
 class RateLimitConfiguration implements WebMvcConfigurer {
 

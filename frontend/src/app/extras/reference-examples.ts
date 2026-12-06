@@ -15,7 +15,9 @@ interface ExampleRow {
   readonly expected: string | null;
 }
 
-/** Referenzfälle: die Beispiele aller Regelwerke mit dokumentiertem Ergebnis; „Alle prüfen“ bewertet neu und gleicht ab. */
+/**
+ * reference cases with the examples of all rulesets and their documented outcome, check all assesses again and compares
+ */
 @Component({
   selector: 'nc-reference-examples',
   template: `
@@ -83,7 +85,7 @@ export class ReferenceExamples {
     return label(de.outcomes, code, de.unknown);
   }
 
-  /** Nacheinander, damit die Reihenfolge der Nachweise nachvollziehbar bleibt und der Server nicht geflutet wird. */
+  /** one after another so the evidence order stays traceable and the server is not flooded */
   protected checkAll(): void {
     this.running.set(true);
     this.results.set({});

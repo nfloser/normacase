@@ -1,8 +1,8 @@
 #!/bin/sh
-# NormaCase-Demo für macOS und Linux. Voraussetzung: Docker Desktop (oder Docker Engine mit Compose).
-# Aufruf: sh demo.sh            Start
-#         sh demo.sh --reset    alles löschen und neu starten
-#         sh demo.sh --stop     beenden
+# normacase demo for macOS and linux, needs docker desktop or docker engine with compose
+# usage  sh demo.sh            start
+#        sh demo.sh --reset    delete everything and start again
+#        sh demo.sh --stop     stop
 set -e
 cd "$(dirname "$0")"
 url=http://localhost:4200

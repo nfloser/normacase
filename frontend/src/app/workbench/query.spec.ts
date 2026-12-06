@@ -2,7 +2,7 @@ import { Clause, FieldValue, QueryField, addDays, berlinDay, matches, newClause,
 
 const today = '2026-12-04';
 
-/** Vorgang als einfache Feldtabelle. */
+/** process as a simple field table */
 function row(values: Partial<Record<QueryField, FieldValue>>): (f: QueryField) => FieldValue {
   return (f) => values[f] ?? { text: '' };
 }
@@ -35,13 +35,13 @@ describe('Abfrage', () => {
   });
 
   it('bindet Und stärker als Oder und wertet Klammern zuerst aus', () => {
-    // A und B oder C  ==  (A und B) oder C
-    const a = c({ field: 'missing', op: 'gt', value: '5' });            // falsch für beide
+    // a and b or c means a and b first, then or c
+    const a = c({ field: 'missing', op: 'gt', value: '5' }); // false for both
     const b = c({ join: 'and', field: 'status', op: 'contains', value: 'freigabe' });
     const cc = c({ join: 'or', field: 'result', op: 'contains', value: 'unvollständig' });
     expect(matches([a, b, cc], unvollstaendig, today)).toBe(true);
     expect(matches([a, b, cc], bereit, today)).toBe(false);
-    // A und (B oder C): mit Klammer um B und C
+    // a and b or c with b and c grouped
     const grouped = [c({ field: 'missing', op: 'lt', value: '5' }), b, { ...cc, grouped: true }];
     expect(matches(grouped, unvollstaendig, today)).toBe(true);
     expect(matches(grouped, bereit, today)).toBe(true);
@@ -55,10 +55,10 @@ describe('Abfrage', () => {
     expect(matches([c({ field: 'expires', op: 'lt', value: '2026-12-10' })], unvollstaendig, today)).toBe(true);
     expect(matches([c({ field: 'expires', op: 'between', value: '2026-12-25', value2: '2026-12-15' })], bereit, today)).toBe(true);
     expect(matches([c({ field: 'status', op: 'isNot', value: 'Zur Freigabe vorbereitet' })], bereit, today)).toBe(false);
-    // Ohne Wert zählt die Zeile nicht; eine Liste wird nicht durch eine leere Zeile geleert.
+    // a row without value does not count, an empty row does not empty the list
     expect(matches([c({ field: 'status', op: 'is', value: '' })], bereit, today)).toBe(true);
     expect(matches([c({ field: 'missing', op: 'between', value: '1', value2: '' })], bereit, today)).toBe(true);
-    // Abgelaufene Fristen liegen nicht „in den nächsten N Tagen“.
+    // expired deadlines are not in the next N days
     const overdue = row({ expires: { text: '01.12.2026', day: '2026-12-01' } });
     expect(matches([c({ field: 'expires', op: 'next', value: '7' })], overdue, today)).toBe(false);
   });

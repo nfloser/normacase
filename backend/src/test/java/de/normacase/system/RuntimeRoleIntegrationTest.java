@@ -15,7 +15,7 @@ import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
 
-/** Das Laufzeitkonto darf Daten bearbeiten, aber kein Schema ändern und keinen Nachweis verändern. */
+/** the runtime account may change data but not the schema and not the audit trail */
 @SpringBootTest
 @Import(TestcontainersConfiguration.class)
 class RuntimeRoleIntegrationTest {

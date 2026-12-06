@@ -4,13 +4,13 @@ server {
     server_tokens off;
     root /usr/share/nginx/html;
 
-    # Keine externen Quellen außer dem Anmeldedienst des Hauses: kein CDN, keine Webfonts.
+    # no external sources except the in house login service, no CDN and no web fonts
     add_header Content-Security-Policy "default-src 'self'; img-src 'self' data: blob:; style-src 'self'; script-src 'self'; connect-src 'self' ${NORMACASE_OIDC_ORIGIN}; frame-ancestors 'none'; base-uri 'self'; form-action 'self'" always;
     add_header X-Content-Type-Options nosniff always;
     add_header Referrer-Policy no-referrer always;
     add_header Permissions-Policy "camera=(), microphone=(), geolocation=()" always;
 
-    # Laufzeitkonfiguration der Anmeldung; je Haus per Umgebung gesetzt.
+    # runtime login configuration, set per environment for each organisation
     location = /config.json {
         default_type application/json;
         add_header Cache-Control no-store always;
@@ -24,7 +24,7 @@ server {
         add_header Cache-Control no-store always;
     }
 
-    # Gehashte Dateien dürfen lange im Browser bleiben, index.html nie.
+    # hashed files may stay long in the browser, index.html never
     location ~* \.(?:js|css|ico|woff2)$ {
         expires 1y;
         add_header Cache-Control "public, immutable" always;

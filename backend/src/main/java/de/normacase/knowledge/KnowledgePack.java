@@ -5,8 +5,8 @@ import java.time.LocalDate;
 import java.util.List;
 
 /**
- * Ein versioniertes, quellgebundenes Regelwerk. Fachliches Wissen lebt ausschließlich hier,
- * nicht im Plattformcode ({@code PLATFORM != DOMAIN KNOWLEDGE}).
+ * versioned ruleset bound to its sources, domain knowledge lives only here and not in platform code
+ * {@code PLATFORM != DOMAIN KNOWLEDGE}
  */
 public record KnowledgePack(
         Manifest manifest,
@@ -61,7 +61,7 @@ public record KnowledgePack(
         }
     }
 
-    /** Bedingungsknoten; welche Felder gesetzt sein dürfen, prüft {@link KnowledgePackValidator}. */
+    /** condition node, {@link KnowledgePackValidator} checks which fields may be set */
     public record Condition(String kind, String field, String evidenceRequirementId, TruthValue expected,
             BigDecimal threshold, BigDecimal minimum, BigDecimal maximum, NumericExpression numericExpression,
             List<Condition> conditions) {

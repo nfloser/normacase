@@ -11,13 +11,13 @@ interface Draft {
   evidence: StatementEvidence[];
 }
 
-/** Abstand, nach dem eine Änderung am Text gespeichert wird; Ergebnis und Belege speichern sofort. */
+/** delay after which a text change is saved, result and evidence save at once */
 const TEXT_DELAY_MS = 700;
 
 /**
- * Stellungnahme je Frage des Auftrags. Was der Gutachter eingibt, steht lokal im Entwurf und wird je Frage gespeichert;
- * der Server antwortet mit dem neuen Stand der Vollständigkeit. Offene Punkte springen zum Feld. Die Prüfung sagt nur,
- * was fehlt oder nicht zusammenpasst; sie bewertet keinen Text.
+ * statement per question of the order
+ * assessor input lives in a local draft and is saved per question, the server answers with the new completeness state
+ * open issues jump to the field, the check only says what is missing or does not fit and evaluates no text
  */
 @Component({
   selector: 'nc-statement',
@@ -26,14 +26,14 @@ const TEXT_DELAY_MS = 700;
 export class StatementView {
   readonly processId = input.required<string>();
   readonly documents = input.required<readonly DocumentMeta[]>();
-  /** Dokument und Blatt, die gerade im Leser stehen. */
+  /** document and sheet currently in the reader */
   readonly position = input<{ documentId: string; page: number } | null>(null);
-  /** Bearbeitungszustand des Vorgangs; ändert er sich (abgeschlossen, zurückgewiesen), wird neu geladen. */
+  /** processing state of the process, reload when it changes like completed or rejected */
   readonly state = input<string>('');
-  /** Steigt, wenn sich außerhalb etwas geändert hat, das die Prüfung betrifft (Kodiervergleich). */
+  /** increases when something outside changed that affects the check, the coding comparison */
   readonly recheck = input(0);
   readonly openEvidence = output<StatementEvidence>();
-  /** Stand für den nächsten Schritt in der Fallakte. */
+  /** state for the next step in the case file */
   readonly status = output<{ complete: boolean; blocking: number }>();
 
   protected readonly t = de.statement;
@@ -42,7 +42,7 @@ export class StatementView {
   private checking?: Subscription;
   private readonly saves = new Map<string, Subscription>();
   private readonly textChanges = new Subject<string>();
-  /** Fragen mit Textänderungen, die noch nicht gespeichert sind. */
+  /** questions with text changes not yet saved */
   private readonly pending = new Set<string>();
 
   protected readonly statement = signal<Statement | null>(null);
@@ -56,7 +56,7 @@ export class StatementView {
   protected readonly hints = computed(() => this.issues().filter((i) => i.severity === 'HINT'));
   private readonly issues = computed(() => this.statement()?.issues ?? []);
 
-  /** Punkte je Frage, damit sie auch am Feld stehen. */
+  /** issues per question so they also show at the field */
   protected readonly issuesByQuestion = computed(() => {
     const out: Record<string, StatementIssue[]> = {};
     for (const i of this.issues()) {
@@ -103,9 +103,9 @@ export class StatementView {
     });
   }
 
-  /** Holt nur den neuen Stand der Prüfung; Entwürfe bleiben, wie sie sind. */
+  /** only fetches the new check state, drafts stay as they are */
   private refreshCheck(): void {
-    // Läuft das erste Laden noch, bringt es den aktuellen Stand ohnehin mit.
+    // if the first load is still running it brings the current state anyway
     if (!this.statement()) return;
     this.checking?.unsubscribe();
     this.checking = this.api.statement(this.processId()).subscribe({ next: (s) => this.apply(s) });
@@ -136,7 +136,7 @@ export class StatementView {
     this.textChanges.next(questionId);
   }
 
-  /** Beim Verlassen des Felds sofort speichern statt auf die Pause zu warten. */
+  /** save at once when leaving the field instead of waiting for the pause */
   protected flush(questionId?: string): void {
     const ids = questionId ? (this.pending.has(questionId) ? [questionId] : []) : [...this.pending];
     for (const q of ids) {
@@ -159,7 +159,7 @@ export class StatementView {
     this.save(questionId);
   }
 
-  /** Speichert den Entwurf einer Frage. Eine laufende Speicherung derselben Frage wird abgelöst. */
+  /** saves the draft of a question, a running save of the same question is superseded */
   protected save(questionId: string): void {
     if (!this.editable()) return;
     const d = this.draft(questionId);
@@ -180,7 +180,7 @@ export class StatementView {
     }));
   }
 
-  /** Springt zum Feld eines offenen Punkts. */
+  /** jumps to the field of an open issue */
   protected focus(issue: StatementIssue): void {
     if (!issue.questionId) return;
     const el = document.getElementById(fieldId(issue.questionId, issue.field ?? 'FINDING'));
@@ -194,7 +194,7 @@ export class StatementView {
     return this.t.question.replace('{0}', id);
   }
 
-  /** Bereich der Kodierung, nach dem eine Frage fragt (Prüfumfang). */
+  /** coding part a question asks about, scope */
   protected scopeText(target: string): string {
     return label(de.coding.sections, target, target);
   }
@@ -208,7 +208,7 @@ export class StatementView {
     return label(this.t.issues, issue.code, issue.code).replace('{0}', values);
   }
 
-  /** Werte sind Dokumentklassen, Dokument-IDs oder Bereiche der Kodierung; angezeigt werden Bezeichnung bzw. Titel. */
+  /** values are document classes, document IDs or coding parts, labels or titles are shown */
   private valueText(value: string): string {
     const classes = this.statement()?.documentClasses ?? {};
     if (Object.hasOwn(classes, value)) return classes[value];

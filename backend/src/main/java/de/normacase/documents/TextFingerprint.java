@@ -13,28 +13,29 @@ import java.util.TreeSet;
 import java.util.regex.Pattern;
 
 /**
- * Fast gleiche Dokumente über Wort-Dreiergruppen des Seitentexts. Je Dokument werden die Dreiergruppen als 32-Bit-Werte
- * gespeichert (höchstens {@link #MAX_SHINGLES}, aus ihnen lässt sich der Text nicht wiederherstellen). Beim Vergleich
- * zählen nur Dreiergruppen, die in höchstens {@link #MAX_FREQUENCY} Dokumenten des Vorgangs vorkommen: Briefkopf,
- * Fußzeile und Vordrucke stehen in vielen Dokumenten und sagen nichts darüber, ob zwei Dokumente dasselbe enthalten.
- * Zwei Dokumente gleicher Klasse gelten als fast gleich, wenn sich ihre übrigen Dreiergruppen zu mindestens 60 %
- * decken (Jaccard).
+ * near duplicates by word trigrams of the page text
+ * per document the trigrams are kept as 32 bit values, at most {@link #MAX_SHINGLES}, the text cannot be rebuilt from
+ * them
+ * only trigrams found in at most {@link #MAX_FREQUENCY} documents of the process count
+ * letterheads, footers and forms appear in many documents and say nothing about shared content
+ * two documents of the same class are near duplicates when their remaining trigrams overlap by at least 60 percent,
+ * jaccard
  *
- * <p>Folge der Regel: Drei und mehr Fassungen desselben Textes gelten als Vordruck und werden nicht genannt. Lieber
- * ein fehlender Hinweis als viele falsche; die Akte bleibt in jedem Fall vollständig sichtbar.
+ * <p>as a result three or more versions of the same text count as a form and are not named
+ * better a missing hint than many wrong ones, the dossier always stays fully visible
  *
- * <p>Verworfen: SimHash und MinHash über den ganzen Text. Beide hielten in der Vorführakte (gleicher Briefkopf, kurzer
- * Inhalt) über die Hälfte der Dokumente für fast gleich.
+ * <p>rejected SimHash and MinHash over the whole text, both marked more than half of the demo dossier as near
+ * duplicates
  */
 public final class TextFingerprint {
 
-    /** Unter so vielen Dreiergruppen ist ein Text zu kurz für eine Aussage. */
+    /** below this many trigrams a text is too short to judge */
     public static final int MIN_SHINGLES = 24;
-    /** Obergrenze je Dokument; bei längeren Texten die kleinsten Werte (gleiche Auswahl in allen Dokumenten). */
+    /** limit per document, longer texts keep the smallest values so all documents pick the same way */
     public static final int MAX_SHINGLES = 4096;
-    /** Kommt eine Dreiergruppe in mehr Dokumenten vor, gilt sie als Vordruck. */
+    /** a trigram found in more documents counts as form text */
     public static final int MAX_FREQUENCY = 2;
-    /** So viele eigene Dreiergruppen braucht ein Dokument mindestens, um verglichen zu werden. */
+    /** minimum own trigrams for a document to be compared */
     public static final int MIN_DISTINCTIVE = 12;
 
     private static final Pattern SEPARATOR = Pattern.compile("[^\\p{L}\\p{N}]+");
@@ -42,7 +43,7 @@ public final class TextFingerprint {
     private TextFingerprint() {
     }
 
-    /** Sortierte, verschiedene Werte der Dreiergruppen; {@code null}, wenn der Text zu kurz ist. */
+    /** sorted distinct trigram values, {@code null} when the text is too short */
     public static int[] shingles(String text) {
         List<String> words = new ArrayList<>();
         for (String w : SEPARATOR.split(text.toLowerCase(Locale.ROOT))) {
@@ -60,14 +61,14 @@ public final class TextFingerprint {
         return values.stream().limit(MAX_SHINGLES).mapToInt(Integer::intValue).toArray();
     }
 
-    /** Dokument für den Vergleich; {@code shingles} sortiert, {@code null} ohne Text. */
+    /** document to compare, {@code shingles} sorted, {@code null} without text */
     public record Doc(String id, String documentClass, int[] shingles) {
     }
 
     /**
-     * Ordnet jedem fast gleichen Dokument das früheste fast gleiche zu. {@code chronological} ist die Reihenfolge der
-     * Akte; ein Dokument verweist nur auf ein früheres. Rechenaufwand linear in der Zahl der Dreiergruppen: Paare
-     * entstehen nur über Dreiergruppen, die genau zwei Dokumente teilen.
+     * maps every near duplicate to the earliest near duplicate
+     * {@code chronological} is the dossier order, a document only points to an earlier one
+     * linear in the number of trigrams, pairs only come from trigrams shared by exactly two documents
      */
     public static Map<String, String> similar(List<Doc> chronological) {
         Map<Integer, Integer> frequency = new HashMap<>();
@@ -111,7 +112,7 @@ public final class TextFingerprint {
             int c = e.getValue();
             int union = distinctive[earlier] + distinctive[later] - c;
             boolean enough = distinctive[earlier] >= MIN_DISTINCTIVE && distinctive[later] >= MIN_DISTINCTIVE;
-            // Jaccard ≥ 0,6 ohne Gleitkomma: 5 · geteilt ≥ 3 · Vereinigung
+            // jaccard at least 0,6 without floating point, 5 times shared at least 3 times union
             if (enough && Objects.equals(a.documentClass(), b.documentClass()) && 5L * c >= 3L * union) {
                 result.putIfAbsent(b.id(), a.id());
             }
@@ -139,7 +140,7 @@ public final class TextFingerprint {
         return Arrays.stream(values).sorted().distinct().toArray();
     }
 
-    /** FNV-1a über UTF-8, gemischt (SplitMix64), auf 32 Bit gekürzt. */
+    /** FNV-1a over UTF-8, mixed with SplitMix64, cut to 32 bit */
     static int hash(String value) {
         long h = 0xcbf29ce484222325L;
         for (byte b : value.getBytes(StandardCharsets.UTF_8)) {

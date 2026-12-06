@@ -1,6 +1,4 @@
-/**
- * Technische Auskunft über Plattformversion und Betriebszustand.
- */
+/** technical info about platform version and health */
 @ApplicationModule(displayName = "System")
 package de.normacase.system;
 

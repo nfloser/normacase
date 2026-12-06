@@ -53,29 +53,29 @@ class CodingChangesTest {
 
     @Test
     void rejectsWhatWouldBeAmbiguous() {
-        // Hauptdiagnose lässt sich nur ersetzen, nicht streichen oder hinzufügen.
+        // the main diagnosis can only be replaced, not removed or added
         assertThatThrownBy(() -> CodingChanges.apply(KH, List.of(change(Kind.REMOVE, Target.MAIN_DIAGNOSIS, "M16.1", null))))
                 .isInstanceOf(InvalidDocumentContentException.class);
-        // Ersetzen braucht den alten Kode, Hinzufügen keinen.
+        // replacing needs the old code, adding does not
         assertThatThrownBy(() -> CodingChanges.apply(KH, List.of(change(Kind.REPLACE, Target.SECONDARY_DIAGNOSIS, null, "R50.88"))))
                 .isInstanceOf(InvalidDocumentContentException.class);
         assertThatThrownBy(() -> CodingChanges.apply(KH, List.of(change(Kind.ADD, Target.SECONDARY_DIAGNOSIS, "N39.0", "R50.88"))))
                 .isInstanceOf(InvalidDocumentContentException.class);
-        // Kode, den das Krankenhaus nicht kodiert hat.
+        // code the hospital did not code
         assertThatThrownBy(() -> CodingChanges.apply(KH, List.of(change(Kind.REMOVE, Target.SECONDARY_DIAGNOSIS, "E86", null))))
                 .isInstanceOf(InvalidDocumentContentException.class);
-        // Derselbe Kode zweimal geändert.
+        // same code changed twice
         assertThatThrownBy(() -> CodingChanges.apply(KH, List.of(
                 change(Kind.REMOVE, Target.SECONDARY_DIAGNOSIS, "N39.0", null),
                 change(Kind.REPLACE, Target.SECONDARY_DIAGNOSIS, "N39.0", "N30.0"))))
                 .isInstanceOf(InvalidDocumentContentException.class);
-        // Schon vorhanden.
+        // already present
         assertThatThrownBy(() -> CodingChanges.apply(KH, List.of(change(Kind.ADD, Target.SECONDARY_DIAGNOSIS, null, "N39.0"))))
                 .isInstanceOf(InvalidDocumentContentException.class);
-        // Falsches Format: OPS als Diagnose.
+        // wrong format, OPS as diagnosis
         assertThatThrownBy(() -> CodingChanges.apply(KH, List.of(change(Kind.ADD, Target.SECONDARY_DIAGNOSIS, null, "5-820.00"))))
                 .isInstanceOf(InvalidDocumentContentException.class);
-        // Neue Hauptdiagnose bleibt sonst zugleich Nebendiagnose.
+        // otherwise the new main diagnosis would also stay a secondary diagnosis
         assertThatThrownBy(() -> CodingChanges.apply(KH, List.of(change(Kind.REPLACE, Target.MAIN_DIAGNOSIS, "M16.1", "N39.0"))))
                 .isInstanceOf(InvalidDocumentContentException.class);
     }

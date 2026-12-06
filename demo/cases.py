@@ -30,7 +30,7 @@ def pflege_facts(m):
 
 
 CASES = [
-    # ------------------------------------------------------------------ Pflegebegutachtung
+    # care assessment
     {
         "id": "pg-2026-104233", "pack": PFLEGE, "date": "2026-11-04",
         "person": ("Lehmann", "Gerda", "14.03.1946", "Lindenweg 12, 28215 Bremen"),
@@ -112,7 +112,7 @@ CASES = [
                   ("Morgens", "Ganzkörperpflege im Bett, Ankleiden, Transfer in den Rollstuhl mit Lifter"),
                   ("Mehrmals täglich", "Katheterisierung, Darmmanagement, Wundversorgung")],
     },
-    # ------------------------------------------------------------------ Krankenbeförderung
+    # patient transport
     {
         "id": "kt-2026-208114", "pack": KT, "date": "2026-11-03",
         "person": ("Berg", "Marlene", "17.05.1938", "Kastanienweg 21, 26121 Oldenburg"),
@@ -184,8 +184,8 @@ CASES = [
 ]
 
 
-# ------------------------------------------------------------------ Angaben für die Fallakte
-# Ergänzt die Vorgänge um das, was in einer echten Akte zusätzlich vorliegt. Alles frei erfunden.
+# case file data
+# adds what a real dossier would also contain, all of it made up
 
 FILE = {
     "pg-2026-104233": {

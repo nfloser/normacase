@@ -7,9 +7,7 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
 import tools.jackson.databind.json.JsonMapper;
 
-/**
- * Schreibt den Entscheidungsnachweis in derselben Transaktion wie die Bewertung: keine Bewertung ohne Nachweis.
- */
+/** writes the decision evidence in the same transaction as the assessment, no assessment without evidence */
 @Component
 class DecisionEvidenceRecorder {
 

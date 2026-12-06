@@ -4,8 +4,8 @@ export type ThemeChoice = 'system' | 'light' | 'dark';
 const KEY = 'normacase.theme';
 
 /**
- * Hell, Dunkel oder wie das Betriebssystem. Die Wahl gilt für das Gerät und wird im Browser gemerkt;
- * sie enthält keine Fall- oder Personendaten.
+ * light, dark or as the operating system
+ * the choice applies to the device and is kept in the browser, it holds no case or personal data
  */
 @Injectable({ providedIn: 'root' })
 export class ThemeStore {
@@ -21,7 +21,7 @@ export class ThemeStore {
     try {
       globalThis.localStorage?.setItem(KEY, choice);
     } catch {
-      // Ohne Speicher gilt die Wahl nur für diese Sitzung.
+      // without storage the choice only applies to this session
     }
   }
 }

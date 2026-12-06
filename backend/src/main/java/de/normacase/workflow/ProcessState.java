@@ -1,14 +1,14 @@
 package de.normacase.workflow;
 
-/** Bearbeitungszustand, getrennt vom Bewertungsergebnis. */
+/** processing state, separate from the assessment outcome */
 public enum ProcessState {
-    /** Angaben fehlen ({@code INCOMPLETE}). */
+    /** data missing, {@code INCOMPLETE} */
     IN_CLARIFICATION(Queue.CLARIFICATION),
-    /** Belege widersprechen sich ({@code HUMAN_REVIEW}): ein Mensch prüft gegen. */
+    /** evidence contradicts itself, {@code HUMAN_REVIEW}, a human cross checks */
     IN_CONFLICT_REVIEW(Queue.CONFLICT),
-    /** Technischer Fehler vor der Bewertung (unbekanntes Regelwerk, Eingabe passt nicht); keine Bewertung. */
+    /** technical error before assessment like an unknown ruleset or input that does not fit, no assessment */
     TECHNICAL_CLARIFICATION(Queue.TECHNICAL),
-    /** Unterlagen ohne hinterlegtes Regelwerk: nur Sichtung, keine Entscheidung. */
+    /** documents without a ruleset, review only and no decision */
     DOCUMENT_REVIEW(Queue.DOCUMENTS),
     IN_REVIEW(Queue.REVIEW),
     AWAITING_APPROVAL(Queue.APPROVAL),

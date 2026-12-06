@@ -3,7 +3,7 @@ package de.normacase.identity;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
 
-/** Handelnde Person oder handelndes Fachsystem, nur mit technischer Kennung. */
+/** acting person or host system, technical ID only */
 public record Actor(String id, Kind kind) {
 
     public enum Kind { PERSON, SYSTEM }

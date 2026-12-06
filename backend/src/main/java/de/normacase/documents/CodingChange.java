@@ -1,11 +1,12 @@
 package de.normacase.documents;
 
 /**
- * Eine Änderung des Gutachters an der Kodierung des Krankenhauses. Ersetzen, Hinzufügen und Streichen sind bewusst
- * getrennt: ein Kode wird nie stillschweigend ersetzt, wenn hinzugefügt gemeint war, oder umgekehrt.
+ * a change by the assessor to the hospital coding
+ * replace, add and remove are separate on purpose, a code is never silently replaced when add was meant or the other
+ * way round
  *
- * @param fromCode Kode des Krankenhauses (bei Ersetzen und Streichen), sonst {@code null}
- * @param toCode   neuer Kode (bei Ersetzen und Hinzufügen), sonst {@code null}
+ * @param fromCode hospital code for replace and remove, otherwise {@code null}
+ * @param toCode   new code for replace and add, otherwise {@code null}
  */
 public record CodingChange(Kind kind, Target target, String fromCode, String toCode) {
 

@@ -16,7 +16,7 @@ import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
 
-/** Ansicht der Prüfwerkstatt je Konto statt im Browser. */
+/** workbench view per account instead of in the browser */
 @SpringBootTest
 @AutoConfigureMockMvc
 @Import(TestcontainersConfiguration.class)
@@ -44,7 +44,7 @@ class ViewPreferenceIntegrationTest {
                 .andExpect(jsonPath("$.settings.columns[1]").value("expires"))
                 .andExpect(jsonPath("$.settings.previewSize").value(60))
                 .andExpect(jsonPath("$.settings.sort.asc").value(false));
-        // Ein anderes Konto sieht davon nichts.
+        // another account sees none of it
         mvc.perform(get("/api/v1/preferences/view").with(EMIL)).andExpect(jsonPath("$.settings").isEmpty());
         mvc.perform(delete("/api/v1/preferences/view").with(DORA)).andExpect(status().isNoContent());
         mvc.perform(get("/api/v1/preferences/view").with(DORA)).andExpect(jsonPath("$.settings").isEmpty());

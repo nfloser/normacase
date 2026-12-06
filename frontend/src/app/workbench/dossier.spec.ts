@@ -58,7 +58,7 @@ describe('DossierView', () => {
     const firstGroup = el.querySelector('.dossier-group')!;
     expect(firstGroup.getAttribute('data-level')).toBe('QUESTION');
     expect(firstGroup.querySelector('.dossier-item-reason')!.textContent).toContain('Frage 01');
-    // Nur die Gruppe zur Frage ist aufgeklappt.
+    // only the group of the question is expanded
     expect(el.querySelectorAll('.dossier-item').length).toBe(1);
   });
 

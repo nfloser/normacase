@@ -2,7 +2,7 @@ package de.normacase.assessment;
 
 import java.util.List;
 
-/** Die Eingabe passt nicht zum Regelwerk (unbekannte Felder, falsche Typen, unbekannte Belege). */
+/** input does not fit the ruleset, unknown fields, wrong types or unknown evidence */
 public class InvalidCaseInputException extends RuntimeException {
 
     private final List<String> fields;
@@ -12,7 +12,7 @@ public class InvalidCaseInputException extends RuntimeException {
         this.fields = List.copyOf(fields);
     }
 
-    /** Betroffene Feld-IDs (technische Bezeichner, keine Werte). */
+    /** affected field IDs, technical names without values */
     public List<String> fields() {
         return fields;
     }

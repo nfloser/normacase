@@ -48,7 +48,7 @@ describe('CaseFile', () => {
     fixture.detectChanges();
     const complete = () => Array.from(el.querySelectorAll<HTMLButtonElement>('.next-step button')).find((b) => b.textContent!.includes('Stellungnahme abschließen'))!;
     expect(complete().disabled).toBe(true);
-    // Ohne bekannten Stand führt der Knopf zur Stellungnahme statt sofort abzuschließen.
+    // without a known state the button leads to the statement instead of completing at once
     fixture.componentInstance['statementStatus'].set(null);
     el.querySelectorAll<HTMLButtonElement>('.tab')[0].click();
     fixture.detectChanges();

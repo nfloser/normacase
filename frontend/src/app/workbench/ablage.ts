@@ -1,11 +1,11 @@
 import { Folder } from './api';
 
-/** Ansichtskennung eines eigenen Ordners in der Navigation. */
+/** view ID of an own folder in the navigation */
 export const FOLDER_PREFIX = 'folder:';
 
-/** Farbvorlagen wie im bisherigen Fallexplorer. */
+/** colour presets as in the former case explorer */
 export const COLOR_PRESETS: readonly { id: string; hex: string }[] = [
-  // Mitteltöne mit mindestens 3:1 Kontrast auf hellen und dunklen Flächen, passend zur Arbeitslisten-Farbfamilie.
+  // mid tones with at least 3 to 1 contrast on light and dark surfaces, matching the queue colour family
   { id: 'blue', hex: '#4f7fc0' },
   { id: 'teal', hex: '#2f8a99' },
   { id: 'green', hex: '#3f8f5a' },
@@ -14,7 +14,7 @@ export const COLOR_PRESETS: readonly { id: string; hex: string }[] = [
   { id: 'rose', hex: '#c0577c' },
 ];
 
-/** Vorgabefarben der Arbeitslisten (wie die Punkte in der Navigation). */
+/** default queue colours like the dots in the navigation */
 export const DEFAULT_QUEUE_COLORS: Readonly<Record<string, string>> = {
   review: '#3f6fb0', clarification: '#a17d00', conflict: '#c76a22', technical: '#c0453a', documents: '#7a5aa8',
 };
@@ -32,7 +32,7 @@ export interface AblageDialog {
 
 export type TreeFolder = Folder & { readonly depth: number };
 
-/** Ordner in Baumreihenfolge (alphabetisch je Ebene) mit Tiefe für die Einrückung. */
+/** folders in tree order, alphabetical per level, with depth for indentation */
 export function folderTree(folders: readonly Folder[]): TreeFolder[] {
   const sorted = [...folders].sort((a, b) => a.label.localeCompare(b.label, 'de-DE', { sensitivity: 'base' }) || a.id.localeCompare(b.id));
   const out: TreeFolder[] = [];
@@ -47,7 +47,7 @@ export function folderTree(folders: readonly Folder[]): TreeFolder[] {
   return out;
 }
 
-/** Gespeicherte Abfragen dürfen auf Lesezeichen, „Ohne eigenen Ordner“ oder einen vorhandenen Ordner zeigen. */
+/** saved queries may point to bookmarks, without own folder or an existing folder */
 export function isPersonalView(view: string, folders: readonly Folder[]): boolean {
   return view === 'bookmarks' || view === 'unfiled'
     || (view.startsWith(FOLDER_PREFIX) && folders.some((f) => FOLDER_PREFIX + f.id === view));

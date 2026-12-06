@@ -8,20 +8,20 @@ import { CodingChange, CodingComparison, CodingTarget, Grouping, WorkbenchApi } 
 const TARGETS: readonly CodingTarget[] = ['MAIN_DIAGNOSIS', 'SECONDARY_DIAGNOSIS', 'PROCEDURE'];
 
 interface Row {
-  /** Kode des Krankenhauses; {@code null} bei hinzugefügten Kodes. */
+  /** hospital code, {@code null} for added codes */
   readonly hospital: string | null;
-  /** Kode des MD; {@code null} bei gestrichenen Kodes. */
+  /** MD code, {@code null} for removed codes */
   readonly assessor: string | null;
   readonly change: CodingChange | null;
 }
 
-/** Offener Editor: neuen Kode für einen Kode des Krankenhauses oder einen zusätzlichen Kode eingeben. */
+/** open editor to enter a new code for a hospital code or an extra code */
 interface Editing { readonly target: CodingTarget; readonly fromCode: string | null }
 
 /**
- * Kodiervergleich: Krankenhaus gegen Medizinischen Dienst. Ersetzen, Hinzufügen und Streichen sind getrennte
- * Handlungen und bleiben in der Gegenüberstellung als solche sichtbar. Die Auswirkung kommt vom Grouper des Servers;
- * hier wird nichts gruppiert oder gerechnet, nur angezeigt.
+ * coding comparison hospital against MD
+ * replace, add and remove are separate actions and stay visible as such in the comparison
+ * the impact comes from the server grouper, nothing is grouped or computed here, only shown
  */
 @Component({
   selector: 'nc-coding',
@@ -30,9 +30,9 @@ interface Editing { readonly target: CodingTarget; readonly fromCode: string | n
 })
 export class CodingView {
   readonly processId = input.required<string>();
-  /** Bearbeitungszustand; ändert er sich, wird neu geladen. */
+  /** processing state, reload when it changes */
   readonly state = input<string>('');
-  /** Nach jeder gespeicherten Änderung; die Stellungnahme prüft dann neu. */
+  /** after every saved change, the statement checks again then */
   readonly changed = output<void>();
 
   protected readonly t = de.coding;
@@ -46,12 +46,12 @@ export class CodingView {
   protected readonly draft = signal('');
   protected readonly error = signal<string | null>(null);
   protected readonly busy = signal(false);
-  /** Bereich außerhalb des Prüfumfangs, für den gerade nachgefragt wird, und was danach geschehen soll. */
+  /** part outside the scope currently being asked about and what should happen afterwards */
   protected readonly asking = signal<{ readonly target: CodingTarget; readonly run: () => void } | null>(null);
-  /** Bereiche, die der Gutachter trotz fehlender Frage bearbeiten will; gilt bis zum Neuladen. */
+  /** parts the assessor wants to edit despite no question, valid until reload */
   private readonly confirmed = signal<ReadonlySet<CodingTarget>>(new Set());
 
-  /** Zeilen je Abschnitt: Kodes des Krankenhauses in ihrer Reihenfolge, danach hinzugefügte. */
+  /** rows per section, hospital codes in their order, then added ones */
   protected readonly rows = computed<Record<string, Row[]>>(() => {
     const c = this.coding();
     const out: Record<string, Row[]> = {};
@@ -89,11 +89,11 @@ export class CodingView {
     this.asking.set(null);
     this.confirmed.set(new Set());
     this.error.set(null);
-    // 404: Der Auftrag bringt keine Kodierung mit; dann gibt es nichts anzuzeigen.
+    // 404 means the order has no coding so there is nothing to show
     this.loading = this.api.coding(id).subscribe({ next: (c) => this.coding.set(c), error: () => this.coding.set(null) });
   }
 
-  /** Fragen, die den Bereich beauftragen. Ohne Angabe des Servers gilt alles als beauftragt. */
+  /** questions that ask about the part, without server info everything counts as asked */
   protected scopeOf(target: CodingTarget): string[] | null {
     const scope = this.coding()?.scope;
     return scope ? (scope[target] ?? []) : null;
@@ -105,8 +105,8 @@ export class CodingView {
   }
 
   /**
-   * Außerhalb des Prüfumfangs wird vor der ersten Bearbeitung eines Bereichs nachgefragt, nicht hinterher. Es ist
-   * keine Sperre: Nach „Trotzdem ändern“ geht es ohne weitere Nachfrage weiter.
+   * outside the scope normacase asks before the first edit of a part, not afterwards
+   * this is no lock, after change anyway it goes on without asking again
    */
   private guard(target: CodingTarget, run: () => void): void {
     if (this.inScope(target) || this.confirmed().has(target)) {
@@ -170,15 +170,15 @@ export class CodingView {
     this.save([...this.changes(), change]);
   }
 
-  /** Nebendiagnose wird Hauptdiagnose und umgekehrt; beide Ersetzungen in einem Schritt. */
+  /** secondary diagnosis becomes main diagnosis and the other way round, both replacements in one step */
   protected promote(code: string): void {
     const c = this.coding();
     if (!c) return;
-    // Ein Tausch ist eine Änderung der Hauptdiagnose (so zählt ihn auch der Server).
+    // a swap is a change of the main diagnosis, the server counts it the same way
     this.guard('MAIN_DIAGNOSIS', () => this.save([...this.changes(), ...swap(c.hospital.mainDiagnosis, code)]));
   }
 
-  /** Tausch nur, solange weder Hauptdiagnose noch diese Nebendiagnose schon geändert sind. */
+  /** swap only while neither the main diagnosis nor this secondary diagnosis is changed */
   protected canPromote(code: string): boolean {
     const c = this.coding();
     return !!c && this.isUnchangedSecondary(code) && !c.changes.some((ch) => ch.target === 'MAIN_DIAGNOSIS');
@@ -194,7 +194,7 @@ export class CodingView {
     this.guard(target, () => this.save([...this.changes(), { kind: 'REMOVE', target, fromCode, toCode: null }]));
   }
 
-  /** Ein Tausch besteht aus zwei Ersetzungen; Rückgängig an einer Zeile nimmt beide zurück. */
+  /** a swap consists of two replacements, undo on one row reverts both */
   protected undo(change: CodingChange): void {
     const partner = this.swapPartner(change);
     this.save(this.changes().filter((c) => c !== change && c !== partner));
@@ -207,7 +207,7 @@ export class CodingView {
       && c.fromCode === change.toCode && c.toCode === change.fromCode) : undefined;
   }
 
-  /** Teil eines Tauschs? Dann zeigt die Tabelle „getauscht“ statt „ersetzt“. */
+  /** part of a swap, then the table shows swapped instead of replaced */
   protected swapped(change: CodingChange | null): boolean {
     return !!change && !!this.swapPartner(change);
   }
@@ -272,7 +272,7 @@ function normalize(code: string): string {
   return code.trim().toUpperCase().replace(/\s+/g, '').replace(/^([1-9]-[0-9.]+)([A-Z]+)$/, (_, a: string, b: string) => a + b.toLowerCase());
 }
 
-/** Dezimaltext mit Punkt in deutsche Schreibweise; Tausenderpunkte nur bei Beträgen. Keine Gleitkommarechnung. */
+/** decimal text with a dot in german notation, thousands separators only for amounts, no floating point */
 function germanDecimalText(value: string, thousands = false): string {
   const [int, frac] = value.split('.');
   const grouped = thousands ? int.replace(/\B(?=(\d{3})+(?!\d))/g, '.') : int;

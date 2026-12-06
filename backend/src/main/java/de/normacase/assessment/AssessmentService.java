@@ -20,8 +20,8 @@ import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.node.ObjectNode;
 
 /**
- * Anwendungsfall „Fall bewerten“: Regelwerk zum Release holen, deterministisch bewerten, Nachweis auslösen.
- * Der Fallinhalt verlässt diese Methode nur im Ergebnis an den Aufrufer; gespeichert wird er nicht.
+ * use case assess a case, load the release, assess deterministically, record evidence
+ * the case content leaves this method only in the result for the caller and is never stored
  */
 @Service
 public class AssessmentService {
@@ -48,7 +48,7 @@ public class AssessmentService {
         KnowledgeRelease release = catalog.release(releaseId).orElseThrow(() -> new UnknownReleaseException(releaseId));
         io.micrometer.core.instrument.Timer.Sample timer = io.micrometer.core.instrument.Timer.start(meters);
         AssessmentResult result = engine.evaluate(release.pack(), input);
-        // Nur Ergebnis und Release als Merkmale: nie Fall- oder Personenbezug in Metriken.
+        // only result and release as tags, never a case or person reference in metrics
         timer.stop(meters.timer("normacase.assessment.duration", "release", release.releaseId()));
         meters.counter("normacase.assessments", "outcome", result.outcome().name(), "release", release.releaseId()).increment();
         String inputSha256 = inputSha256(input);
@@ -62,7 +62,7 @@ public class AssessmentService {
                 AssessmentJson.document(result, platformVersion.value()));
     }
 
-    /** Bewertet erneut, ohne einen Nachweis zu schreiben (Nachvollziehen einer früheren Bewertung). */
+    /** assesses again without writing evidence, used to retrace an earlier assessment */
     public Assessment replay(String releaseId, CaseInput input) {
         KnowledgeRelease release = catalog.release(releaseId).orElseThrow(() -> new UnknownReleaseException(releaseId));
         AssessmentResult result = engine.evaluate(release.pack(), input);
@@ -70,7 +70,7 @@ public class AssessmentService {
                 AssessmentJson.document(result, platformVersion.value()));
     }
 
-    /** SHA-256 der kanonischen Eingabe: sortierte Schlüssel, exakte Zahlen, kein Leerraum. */
+    /** SHA-256 of the canonical input, sorted keys, exact numbers, no whitespace */
     public static String inputSha256(CaseInput input) {
         ObjectNode canonical = AssessmentJson.caseInput(input);
         try {
@@ -99,7 +99,7 @@ public class AssessmentService {
         }
     }
 
-    /** Ergebnis für den Aufrufer: Nachweis-ID, Hashes und das vollständige Bewertungsdokument. */
+    /** result for the caller with evidence ID, hashes and the full assessment document */
     public record Assessment(UUID evidenceId, String inputSha256, String knowledgeSha256, AssessmentResult result,
             ObjectNode document) {
     }

@@ -160,11 +160,11 @@ class WorkflowIntegrationTest {
         mvc.perform(post("/api/v1/outbound/" + message.get("messageId").stringValue() + "/acknowledgement").with(HOST))
                 .andExpect(status().isNoContent());
 
-        // Notizen sind Freitext und gehen mit den Fallinhalten; das Lesezeichen bleibt.
+        // notes are free text and go with the case content, the bookmark stays
         assertThat(count("select count(*) from workflow.personal_mark where process_id = :id and note is not null", id)).isZero();
         assertThat(count("select count(*) from workflow.personal_mark where process_id = :id and bookmark", id)).isOne();
 
-        // Nach der Quittung: keine Fallinhalte, keine Identifikationsdaten, keine Dokumente mehr.
+        // after the acknowledgement no case content, no identity data and no documents remain
         var row = jdbc.sql("select state, case_input, assessment from workflow.process where process_id = :id")
                 .param("id", id).query().singleRow();
         assertThat(row.get("state")).isEqualTo("CLOSED");
@@ -315,7 +315,7 @@ class WorkflowIntegrationTest {
         assertThat(d.get("actions")).isEmpty();
         assertThat(d.get("documents")).hasSize(1);
 
-        // Falldaten ohne Regelwerk sind ein Widerspruch und werden abgelehnt.
+        // case data without a ruleset is a contradiction and is rejected
         mvc.perform(post("/api/v1/intake").with(HOST).header("Idempotency-Key", "intake-key-DOC-2")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(body.replace("\"documents\":", "\"case\": {}, \"documents\":").replace("DOC-1", "DOC-2")))
@@ -325,7 +325,7 @@ class WorkflowIntegrationTest {
     @Test
     void lenientIntakeRoutesTechnicalProblemsToTechnicalClarification() throws Exception {
         String body = intake("demo-g-supported", "TEC-1", PDF, "application/pdf").replace(RELEASE, "gibt-es-nicht-2026.1");
-        // Ohne Prefer bleibt es bei der Ablehnung.
+        // without prefer the rejection stays
         int strict = mvc.perform(post("/api/v1/intake").with(HOST).header("Idempotency-Key", "intake-key-TEC-0")
                         .contentType(MediaType.APPLICATION_JSON).content(body))
                 .andReturn().getResponse().getStatus();

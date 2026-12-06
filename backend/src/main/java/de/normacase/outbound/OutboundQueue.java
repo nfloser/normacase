@@ -4,11 +4,11 @@ import de.normacase.assessment.ExternalReference;
 import java.util.UUID;
 import tools.jackson.databind.node.ObjectNode;
 
-/** Freigegebene Ergebnisse für die Abholung durch das Fachsystem bereitstellen. */
+/** provides released results for pickup by the host system */
 public interface OutboundQueue {
 
     UUID enqueue(UUID processId, String recipient, ExternalReference reference, ObjectNode payload);
 
-    /** Verwirft noch nicht abgeholte Inhalte eines Vorgangs, etwa bei Fristablauf. */
+    /** drops content of a process not yet picked up, for example when the retention ends */
     void discard(UUID processId);
 }

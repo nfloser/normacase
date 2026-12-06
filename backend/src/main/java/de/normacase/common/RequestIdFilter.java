@@ -13,7 +13,7 @@ import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
 
-/** Korrelations-ID je Anfrage: übernimmt {@code X-Request-Id} vom Proxy oder erzeugt eine; steht in jedem Logeintrag. */
+/** correlation ID per request, takes {@code X-Request-Id} from the proxy or creates one, part of every log entry */
 @Component
 @Order(Ordered.HIGHEST_PRECEDENCE)
 class RequestIdFilter extends OncePerRequestFilter {

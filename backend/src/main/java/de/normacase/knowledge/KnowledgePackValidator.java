@@ -22,8 +22,8 @@ import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
 /**
- * Strukturelle und zeitliche Prüfung eines Knowledge Packs. Fehlercodes entsprechen dem Referenzstand,
- * damit ungültige Regelwerke in beiden Implementierungen gleich abgelehnt werden.
+ * structural and temporal check of a knowledge pack
+ * error codes match the reference so invalid rulesets are rejected the same way in both implementations
  */
 public final class KnowledgePackValidator {
 

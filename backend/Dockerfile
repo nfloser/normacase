@@ -1,4 +1,4 @@
-# Build-Stufe läuft auf der Plattform des Builders: das JAR ist plattformunabhängig.
+# build stage runs on the builder platform since the JAR is platform independent
 FROM --platform=$BUILDPLATFORM maven:3.10-eclipse-temurin-25 AS build
 WORKDIR /src
 COPY pom.xml .

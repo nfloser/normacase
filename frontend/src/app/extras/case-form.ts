@@ -1,7 +1,7 @@
 import { ReleaseSummary } from '../workbench/api';
 import { ExactNumber, germanDecimal, isObject } from '../shared/json';
 
-/** Angaben eines Regelwerks als Formular; Werte als Text, Zahlen mit deutschem Komma. */
+/** ruleset fields as a form, values as text, numbers with german comma */
 export interface CaseField { readonly id: string; readonly type: 'truth' | 'number'; readonly required: boolean; readonly value: string }
 export interface CaseEvidence { readonly id: string; readonly value: string }
 export interface CaseForm { readonly date: string; readonly fields: CaseField[]; readonly evidence: CaseEvidence[] }
@@ -16,7 +16,7 @@ export function emptyForm(release: ReleaseSummary | undefined): CaseForm {
   };
 }
 
-/** Übernimmt eine exakt geparste Falleingabe in das Formular. */
+/** takes an exactly parsed case input into the form */
 export function formFromCase(release: ReleaseSummary | undefined, input: unknown): CaseForm {
   const form = emptyForm(release);
   if (!isObject(input)) return form;
@@ -35,12 +35,12 @@ export function formFromCase(release: ReleaseSummary | undefined, input: unknown
   };
 }
 
-/** Fehlerhafte Zahlenfelder (IDs); leer bedeutet gültig. */
+/** invalid number fields by ID, empty means valid */
 export function invalidNumbers(form: CaseForm): string[] {
   return form.fields.filter((f) => f.type === 'number' && f.value !== 'UNKNOWN' && !NUMBER.test(f.value.trim())).map((f) => f.id);
 }
 
-/** Falleingabe als JSON-Text; Zahlen werden exakt aus der Eingabe übernommen, nie über Gleitkomma. */
+/** case input as JSON text, numbers are taken exactly from the input and never pass through floating point */
 export function caseJson(form: CaseForm): string {
   const facts = form.fields.map((f) => {
     const v = f.value.trim();

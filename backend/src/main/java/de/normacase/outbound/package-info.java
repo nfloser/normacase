@@ -1,6 +1,4 @@
-/**
- * Ergebnisse an das führende Fachsystem zurückgeben und Quittungen verarbeiten.
- */
+/** return results to the leading host system and process acknowledgements */
 @ApplicationModule(displayName = "Rückgabe")
 package de.normacase.outbound;
 

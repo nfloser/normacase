@@ -26,7 +26,7 @@ def main() -> int:
     errors, checked = [], 0
     for line in REGISTER.read_text(encoding="utf-8").splitlines():
         cells = [c.strip() for c in line.split("|")]
-        # Registerzeilen: | ID | Quelle | Anforderung | Zuständig | Umsetzung | Nachweis | Stand |
+        # register rows with ID, source, requirement, owner, implementation, evidence and state
         if len(cells) < 9 or not re.match(r"^[A-Z]{2}-\d{2}$", cells[1]):
             continue
         for ref in TICK.findall(cells[6]):

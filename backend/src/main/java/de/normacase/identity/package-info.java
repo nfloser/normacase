@@ -1,6 +1,4 @@
-/**
- * Rollen, Korbzuordnung und fallbezogene Rechte.
- */
+/** roles, queue assignment and case related rights */
 @ApplicationModule(displayName = "Identität")
 package de.normacase.identity;
 

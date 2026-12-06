@@ -8,8 +8,9 @@ import java.util.List;
 import java.util.UUID;
 
 /**
- * Anwendungsereignis nach jeder Bewertung. Enthält ausschließlich Nachweisdaten: Hashes, Versionen, Regel-IDs,
- * Teilergebnisse. Keine Werte, keine Freitexte, keine Personendaten des Falls.
+ * application event after every assessment
+ * holds evidence data only, hashes, versions, rule IDs and partial results
+ * no values, no free text, no personal data of the case
  */
 public record AssessmentCompleted(UUID evidenceId, Instant recordedAt, ExternalReference externalReference,
         String inputSha256, String platformVersion, String knowledgeRelease, String knowledgeSha256,
@@ -20,7 +21,7 @@ public record AssessmentCompleted(UUID evidenceId, Instant recordedAt, ExternalR
         criteria = List.copyOf(criteria);
     }
 
-    /** Ein Knoten des Entscheidungspfads ohne den konkreten Eingabewert. */
+    /** one node of the decision path without the actual input value */
     public record Criterion(String path, String kind, String field, String evidenceRequirementId, String result,
             String evidenceStatus) {
     }

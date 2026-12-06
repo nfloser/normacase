@@ -27,8 +27,8 @@ interface TokenResponse {
 const PENDING_KEY = 'normacase.pkce';
 
 /**
- * Anmeldung per OpenID Connect (Authorization Code + PKCE).
- * Tokens liegen nur im Arbeitsspeicher; nach dem Neuladen meldet die SSO-Sitzung des IdP neu an.
+ * login with OpenID Connect, authorization code with PKCE
+ * tokens live in memory only, after a reload the SSO session of the IdP signs in again
  */
 @Injectable({ providedIn: 'root' })
 export class AuthService {
@@ -103,7 +103,7 @@ export class AuthService {
     return this.accessToken;
   }
 
-  /** Bei abgelaufener Sitzung zurück auf „abgemeldet“, ohne die Seite zu verlassen. */
+  /** on an expired session go back to signed out without leaving the page */
   sessionExpired(): void {
     this.clear();
     this.state.set({ status: 'anonymous' });

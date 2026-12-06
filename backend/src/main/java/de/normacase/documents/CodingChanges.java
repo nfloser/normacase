@@ -11,16 +11,16 @@ import java.util.Set;
 import java.util.regex.Pattern;
 
 /**
- * Prüft Kodierung und Änderungen und leitet daraus die Kodierung des Medizinischen Dienstes ab. Rein im Format und in
- * sich: gegen einen Katalog wird nicht geprüft, und eine Änderung bedeutet keine fachliche Bewertung.
+ * checks coding and changes and derives the coding of the medical service
+ * format and consistency only, no catalogue check, and a change is no clinical judgement
  */
 public final class CodingChanges {
 
-    /** ICD-10-GM, z. B. {@code I50.13}, {@code E86}. */
+    /** ICD-10-GM, for example {@code I50.13}, {@code E86} */
     public static final Pattern ICD = Pattern.compile("[A-Z][0-9]{2}(\\.[0-9]{1,2})?");
-    /** OPS, z. B. {@code 5-820.00}, {@code 8-930}. */
+    /** OPS, for example {@code 5-820.00}, {@code 8-930} */
     public static final Pattern OPS = Pattern.compile("[1-9]-[0-9]{2,3}(\\.[0-9a-z]{1,3})?");
-    /** DRG, wie das Fachsystem sie übermittelt (G-DRG oder Kennung eines Testsystems). */
+    /** DRG as the host system sends it, G-DRG or the ID of a test system */
     public static final Pattern DRG = Pattern.compile("[A-Z0-9][A-Z0-9-]{2,9}");
     public static final int MAX_SECONDARY = 50;
     public static final int MAX_PROCEDURES = 100;
@@ -29,7 +29,7 @@ public final class CodingChanges {
     private CodingChanges() {
     }
 
-    /** Prüft die Kodierung des Krankenhauses; wirft bei ungültigem Format oder doppelten Kodes. */
+    /** checks the hospital coding, throws on invalid format or duplicate codes */
     public static void validate(HospitalCoding coding) {
         if (coding.billedDrg() != null && !DRG.matcher(coding.billedDrg()).matches()) {
             throw invalid("Ungültige DRG");
@@ -55,8 +55,9 @@ public final class CodingChanges {
     }
 
     /**
-     * Wendet die Änderungen in ihrer Reihenfolge an. Jeder Kode des Krankenhauses wird höchstens einmal geändert, die
-     * Hauptdiagnose nur ersetzt; ein Kode, der schon da ist, wird nicht noch einmal hinzugefügt.
+     * applies the changes in order
+     * each hospital code changes at most once, the main diagnosis can only be replaced, an existing code is not added
+     * again
      */
     public static HospitalCoding apply(HospitalCoding hospital, List<CodingChange> changes) {
         if (changes.size() > MAX_CHANGES) {
@@ -104,7 +105,7 @@ public final class CodingChanges {
         return new HospitalCoding(null, main, new ArrayList<>(secondary), new ArrayList<>(procedures));
     }
 
-    /** Eine Nebendiagnose, die zur Hauptdiagnose wird, muss als Nebendiagnose gestrichen oder ersetzt werden. */
+    /** a secondary diagnosis that becomes the main diagnosis must be removed or replaced as secondary */
     private static boolean isRemovedOrReplaced(List<CodingChange> changes, String code) {
         return changes.stream().anyMatch(c -> c.target() == Target.SECONDARY_DIAGNOSIS && code.equals(c.fromCode())
                 && c.kind() != Kind.ADD);
@@ -144,8 +145,9 @@ public final class CodingChanges {
     }
 
     /**
-     * Meldung zu einer Änderung. Sie nennt die Nummer der Änderung, nie den Kode: Diagnosekodes sind Fallinhalt und
-     * gehören nicht in Fehlermeldungen (siehe {@code Problems}).
+     * message about a change
+     * names the change number, never the code, diagnosis codes are case content and stay out of error messages, see
+     * {@code Problems}
      */
     private static InvalidDocumentContentException invalid(int number, String message) {
         return new InvalidDocumentContentException("coding", number > 0 ? "Änderung " + number + ": " + message : message);

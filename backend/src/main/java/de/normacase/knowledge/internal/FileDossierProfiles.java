@@ -18,7 +18,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
-/** Lädt beim Start alle {@code dossier-profile.json}. Eine doppelte Profil-ID verhindert den Start. */
+/** loads all {@code dossier-profile.json} at startup, a duplicate profile ID stops the startup */
 @Component
 class FileDossierProfiles implements DossierProfiles {
 

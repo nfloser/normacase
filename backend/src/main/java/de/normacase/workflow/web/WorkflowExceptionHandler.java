@@ -22,7 +22,7 @@ class WorkflowExceptionHandler {
         };
     }
 
-    /** Nennt die offenen Punkte als Codes; Stellungnahmen selbst erscheinen nie in der Fehlermeldung. */
+    /** lists open issues as codes, statements never appear in the error message */
     @ExceptionHandler(StatementIncompleteException.class)
     ProblemDetail statement(StatementIncompleteException e) {
         ProblemDetail problem = Problems.of(HttpStatus.CONFLICT, "statement-incomplete", "Stellungnahme unvollständig",

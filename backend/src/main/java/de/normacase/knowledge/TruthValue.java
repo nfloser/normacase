@@ -1,6 +1,6 @@
 package de.normacase.knowledge;
 
-/** Bekannte Wahrheitswerte. Unbekannt ist kein Wahrheitswert, sondern ein eigener Zustand der Eingabe. */
+/** known truth values, unknown is not a truth value but its own state of the input */
 public enum TruthValue {
     YES,
     NO,

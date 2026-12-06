@@ -5,7 +5,7 @@ export default defineConfig({
   timeout: 90_000,
   expect: { timeout: 15_000 },
   retries: process.env['CI'] ? 1 : 0,
-  // Ein Worker: die Tests teilen sich Keycloak-Konten und den Datenbestand.
+  // one worker since the tests share keycloak accounts and data
   workers: 1,
   reporter: [['list'], ['html', { open: 'never' }]],
   use: {

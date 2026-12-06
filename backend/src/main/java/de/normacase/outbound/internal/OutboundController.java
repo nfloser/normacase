@@ -23,7 +23,7 @@ import org.springframework.web.bind.annotation.RestController;
 import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.ObjectNode;
 
-/** Abholschnittstelle: Das Fachsystem holt freigegebene Ergebnisse ab und quittiert sie. */
+/** pickup API, the host system fetches released results and acknowledges them */
 @RestController
 class OutboundController {
 

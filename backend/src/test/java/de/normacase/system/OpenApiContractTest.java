@@ -15,7 +15,7 @@ import org.springframework.context.annotation.Import;
 import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerMapping;
 import org.yaml.snakeyaml.Yaml;
 
-/** ADR 0004: Der eingecheckte Vertrag und die tatsächlichen Endpunkte stimmen überein. */
+/** ADR 0004, the committed contract matches the real endpoints */
 @SpringBootTest
 @Import(TestcontainersConfiguration.class)
 class OpenApiContractTest {

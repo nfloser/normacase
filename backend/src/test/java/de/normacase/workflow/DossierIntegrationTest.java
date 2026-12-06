@@ -20,7 +20,7 @@ import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.test.web.servlet.MockMvc;
 
-/** Aktensichtung: Auftrag mit Fragen, Dokumentklassen, Nachlieferung und geordnete Akte. */
+/** dossier review with order and questions, document classes, follow up delivery and ordered dossier */
 @SpringBootTest
 @AutoConfigureMockMvc
 @Import(TestcontainersConfiguration.class)
@@ -92,7 +92,7 @@ class DossierIntegrationTest {
         mvc.perform(post("/api/v1/intake/" + id + "/documents").with(WorkflowIntegrationTest.HOST)
                         .header("Idempotency-Key", "dossier-more-1").contentType(MediaType.APPLICATION_JSON).content(more))
                 .andExpect(status().isCreated());
-        // Wiederholung mit gleichem Schlüssel und Inhalt: dieselbe Antwort, kein zweites Dokument
+        // retry with the same key and content gives the same answer and no second document
         mvc.perform(post("/api/v1/intake/" + id + "/documents").with(WorkflowIntegrationTest.HOST)
                         .header("Idempotency-Key", "dossier-more-1").contentType(MediaType.APPLICATION_JSON).content(more))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.replayed").value(true));
@@ -229,12 +229,12 @@ class DossierIntegrationTest {
                 .andExpect(jsonPath("$.entries[?(@.documentId == 'alt')].reasons[?(@.kind == 'PREVIOUS_ORDER')].value")
                         .value("DRG-2026-300100-1"))
                 .andExpect(jsonPath("$.entries[?(@.documentId == 'neu')].reasons[?(@.kind == 'PREVIOUS_ORDER')]").isEmpty());
-        // In der Fallliste steht die Auftragsart mit der Bezeichnung aus dem Aktenprofil.
+        // the case list shows the order type with the label from the dossier profile
         mvc.perform(get("/api/v1/processes").param("queue", "documents").with(WorkflowIntegrationTest.ASSESSOR))
                 .andExpect(jsonPath("$[?(@.processId == '" + id + "')].orderType.id").value("FOLGEAUFTRAG"))
                 .andExpect(jsonPath("$[?(@.processId == '" + id + "')].orderType.label").value("Folgeauftrag"));
 
-        // Mit dem Auftrag geht auch die Zuordnung zum Vorauftrag.
+        // the link to the previous order comes with the order
         mvc.perform(delete("/api/v1/intake/" + id).with(WorkflowIntegrationTest.HOST)).andExpect(status().isNoContent());
         assertThat(jdbc.sql("select count(*) from documents.previous_order_document where process_id = cast(:id as uuid)")
                 .param("id", id).query(Integer.class).single()).isZero();
