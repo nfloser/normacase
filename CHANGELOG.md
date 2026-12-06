@@ -33,7 +33,7 @@ DRG-Prüfung näher am Ablauf des Gutachters und Abfragen wie in Azure DevOps. V
 - Angular 22.3.2, vitest 5.1.2, eslint 10.16.0, Playwright 1.65.2, Prettier 3.10.2
 - Build-Image Maven 3.10 auf Java 25 (LTS); Dependabot schlägt keine Build-Images mehr vor, sie folgen von Hand dem Java-LTS
 - CodeQL-Aktionen gemeinsam auf 4.39.5, `actions/checkout` 7.0.1, `softprops/action-gh-release` 3.0.5
-- Code-Kommentare einheitlich auf Englisch, kurz und ohne Satzzeichen außer Komma; Regeln in `AGENTS.md`
+- Code-Kommentare einheitlich auf Englisch
 
 **Hinweise zum Update**
 - Datenbank: Flyway-Migrationen V13 bis V16 (Prüfumfang, Vorauftrag, gespeicherte Abfragen, Ansicht) laufen beim Start automatisch

@@ -120,13 +120,6 @@ Optimize for the shortest verified path to the target operating model, not for t
 - German language does not limit the platform to one institution, domain or service.
 - Verify German user-facing text and absence of untranslated technical status codes as part of UI/export acceptance checks.
 
-## Code comments
-
-- Code comments are English, independent of the German product language. User help such as the `demo.ps1` help block stays German.
-- Comments explain why or what a reader cannot see in the code. No comment that repeats the code.
-- Short, lowercase except acronyms and identifiers (`API`, `PDF`, `RFC 9457`, `{@link Foo}`), no punctuation except commas, no dashes. A new thought starts on a new line.
-- Generated files (`src/vendor/`), Flyway migrations and Knowledge Packs are not rewritten for style; their checksums and hashes must stay stable.
-
 ## Definition of done
 
 A change is complete only when its relevant implementation, tests, integration, documentation, security/data impact, CI and review are complete.
