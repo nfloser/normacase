@@ -61,6 +61,8 @@ describe('Workbench', () => {
       const open = http.match(() => true);
       if (!open.length) return;
       for (const r of open) {
+        // Eine Antwort kann eine andere Anfrage überholen (die Vorschau wechselt den Vorgang).
+        if (r.cancelled) continue;
         const url = r.request.url;
         if (url === '/api/v1/processes') r.flush(r.request.params.get('queue') === 'review' ? [summary('a'), summary('b')] : []);
         else if (url.includes('/documents/')) r.flush(new Blob(['x'], { type: 'image/png' }));
@@ -118,6 +120,17 @@ describe('Workbench', () => {
     search.dispatchEvent(new Event('input'));
     fixture.detectChanges();
     expect(el.querySelectorAll('.case-table tbody tr').length).toBe(1);
+    // Der bisher aktive Vorgang ist herausgefiltert: Die Vorschau zeigt den ersten sichtbaren statt eines unsichtbaren.
+    http.expectOne('/api/v1/processes/b').flush(detailJson('b'));
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(el.querySelector('.case-table tbody tr.active')!.getAttribute('data-id')).toBe('b');
+
+    // Findet die Suche nichts, bleibt auch die Vorschau leer.
+    search.value = 'gibt es nicht';
+    search.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    expect(el.querySelector('.reading-pane')!.textContent).toContain('Wähle einen Vorgang');
   });
 
   it('bestätigt die Auswahl gesammelt und lädt neu', async () => {
@@ -203,6 +216,19 @@ describe('Workbench', () => {
     expect(localStorage.getItem('normacase.workbench.view.v2.gutachterin.a')).toBeNull();
   });
 
+  it('zeigt die Auftragsart als wählbare Spalte mit Bezeichnung aus dem Aktenprofil', async () => {
+    const fixture = await render();
+    const wb = fixture.componentInstance as unknown as { cellText(p: unknown, c: string): string; updateView(v: object): void };
+    expect(wb.cellText(summary('x', { orderType: { id: 'FOLGEAUFTRAG', label: 'Folgeauftrag' } }), 'orderType')).toBe('Folgeauftrag');
+    expect(wb.cellText(summary('y'), 'orderType')).toBe('');
+    wb.updateView({ columns: ['number', 'orderType'] });
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    expect(Array.from(el.querySelectorAll('.case-table thead tr:first-child th')).map((th) => th.textContent!.trim())).toContain('Auftragsart');
+    // Auswahlliste statt Freitext, wie bei Prüfanlass und Bearbeitungsstand.
+    expect(el.querySelector('select[aria-label="Filter für Auftragsart"]')).not.toBeNull();
+  });
+
   it('passt Spalten über die Spaltenoptionen an', async () => {
     const fixture = await render();
     const el = fixture.nativeElement as HTMLElement;
@@ -241,6 +267,8 @@ describe('Workbench', () => {
     name.dispatchEvent(new Event('input'));
     fixture.detectChanges();
     expect(el.querySelectorAll('.case-table tbody tr').length).toBe(1);
+    // Die Vorschau rückt auf den sichtbaren Vorgang nach.
+    http.expectOne('/api/v1/processes/b').flush(detailJson('b'));
 
     fixture.componentInstance['saveQuery']('Nicht erfüllt');
     const saved = http.expectOne((r) => r.method === 'POST' && r.url === '/api/v1/queries');
@@ -274,6 +302,7 @@ describe('Workbench', () => {
     // Für „ist“ bietet der Editor die Werte der Liste zur Auswahl an.
     change('select[aria-label="Wert Zeile 1"]', 'Voraussetzungen nicht erfüllt');
     expect(rows()).toBe(1);
+    http.expectOne('/api/v1/processes/b').flush(detailJson('b'));
     expect(el.querySelector('.query-editor-toggle .count')!.textContent).toBe('1');
 
     // Oder mit einer Namensbedingung: gilt in der Sitzung, wird aber nicht gespeichert.

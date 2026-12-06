@@ -219,6 +219,17 @@ export class Workbench {
       cleanup(() => sub.unsubscribe());
     });
 
+    // Die Vorschau zeigt immer einen Vorgang aus der sichtbaren Liste: Fällt der aktive durch Filter, Suche oder
+    // Abfrage heraus, rückt der erste sichtbare nach; ist die Liste leer, bleibt die Vorschau leer.
+    effect(() => {
+      const visible = this.visible();
+      untracked(() => {
+        const active = this.active();
+        if (this.list().state !== 'ready' || this.opened() || !active || visible.some((p) => p.processId === active)) return;
+        this.active.set(visible[0]?.processId ?? null);
+      });
+    });
+
     effect((cleanup) => {
       const id = this.active();
       this.revision();
@@ -605,6 +616,7 @@ export class Workbench {
         ? (this.profiles().get(p.dossierProfile)?.label ?? p.dossierProfile)
         : p.knowledgeRelease
         ? (this.requestNames().get(p.knowledgeRelease) ?? p.knowledgeRelease) : de.queues['documents'];
+      case 'orderType': return p.orderType?.label ?? '';
       case 'next': return this.nextStep(p);
       case 'number': return p.externalReference.caseId;
       case 'status': return this.stateLabel(p.state);

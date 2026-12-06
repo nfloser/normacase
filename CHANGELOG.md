@@ -2,6 +2,15 @@
 
 ## Unveröffentlicht
 
+**Wartung**
+- Dependabot schlägt keine Maven-Build-Images mehr vor; das Image folgt von Hand dem Java-LTS (ADR 0001)
+
+**Behoben**
+- Die Vorschau zeigt nach Filter, Suche oder Abfrage keinen herausgefilterten Vorgang mehr, sondern den ersten sichtbaren; bei leerer Liste bleibt sie leer
+
+**Auftragsart in der Fallliste**
+- Neue wählbare Spalte „Auftragsart“ (Erstauftrag, Folgeauftrag) mit Bezeichnung aus dem Aktenprofil, als Auswahl filterbar und im Abfrage-Editor nutzbar
+
 **Sicherheit und Datenschutz**
 - Anforderungsregister (`docs/sicherheit/anforderungsregister.md`): DSGVO, SGB I/V/X, SDM und BSI TR-03161 je Anforderung mit Zuständigkeit (NormaCase, Haus, Fachsystem), Umsetzung, Nachweis und Stand; keine Prüfbescheinigung
 - Die CI prüft, dass jeder genannte Test und jede Datei existiert
