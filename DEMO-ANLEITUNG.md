@@ -32,6 +32,12 @@ Expand-Archive normacase.zip -DestinationPath . ; cd normacase-main
 - Gutachterin: `gutachterin.a` / `demo` · Freigabe (zweite Person): `freigabe.c` / `demo`
 - Guter Ablauf: Arbeitsliste „Zur Freigabe vorbereitet“ → Gerda Lehmann doppelklicken → in der Begründung auf „Erhebungsbogen, S. 1“ klicken → Dokumente durchklicken (Fax, Foto, Scan) → Bestätigen → abmelden, als `freigabe.c` freigeben.
 - Widerspruch zeigen: „Gegenprüfung erforderlich“ → Ulrich Hartmann.
+- DRG-Prüfung zeigen: Arbeitsliste „Unterlagensichtung“, im Filter unter *Vorgangsnummer* `DRG` eingeben.
+  - **Vogt, Ilse** (DRG-2026-300214, Folgeauftrag): Aktensichtung mit Unterlagen aus dem Vorauftrag, im Kodiervergleich T84.5 streichen, der synthetische Grouper zeigt neue DRG und Betrag, dann je Frage die Stellungnahme ausfüllen, bis keine offenen Punkte mehr da sind.
+  - **Kessler, Ruth** (DRG-2026-300417, 3.000 Dokumente): Akte nach Fragen geordnet, Volltextsuche über alle Seiten.
+- Abfrage-Editor: über der Fallliste eine Bedingung anlegen, „Als Abfrage speichern“, ab- und wieder anmelden, die Abfrage ist noch da.
+
+Schneller Start ohne lokalen Build, mit den fertigen Images aus dem Release: `docker compose -f compose.yaml -f compose.release.yaml up --no-build` im NormaCase-Ordner.
 
 ## Beenden und aufräumen
 
