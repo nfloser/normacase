@@ -2,7 +2,7 @@ package de.normacase.knowledge;
 
 import java.util.List;
 
-/** Ein Knowledge Pack ist unvollständig, widersprüchlich oder nicht auswertbar. */
+/** knowledge pack is incomplete, contradictory or cannot be evaluated */
 public class KnowledgeValidationException extends RuntimeException {
 
     private final List<Error> errors;
@@ -16,7 +16,7 @@ public class KnowledgeValidationException extends RuntimeException {
         return errors;
     }
 
-    /** Stabiler Code, technische Meldung und JSON-Pfad. */
+    /** stable code, technical message and JSON path */
     public record Error(String code, String message, String path) {
         @Override
         public String toString() {

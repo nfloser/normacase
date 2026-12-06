@@ -19,8 +19,9 @@ import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.node.ObjectNode;
 
 /**
- * Striktes Lesen und exaktes Schreiben der Austauschformate: doppelte oder unbekannte Eigenschaften werden
- * abgelehnt, Dezimalzahlen bleiben exakt (inklusive Nachkommastellen), Tiefe und Größe sind begrenzt.
+ * strict reading and exact writing of the exchange formats
+ * duplicate or unknown properties are rejected, decimals stay exact including trailing digits, depth and size are
+ * limited
  */
 public final class StrictJson {
 
@@ -63,7 +64,7 @@ public final class StrictJson {
         return MAPPER.createObjectNode();
     }
 
-    /** Objekt mit Pfadangabe für verständliche Fehlermeldungen. */
+    /** object with its path for clear error messages */
     public record Obj(ObjectNode node, String path) {
 
         public static Obj of(JsonNode node, String path) {
@@ -73,7 +74,7 @@ public final class StrictJson {
             return new Obj((ObjectNode) node, path);
         }
 
-        /** Lehnt Eigenschaften ab, die das Format nicht kennt. */
+        /** rejects properties the format does not know */
         public Obj allow(Set<String> names) {
             for (String name : node.propertyNames()) {
                 if (!names.contains(name)) {

@@ -21,7 +21,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
 import tools.jackson.databind.JsonNode;
 
-/** Meine Ablage: Ordner, Markierungen und Arbeitslistenfarben je Konto. */
+/** my files with folders, marks and queue colours per account */
 @SpringBootTest
 @AutoConfigureMockMvc
 @Import(TestcontainersConfiguration.class)
@@ -32,7 +32,7 @@ class WorkspaceIntegrationTest {
 
     static final RequestPostProcessor OWNER = WorkflowIntegrationTest.as("ablage.a", "gutachter");
     static final RequestPostProcessor OTHER = WorkflowIntegrationTest.as("ablage.b", "freigabe");
-    /** Eigenes Konto je Test, damit sich die Ablagen nicht berühren. */
+    /** own account per test so the my files states do not touch */
     RequestPostProcessor user = OWNER;
 
     UUID submit(String caseId) throws Exception {
@@ -84,20 +84,20 @@ class WorkspaceIntegrationTest {
         assertThat(markA.get("color").stringValue()).isEqualTo("#a54866");
         assertThat(markA.get("note").stringValue()).isEqualTo("Befund folgt");
 
-        // Andere Konten sehen nichts und können nichts ändern.
+        // other accounts see nothing and cannot change anything
         mvc.perform(get("/api/v1/workspace").with(OTHER)).andExpect(status().isOk())
                 .andExpect(jsonPath("$.folders.length()").value(0)).andExpect(jsonPath("$.marks.length()").value(0));
         mvc.perform(delete("/api/v1/workspace/folders/" + top).with(OTHER)).andExpect(status().isNotFound());
         mvc.perform(get("/api/v1/workspace").with(WorkflowIntegrationTest.HOST)).andExpect(status().isNotFound());
 
-        // Löschen des oberen Ordners nimmt den Unterordner mit; die Vorgänge sind danach ohne eigenen Ordner.
+        // deleting the upper folder takes the subfolder along, the processes are without own folder afterwards
         send(delete("/api/v1/workspace/folders/" + top), 204);
         state = send(get("/api/v1/workspace"), 200);
         assertThat(state.get("folders")).isEmpty();
         assertThat(state.get("marks")).hasSize(1);
         assertThat(state.at("/marks/0/folderId").isNull()).isTrue();
 
-        // Ohne Farbe, Notiz und Ordner bleibt keine leere Markierung zurück.
+        // without colour, note and folder no empty mark is left
         send(post("/api/v1/workspace/marks").contentType(MediaType.APPLICATION_JSON)
                 .content("{\"processIds\": [\"%s\"], \"command\": \"COLOR\", \"color\": null}".formatted(a)), 200);
         state = send(post("/api/v1/workspace/marks").contentType(MediaType.APPLICATION_JSON)
@@ -123,7 +123,7 @@ class WorkspaceIntegrationTest {
                 .content("{\"processIds\": [\"%s\"], \"command\": \"NOTE\", \"note\": \"%s\"}".formatted(a, "x".repeat(1001))), 400);
         send(put("/api/v1/workspace/queue-colors/unbekannt").contentType(MediaType.APPLICATION_JSON).content("{\"color\": null}"), 404);
 
-        // Höchstens fünf Ebenen, keine Kreise.
+        // at most five levels, no cycles
         String parent = null;
         String first = null;
         for (int i = 1; i <= 5; i++) {

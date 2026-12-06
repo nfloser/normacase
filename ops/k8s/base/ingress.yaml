@@ -15,7 +15,7 @@ spec:
     - host: normacase.example.invalid
       http:
         paths:
-          # Nur Oberfläche und /api; Actuator bleibt clusterintern.
+          # only UI and /api, actuator stays inside the cluster
           - path: /api/
             pathType: Prefix
             backend: { service: { name: backend, port: { name: http } } }

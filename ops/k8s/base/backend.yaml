@@ -1,5 +1,6 @@
-# Backend: zustandslos, horizontal skalierbar. Regelwerke kommen als eigenes Image (PLATFORM != DOMAIN KNOWLEDGE)
-# und werden per Init-Container in ein schreibgeschütztes Volume kopiert.
+# backend is stateless and scales horizontally
+# rulesets come as their own image, PLATFORM != DOMAIN KNOWLEDGE, and an init container copies them into a read only
+# volume
 apiVersion: apps/v1
 kind: Deployment
 metadata:

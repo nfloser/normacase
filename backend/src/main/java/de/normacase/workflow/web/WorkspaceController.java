@@ -34,9 +34,10 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.node.ObjectNode;
 
 /**
- * Meine Ablage wie im bisherigen Fallexplorer: eigene Ordner mit Unterordnern, Farbmarkierung, Lesezeichen, Notizen
- * und Arbeitslistenfarben. Alles gehört dem angemeldeten Konto; andere Konten sehen davon nichts. Die Ablage ordnet
- * nur – Zustand, Ergebnis und Vier-Augen-Prinzip eines Vorgangs ändert sie nicht.
+ * my files as in the former case explorer with own folders and subfolders, colour marks, bookmarks, notes and queue
+ * colours
+ * everything belongs to the signed in account and other accounts see none of it
+ * my files only order things, they never change state, outcome or four eyes release of a process
  */
 @RestController
 class WorkspaceController {
@@ -106,7 +107,7 @@ class WorkspaceController {
         return json(HttpStatus.OK, folder(id, parent, label, color));
     }
 
-    /** Löscht den Ordner samt Unterordnern; die Vorgänge darin liegen danach wieder ohne eigenen Ordner. */
+    /** deletes the folder with its subfolders, the processes in it are without own folder afterwards */
     @Transactional
     @DeleteMapping("/api/v1/workspace/folders/{id}")
     ResponseEntity<Void> deleteFolder(@PathVariable UUID id, Authentication auth) {
@@ -118,8 +119,9 @@ class WorkspaceController {
     }
 
     /**
-     * Ordnet bis zu 100 Vorgänge auf einmal: {@code MOVE} (Ordner oder ohne), {@code COLOR} (Farbe oder ohne),
-     * {@code BOOKMARK} (an/aus) und {@code NOTE} (Text oder ohne). Antwort ist die vollständige Ablage.
+     * orders up to 100 processes at once with {@code MOVE} to a folder or none, {@code COLOR} a colour or none,
+     * {@code BOOKMARK} on or off and {@code NOTE} a text or none
+     * answers with the full my files state
      */
     @Transactional
     @PostMapping(path = "/api/v1/workspace/marks", produces = MediaType.APPLICATION_JSON_VALUE)
@@ -184,7 +186,7 @@ class WorkspaceController {
         return json(HttpStatus.OK, state(owner));
     }
 
-    /** Eigene Farbe einer Arbeitsliste; ohne Farbe gilt wieder die Vorgabe. */
+    /** own colour of a queue, without colour the default applies again */
     @Transactional
     @PutMapping("/api/v1/workspace/queue-colors/{queue}")
     ResponseEntity<Void> queueColor(@PathVariable String queue, @RequestBody String body, Authentication auth) {
@@ -236,7 +238,7 @@ class WorkspaceController {
         }
     }
 
-    /** Leere Markierungen nicht aufheben. */
+    /** do not keep empty marks */
     private void prune(String owner) {
         jdbc.sql("""
                 delete from workflow.personal_mark where owner = :o and folder_id is null and color is null
@@ -251,7 +253,7 @@ class WorkspaceController {
         }
     }
 
-    /** Ordner vom gegebenen bis zur obersten Ebene; zugleich Prüfung, dass er dem Konto gehört. */
+    /** folders from the given one up to the top, also checks that it belongs to the account */
     private List<UUID> ancestors(String owner, UUID folder) {
         List<UUID> chain = new ArrayList<>();
         UUID current = folder;
@@ -269,7 +271,7 @@ class WorkspaceController {
         return ancestors(owner, folder).size();
     }
 
-    /** Ebenen unterhalb und einschließlich des Ordners. */
+    /** levels below and including the folder */
     private int height(String owner, UUID folder) {
         List<UUID> children = jdbc.sql("select folder_id from workflow.personal_folder where parent_id = :id and owner = :o")
                 .param("id", folder).param("o", owner).query((rs, n) -> rs.getObject(1, UUID.class)).list();

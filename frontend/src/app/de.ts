@@ -1,4 +1,4 @@
-/** Deutsche Oberflächentexte. Technische Codes werden hier übersetzt, nie im Template. */
+/** german UI texts, technical codes are translated here and never in the template */
 export const de = {
   product: 'NormaCase',
   workbench: 'Prüfwerkstatt',
@@ -666,12 +666,12 @@ export const de = {
   },
 } as const;
 
-/** Sucht eine deutsche Bezeichnung für eine technische ID, ohne Prototyp-Schlüssel zu erben. */
+/** looks up a german label for a technical ID without inheriting prototype keys */
 export function label(labels: Record<string, string>, id: string | null | undefined, fallback: string): string {
   return id != null && Object.hasOwn(labels, id) ? labels[id] : fallback;
 }
 
-/** de-DE-Datum und Uhrzeit für ISO-Zeitpunkte. */
+/** de-DE date and time for ISO timestamps */
 export function germanDateTime(iso: string | null | undefined): string {
   if (!iso) return '–';
   const date = new Date(iso);

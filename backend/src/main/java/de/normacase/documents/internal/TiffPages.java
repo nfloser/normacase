@@ -13,9 +13,9 @@ import javax.imageio.ImageReader;
 import javax.imageio.stream.ImageInputStream;
 
 /**
- * Seitenvorschauen für TIFF-Scans (z. B. Fax-Eingänge). Browser zeigen TIFF nicht an; NormaCase wandelt jede Seite
- * mit dem TIFF-Leser des JDK in PNG um. Vor dem Dekodieren werden Seitenzahl und Bildgröße geprüft, damit ein
- * präpariertes Bild nicht den Speicher füllt. Der Inhalt wird nicht ausgewertet.
+ * page previews for TIFF scans like fax input
+ * browsers do not show TIFF, so every page becomes a PNG through the JDK TIFF reader
+ * page count and image size are checked before decoding so a crafted image cannot fill memory, content is not evaluated
  */
 final class TiffPages {
 

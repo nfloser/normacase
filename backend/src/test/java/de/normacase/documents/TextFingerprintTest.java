@@ -49,7 +49,8 @@ public class TextFingerprintTest {
 
     @Test
     void sharedLetterheadDoesNotMakeDocumentsSimilar() {
-        // Fünf Dokumente mit gleichem Kopf und kurzem, verschiedenem Inhalt: Der Kopf steht in allen und zählt nicht.
+        // five documents with the same header and short different content, the header is in all of them and does not
+        // count
         List<TextFingerprint.Doc> docs = new java.util.ArrayList<>();
         for (int i = 0; i < 5; i++) {
             docs.add(d("kurve-" + i, KOPF + "Pflegekurve Tag " + i + " Temperatur 37," + i + " Grad Puls " + (70 + i) + " ruhig geschlafen"));
@@ -101,7 +102,7 @@ public class TextFingerprintTest {
                 "kopie", TextFingerprint.shingles(BERICHT));
         var result = DossierTriage.triage(akte, StatementCheckTest.ORDER, StatementCheckTest.PROFILE, ZoneId.of("Europe/Berlin"),
                 shingles);
-        // Ohne Dreiergruppen (Stellungnahme, Freigabe) gibt es keinen Hinweis und keinen Aufwand dafür.
+        // without trigrams like in statement or release there is no hint and no effort for it
         assertThat(DossierTriage.triage(akte, StatementCheckTest.ORDER, StatementCheckTest.PROFILE, ZoneId.of("Europe/Berlin"))
                 .entries()).allSatisfy(e -> assertThat(e.similarTo()).isNull());
         Map<String, Entry> byId = result.entries().stream().collect(Collectors.toMap(Entry::documentId, Function.identity()));
@@ -112,7 +113,7 @@ public class TextFingerprintTest {
             assertThat(r.value()).isEqualTo("vorlaeufig");
         });
         assertThat(byId.get("vorlaeufig").similarTo()).isNull();
-        // Exakte Dublette bleibt Dublette und zählt beim Vergleich nicht mit.
+        // an exact duplicate stays an exact duplicate and is not compared
         assertThat(byId.get("kopie").level()).isEqualTo(Level.DUPLICATE);
         assertThat(byId.get("kopie").similarTo()).isNull();
     }

@@ -20,7 +20,7 @@ class KnowledgeController {
         this.profiles = profiles;
     }
 
-    /** Aktenprofile je Fachbereich, für die Übersicht und die Spalte Auftrag. */
+    /** dossier profiles per domain for the overview and the order column */
     @GetMapping("/api/v1/knowledge/dossier-profiles")
     ResponseEntity<List<ProfileSummary>> dossierProfiles() {
         List<ProfileSummary> body = profiles.profiles().stream()
@@ -49,14 +49,14 @@ class KnowledgeController {
                         .body("{\"type\":\"https://normacase.local/problems/not-found\",\"title\":\"Nicht gefunden\",\"status\":404}"));
     }
 
-    /** Beispiele eines Releases mit dokumentiertem Ergebnis (Referenzfälle). */
+    /** examples of a release with documented outcome, the reference cases */
     @GetMapping(path = "/api/v1/knowledge/releases/{releaseId}/examples", produces = "application/json")
     ResponseEntity<List<de.normacase.knowledge.KnowledgeCatalog.Example>> examples(
             @org.springframework.web.bind.annotation.PathVariable String releaseId) {
         return ResponseEntity.ok().cacheControl(CacheControl.maxAge(Duration.ofMinutes(5)).cachePrivate()).body(catalog.examples(releaseId));
     }
 
-    /** Synthetisches Beispiel als Falleingabe, zum Laden in der Prüfwerkstatt und für die Referenzfälle. */
+    /** synthetic example as case input for loading in the workbench and for the reference cases */
     @GetMapping(path = "/api/v1/knowledge/releases/{releaseId}/examples/{exampleId}", produces = "application/json")
     ResponseEntity<String> example(@org.springframework.web.bind.annotation.PathVariable String releaseId,
             @org.springframework.web.bind.annotation.PathVariable String exampleId) {

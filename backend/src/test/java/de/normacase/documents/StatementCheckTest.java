@@ -31,7 +31,7 @@ class StatementCheckTest {
                     new DossierProfile.Finding("NICHT_BESTAETIGT", "Nicht bestätigt", "S", true, false),
                     new DossierProfile.Finding("NICHT_BEURTEILBAR", "Nicht beurteilbar", "S", false, true)));
 
-    /** Frage 01 hat ihren Entlassungsbericht, für Frage 02 fehlt der Notaufnahmebericht. */
+    /** question 01 has its discharge letter, question 02 lacks the emergency report */
     static final DossierOrder ORDER = new DossierOrder("test.drg", LocalDate.parse("2026-04-04"),
             LocalDate.parse("2026-04-06"),
             List.of(new Question("01", "PRIMAERE_FEHLBELEGUNG", "Aufnahme notwendig?"),
@@ -141,7 +141,7 @@ class StatementCheckTest {
     @Test
     void codingTopicIsComparedWithTheCodingChanges() {
         Evidence e = new Evidence("entlassung", 1);
-        // Frage 02 betrifft die Kodierung; Frage 01 nicht.
+        // question 02 concerns the coding, question 01 does not
         Result agreedButChanged = checkWithCoding(List.of(answer("01", "BESTAETIGT", "x", e), answer("02", "BESTAETIGT", "x", e)),
                 new StatementCheck.CodingState(2, true));
         assertThat(codes(agreedButChanged, "02")).contains(Code.CODING_CHANGED_BUT_AGREED);
@@ -156,7 +156,7 @@ class StatementCheckTest {
         Result consistent = checkWithCoding(List.of(answer("02", "NICHT_BESTAETIGT", "x", e)), new StatementCheck.CodingState(1, true));
         assertThat(codes(consistent, "02")).doesNotContain(Code.CODING_UNCHANGED_BUT_DISAGREED, Code.CODING_CHANGED_BUT_AGREED);
 
-        // „Nicht beurteilbar“ sagt nichts über die Kodierung.
+        // not assessable says nothing about the coding
         Result notAssessable = checkWithCoding(List.of(answer("02", "NICHT_BEURTEILBAR", "fehlt")), new StatementCheck.CodingState(0, true));
         assertThat(codes(notAssessable, "02")).doesNotContain(Code.CODING_UNCHANGED_BUT_DISAGREED);
     }
@@ -168,7 +168,7 @@ class StatementCheckTest {
                 new StatementCheck.CodingState(1, false));
         assertThat(r.issues()).extracting(Issue::code).contains(Code.CODING_NOT_GROUPABLE);
         assertThat(r.complete()).isTrue();
-        // Ohne Kodierung im Auftrag keine Kodierungs-Hinweise.
+        // no coding in the order means no coding issues
         Result none = checkWithCoding(List.of(answer("02", "BESTAETIGT", "x", e)), null);
         assertThat(none.issues()).extracting(Issue::code)
                 .doesNotContain(Code.CODING_CHANGED_BUT_AGREED, Code.CODING_NOT_GROUPABLE);

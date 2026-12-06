@@ -1,8 +1,9 @@
 package de.normacase.knowledge;
 
 /**
- * Ein geladenes, unveränderliches Release mit Inhalts-Hash der Quelldatei und optionalen deutschen Beschriftungen
- * ({@code presentation.de-DE.json}). Beschriftungen beeinflussen nie das Ergebnis.
+ * loaded immutable release with content hash of the source file and optional german labels,
+ * {@code presentation.de-DE.json}
+ * labels never affect the outcome
  */
 public record KnowledgeRelease(KnowledgePack pack, String contentSha256, String presentationJson) {
 

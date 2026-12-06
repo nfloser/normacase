@@ -5,7 +5,7 @@ import { PLATFORM_SYSTEM } from '../workbench/case-view';
 
 const OUTCOMES = ['SUPPORTED', 'NOT_SUPPORTED', 'INCOMPLETE', 'HUMAN_REVIEW', 'NOT_ASSESSED'];
 
-/** Massenfälle: wie viele Plattformfälle in welcher Arbeitsliste mit welchem Prüfergebnis liegen. */
+/** bulk cases, how many platform cases lie in which queue with which outcome */
 @Component({
   selector: 'nc-volume-overview',
   template: `

@@ -30,7 +30,7 @@ jobs:
           fi
 
   parity:
-    # Der eingefrorene .NET-Kern dient als Orakel für die Java-Regel-Engine (ADR 0005).
+    # the frozen .NET core is the oracle for the java rule engine, see ADR 0005
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7.0.1
@@ -126,7 +126,7 @@ jobs:
         run: docker build -t normacase-knowledge:ci knowledge
 
   demo-script-windows:
-    # Windows PowerShell 5.1 liest Skripte anders (Kodierung, Syntax); das Demo-Skript muss dort fehlerfrei parsen.
+    # windows powershell 5.1 reads scripts differently, the demo script must parse there without errors
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v7.0.1
@@ -139,7 +139,7 @@ jobs:
           $bytes = [System.IO.File]::ReadAllBytes((Resolve-Path .\demo.ps1))
           if ($bytes[0] -ne 0xEF -or $bytes[1] -ne 0xBB -or $bytes[2] -ne 0xBF) { Write-Error 'demo.ps1 braucht UTF-8 mit BOM'; exit 1 }
           $text = Get-Content -Raw -Encoding UTF8 .\demo.ps1
-          # Prüfwort ohne Umlaut im Quelltext dieses Schritts: GitHub legt ihn ohne BOM ab.
+          # check word without umlaut in this step, github stores the step without BOM
           if (-not $text.Contains('Pr' + [char]0x00FC + 'fwerkstatt')) { Write-Error 'Umlaute werden falsch gelesen (BOM fehlt?)'; exit 1 }
           Get-Help .\demo.ps1 | Out-String | Write-Host
 

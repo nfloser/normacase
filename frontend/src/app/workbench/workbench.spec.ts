@@ -28,7 +28,7 @@ describe('Workbench', () => {
     http.expectOne('/api/v1/knowledge/releases').flush([{ releaseId: 'demo-g-2026.1', fields: [{ id: 'request_complete', type: 'truth', required: true }], evidenceRequirements: ['supporting_document'] }]);
     await fixture.whenStable();
     http.expectOne('/api/v1/workspace').flush(workspace);
-    // Start ist „Alle Vorgänge“: alle vier Körbe werden geladen.
+    // start is all processes so all four queues are loaded
     for (const r of http.match((req) => req.url === '/api/v1/processes')) {
       const queue = r.request.params.get('queue');
       r.flush(queue === 'review'
@@ -48,12 +48,12 @@ describe('Workbench', () => {
   }
 
   afterEach(() => {
-    // Ansichtsänderungen gehen ins Konto; deren Antworten sind für die meisten Tests ohne Belang.
+    // view changes go to the account, their answers do not matter for most tests
     http.match((r) => r.method === 'PUT' && r.url === '/api/v1/preferences/view').forEach((r) => r.flush({}));
     http.verify();
   });
 
-  /** Beantwortet alle offenen Nachlade-Anfragen nach einer Aktion. */
+  /** answers all pending reload requests after an action */
   async function settle(fixture: { whenStable(): Promise<unknown>; detectChanges(): void }) {
     for (let round = 0; round < 5; round++) {
       await fixture.whenStable();
@@ -61,7 +61,7 @@ describe('Workbench', () => {
       const open = http.match(() => true);
       if (!open.length) return;
       for (const r of open) {
-        // Eine Antwort kann eine andere Anfrage überholen (die Vorschau wechselt den Vorgang).
+        // an answer may overtake another request when the preview changes the process
         if (r.cancelled) continue;
         const url = r.request.url;
         if (url === '/api/v1/processes') r.flush(r.request.params.get('queue') === 'review' ? [summary('a'), summary('b')] : []);
@@ -120,13 +120,13 @@ describe('Workbench', () => {
     search.dispatchEvent(new Event('input'));
     fixture.detectChanges();
     expect(el.querySelectorAll('.case-table tbody tr').length).toBe(1);
-    // Der bisher aktive Vorgang ist herausgefiltert: Die Vorschau zeigt den ersten sichtbaren statt eines unsichtbaren.
+    // the active process is filtered out, the preview shows the first visible one instead of a hidden one
     http.expectOne('/api/v1/processes/b').flush(detailJson('b'));
     await fixture.whenStable();
     fixture.detectChanges();
     expect(el.querySelector('.case-table tbody tr.active')!.getAttribute('data-id')).toBe('b');
 
-    // Findet die Suche nichts, bleibt auch die Vorschau leer.
+    // when the search finds nothing the preview stays empty too
     search.value = 'gibt es nicht';
     search.dispatchEvent(new Event('input'));
     fixture.detectChanges();
@@ -188,7 +188,7 @@ describe('Workbench', () => {
     toggle.click();
     fixture.detectChanges();
     expect(el.querySelector('.case-table')!.classList).not.toContain('row-colors');
-    // Die Ansicht geht ins Konto, nicht in den Browser.
+    // the view goes to the account and not to the browser
     const put = http.expectOne((r) => r.method === 'PUT' && r.url === '/api/v1/preferences/view');
     expect(put.request.body.settings.rowColors).toBe(false);
     expect(put.request.body.settings.queries).toBeUndefined();
@@ -225,7 +225,7 @@ describe('Workbench', () => {
     fixture.detectChanges();
     const el = fixture.nativeElement as HTMLElement;
     expect(Array.from(el.querySelectorAll('.case-table thead tr:first-child th')).map((th) => th.textContent!.trim())).toContain('Auftragsart');
-    // Auswahlliste statt Freitext, wie bei Prüfanlass und Bearbeitungsstand.
+    // picklist instead of free text like for reason and processing state
     expect(el.querySelector('select[aria-label="Filter für Auftragsart"]')).not.toBeNull();
   });
 
@@ -237,7 +237,7 @@ describe('Workbench', () => {
 
     Array.from(el.querySelectorAll<HTMLButtonElement>('.commandbar button')).find((b) => b.textContent!.includes('Spaltenoptionen'))!.click();
     fixture.detectChanges();
-    // Ziehen geht auch per Tastatur: Griff fokussieren, Pfeil hoch.
+    // dragging also works by keyboard, focus the handle and press arrow up
     el.querySelector<HTMLButtonElement>('[aria-label="Vorgangsnummer verschieben, Position 2 von 7"]')!
       .dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true }));
     fixture.detectChanges();
@@ -258,7 +258,7 @@ describe('Workbench', () => {
   it('filtert je Spalte und speichert die Ansicht als Abfrage ohne Namensfilter', async () => {
     const fixture = await render();
     const el = fixture.nativeElement as HTMLElement;
-    // Die Filterzeile ist wie im bisherigen Fallexplorer von Anfang an sichtbar.
+    // the filter row is visible from the start as in the former case explorer
     const result = el.querySelector<HTMLSelectElement>('select[aria-label="Filter für Prüfergebnis"]')!;
     result.value = 'Voraussetzungen nicht erfüllt';
     result.dispatchEvent(new Event('change'));
@@ -267,7 +267,7 @@ describe('Workbench', () => {
     name.dispatchEvent(new Event('input'));
     fixture.detectChanges();
     expect(el.querySelectorAll('.case-table tbody tr').length).toBe(1);
-    // Die Vorschau rückt auf den sichtbaren Vorgang nach.
+    // the preview moves to the visible process
     http.expectOne('/api/v1/processes/b').flush(detailJson('b'));
 
     fixture.componentInstance['saveQuery']('Nicht erfüllt');
@@ -299,13 +299,13 @@ describe('Workbench', () => {
     fixture.detectChanges();
     change('select[aria-label="Feld Zeile 1"]', 'result');
     change('select[aria-label="Operator Zeile 1"]', 'is');
-    // Für „ist“ bietet der Editor die Werte der Liste zur Auswahl an.
+    // for is the editor offers the list values as picklist
     change('select[aria-label="Wert Zeile 1"]', 'Voraussetzungen nicht erfüllt');
     expect(rows()).toBe(1);
     http.expectOne('/api/v1/processes/b').flush(detailJson('b'));
     expect(el.querySelector('.query-editor-toggle .count')!.textContent).toBe('1');
 
-    // Oder mit einer Namensbedingung: gilt in der Sitzung, wird aber nicht gespeichert.
+    // or with a name condition applies in the session but is not stored
     Array.from(editor().querySelectorAll<HTMLButtonElement>('button')).find((b) => b.textContent!.includes('Bedingung hinzufügen'))!.click();
     fixture.detectChanges();
     change('select[aria-label="Verknüpfung Zeile 2"]', 'or');
@@ -320,7 +320,7 @@ describe('Workbench', () => {
     saved.flush({});
     http.expectOne('/api/v1/queries').flush({ own: [], shared: [] });
 
-    // Zurücksetzen leert auch den Editor; die Abfrage stellt die Bedingung wieder her.
+    // reset also empties the editor, the query restores the condition
     fixture.componentInstance['clearAllFilters']();
     fixture.detectChanges();
     expect(rows()).toBe(2);
@@ -344,14 +344,14 @@ describe('Workbench', () => {
     migrate.flush({});
     http.expectOne('/api/v1/queries').flush({ own: [{ ...shared, id: 'o1', name: 'Alt', owner: 'gutachterin.a', editable: true, sharedWith: null }], shared: [shared] });
     fixture.detectChanges();
-    // Nach der Übernahme bleibt im Browser nichts.
+    // nothing stays in the browser after the move
     expect(localStorage.getItem('normacase.workbench.view.v2.gutachterin.a')).toBeNull();
     const explorer = el.querySelector('.explorer')!.textContent!;
     expect(explorer).toContain('Geteilte Abfragen');
     expect(explorer).toContain('Fristen Team');
     expect(explorer).toContain('gutachter.b');
 
-    // Teilen beim Speichern mit einer eigenen Rolle.
+    // share with an own role when saving
     fixture.componentInstance['openQueryDialog']();
     fixture.detectChanges();
     const select = el.querySelector<HTMLSelectElement>('#query-share')!;
@@ -360,7 +360,7 @@ describe('Workbench', () => {
     select.dispatchEvent(new Event('change'));
     el.querySelector<HTMLInputElement>('#query-name')!.value = 'Alt';
     el.querySelector<HTMLFormElement>('.dialog-form')!.dispatchEvent(new Event('submit'));
-    // Gleichnamige eigene Abfrage wird ersetzt, nicht doppelt angelegt.
+    // an own query with the same name is replaced and not created twice
     const update = http.expectOne((r) => r.method === 'PUT' && r.url === '/api/v1/queries/o1');
     expect(update.request.body.sharedWith).toBe('gutachter');
     update.flush({});
@@ -449,7 +449,7 @@ describe('Workbench', () => {
     const nav = () => Array.from(el.querySelectorAll<HTMLButtonElement>('.explorer .nav-item'));
     const navText = () => nav().map((b) => `${b.querySelector('.nav-label')?.textContent?.trim()} ${b.querySelector('.nav-count')?.textContent?.trim()}`);
 
-    // „Alle Vorgänge“ zeigt, was nicht in einem eigenen Ordner liegt; die Arbeitsliste zeigt alles.
+    // all processes shows what is not in an own folder, the queue shows everything
     expect(navText()).toContain('Alle Vorgänge 1');
     expect(navText()).toContain('Zur Freigabe vorbereitet 2');
     expect(navText()).toContain('Lesezeichen 1');
@@ -467,7 +467,7 @@ describe('Workbench', () => {
     expect(row.querySelector('.mark-chip')).not.toBeNull();
     await settle(fixture);
 
-    // Rechtsklick: Kontextmenü mit Untermenüs; „Aus Ordner entfernen“ schickt MOVE ohne Ordner.
+    // right click opens the context menu with submenus, remove from folder sends MOVE without folder
     row.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 40, clientY: 40 }));
     fixture.detectChanges();
     const items = Array.from(el.querySelectorAll<HTMLButtonElement>('.context-menu [role=menuitem]')).map((b) => b.textContent?.trim());
@@ -480,7 +480,7 @@ describe('Workbench', () => {
     expect(el.querySelector('.context-menu')).toBeNull();
     expect(el.querySelectorAll('.case-table tbody tr').length).toBe(0);
 
-    // Neuer Ordner über die Befehlsleiste; danach wird die Ablage neu geladen.
+    // new folder from the command bar, my files reload afterwards
     Array.from(el.querySelectorAll<HTMLButtonElement>('.commandbar button')).find((b) => b.getAttribute('aria-label') === 'Neuer Ordner')!.click();
     fixture.detectChanges();
     const name = el.querySelector<HTMLInputElement>('.ablage-dialog input[type=text]')!;

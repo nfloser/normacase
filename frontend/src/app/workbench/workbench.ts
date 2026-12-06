@@ -23,14 +23,14 @@ import { QueryEditor } from './query-editor';
 import { Clause, FieldValue, QUERY_FIELDS, QueryField, activeCount, berlinDay, matches, storableClauses } from './query';
 
 type Load<T> = { state: 'loading' } | { state: 'ready'; value: T } | { state: 'error' };
-/** Arbeitslisten wie im bisherigen Fallexplorer; Bestätigt und Versendet stehen unter „Meine Ablage“. */
+/** queues as in the former case explorer, confirmed and sent live under my files */
 const WORK_LISTS = ['review', 'clarification', 'conflict', 'technical', 'documents'];
 const PERSONAL = ['approval', 'done'];
 const QUEUES = [...WORK_LISTS, ...PERSONAL];
 const ALL = 'all';
 const EMPTY_WORKSPACE: Workspace = { folders: [], marks: [], queueColors: {} };
 
-/** Abfrage in der Liste links: vom Server mit Kennung, sonst aus dem Browser (ältere Server). */
+/** query in the left list, from the server with ID, otherwise from the browser for older servers */
 interface ListedQuery {
   readonly id: string | null;
   readonly query: SavedQuery;
@@ -39,9 +39,9 @@ interface ListedQuery {
 }
 
 /**
- * Prüfwerkstatt nach dem bewährten Fallexplorer: Körbe wie Ordner, Vorgänge wie ein Postfach, darunter oder daneben
- * die Vorschau der Fallakte; Doppelklick öffnet den Vorgang in voller Größe.
- * Alle Daten kommen aus der API; die Oberfläche enthält keine Fachlogik.
+ * workbench after the proven case explorer with queues like folders, processes like a mailbox and the case file
+ * preview below or beside, double click opens the process in full size
+ * all data comes from the API, the UI holds no domain logic
  */
 @Component({
   selector: 'nc-workbench',
@@ -67,25 +67,25 @@ export class Workbench {
   protected readonly personalIds = PERSONAL;
 
   protected readonly queue = signal(ALL);
-  /** Vorgang in voller Größe (Doppelklick, Eingabe, „Vorgang öffnen“); sonst Liste mit Vorschau. */
+  /** process in full size by double click, enter or open process, otherwise list with preview */
   protected readonly opened = signal<string | null>(null);
-  /** Prüfanlass je Wissensstand, aus den Darstellungsdaten des Knowledge Packs. */
+  /** reason per knowledge state from the presentation data of the knowledge pack */
   private readonly requestNames = signal<ReadonlyMap<string, string>>(new Map());
   private readonly profiles = signal<ReadonlyMap<string, DossierProfileSummary>>(new Map());
   private anchor: string | null = null;
   protected readonly query = signal('');
-  /** Ansicht: Spalten, Färbung, Sortierung, gespeicherte Abfragen. Wird je Konto im Browser gehalten. */
+  /** view with columns, colouring, sorting and saved queries, kept per account in the browser */
   protected readonly view = signal<ViewSettings>(this.store.load(''));
   protected readonly filters = signal<Filters>({});
-  /** Bedingungen des Abfrage-Editors; gelten bis zum Leeren, gespeichert nur über „Als Abfrage speichern“. */
+  /** query editor conditions, valid until cleared and only stored with save as query */
   protected readonly clauses = signal<Clause[]>([]);
   protected readonly queryEditor = signal(false);
-  /** Abfragen auf dem Server; {@code null}, solange nicht geladen oder nicht angeboten – dann gilt der Browser. */
+  /** queries on the server, {@code null} while not loaded or not offered, then the browser applies */
   protected readonly serverQueries = signal<SavedQueries | null>(null);
-  /** Rolle, mit der die Abfrage im Speichern-Dialog geteilt werden soll; leer heißt nicht geteilt. */
+  /** role to share the query with in the save dialog, empty means not shared */
   protected readonly queryShare = signal('');
   private migrated = false;
-  /** Liegt die Ansicht im Konto? Bis zur Antwort des Servers (oder bei älteren Servern) gilt der Browser. */
+  /** is the view in the account, until the server answers or for older servers the browser applies */
   private viewOnServer = false;
   protected readonly ownQueries = computed<ListedQuery[]>(() => {
     const s = this.serverQueries();
@@ -99,10 +99,10 @@ export class Workbench {
     const query = savedQuery(q.definition, q.name);
     return query ? [{ id: q.id, query, sharedWith: q.sharedWith, owner: q.owner }] : [];
   }));
-  /** Rollen, mit denen die angemeldete Person Abfragen teilen kann. */
+  /** roles the signed in person can share queries with */
   protected readonly shareRoles = computed(() => ['gutachter', 'freigabe'].filter((r) => this.user().roles.includes(r)));
   protected readonly activeClauses = computed(() => activeCount(this.clauses()));
-  /** Bezeichnungen der Felder im Editor: Spaltennamen der Liste und die Arbeitsliste. */
+  /** field labels in the editor, list column names and the queue */
   protected readonly fieldLabels = computed(() => Object.fromEntries(QUERY_FIELDS.map((f) =>
     [f, f === 'queue' ? de.wb.queryEditor.queue : this.columnLabel(f)])) as Record<QueryField, string>);
   protected readonly fieldOptions = computed(() => ({
@@ -114,7 +114,7 @@ export class Workbench {
   protected readonly columns = computed(() => this.view().columns);
   protected readonly sort = computed(() => this.view().sort);
   protected readonly selectColumns = SELECT_COLUMNS;
-  /** Mindestbreite der Tabelle aus den gewählten Spalten; reicht der Platz nicht, scrollt die Liste waagerecht. */
+  /** minimum table width from the chosen columns, when space runs out the list scrolls sideways */
   protected readonly tableMinWidth = computed(() => 38 + this.columns().reduce((sum, c) => sum + COLUMN_WIDTHS[c], 0));
   protected width(c: ColumnId): number | null {
     return c === 'subject' ? null : COLUMN_WIDTHS[c];
@@ -128,7 +128,7 @@ export class Workbench {
   protected readonly error = signal('');
   private readonly revision = signal(0);
 
-  /** Meine Ablage des Kontos: eigene Ordner, Markierungen, Arbeitslistenfarben (serverseitig je Konto). */
+  /** my files of the account with own folders, marks and queue colours, stored per account on the server */
   protected readonly workspace = signal<Workspace>(EMPTY_WORKSPACE);
   protected readonly marks = computed(() => new Map(this.workspace().marks.map((m) => [m.processId, m] as const)));
   protected readonly folders = computed(() => folderTree(this.workspace().folders));
@@ -163,18 +163,18 @@ export class Workbench {
     const { key, asc } = this.sort();
     return [...filtered].sort((a, b) => this.compare(a, b, key) * (asc ? 1 : -1));
   });
-  /** Vorgänge im Blick: Plattformfälle nur, wenn eingeblendet (wie im bisherigen Fallexplorer). */
+  /** processes in view, platform cases only when shown as in the former case explorer */
   protected readonly scope = computed(() => {
     const l = this.list();
     if (l.state !== 'ready') return [];
     return this.view().includePlatform ? l.value : l.value.filter((p) => p.externalReference.system !== PLATFORM_SYSTEM);
   });
-  /** Vorgänge der gewählten Arbeitsliste (oder alle). */
+  /** processes of the chosen queue or all */
   protected readonly inQueue = computed(() => {
     const q = this.queue();
     return this.scope().filter((p) => this.inView(p, q));
   });
-  /** Auswahlwerte je Spalte aus den geladenen Vorgängen. */
+  /** picklist values per column from the loaded processes */
   protected readonly options = computed(() => {
     const l = this.list();
     const values = l.state === 'ready' ? l.value : [];
@@ -200,7 +200,7 @@ export class Workbench {
       const name = this.user().username;
       untracked(() => this.view.set(this.store.load(name)));
     });
-    // Alle Arbeitslisten auf einmal laden: Zähler, „Alle Vorgänge“ und Plattformfälle entstehen in der Oberfläche.
+    // load all queues at once, counters, all processes and platform cases are built in the UI
     effect((cleanup) => {
       this.revision();
       untracked(() => { if (this.list().state !== 'ready') this.list.set({ state: 'loading' }); });
@@ -219,8 +219,8 @@ export class Workbench {
       cleanup(() => sub.unsubscribe());
     });
 
-    // Die Vorschau zeigt immer einen Vorgang aus der sichtbaren Liste: Fällt der aktive durch Filter, Suche oder
-    // Abfrage heraus, rückt der erste sichtbare nach; ist die Liste leer, bleibt die Vorschau leer.
+    // the preview always shows a process from the visible list
+    // if filter, search or query hide the active one the first visible moves up, an empty list leaves the preview empty
     effect(() => {
       const visible = this.visible();
       untracked(() => {
@@ -253,8 +253,9 @@ export class Workbench {
   }
 
   /**
-   * Zuordnung wie im bisherigen Fallexplorer: „Alle Vorgänge“ und „Ohne eigenen Ordner“ zeigen, was nicht in einem
-   * eigenen Ordner liegt; Arbeitslisten zeigen immer alles ihres Bearbeitungsstands.
+   * mapping as in the former case explorer
+   * all processes and without own folder show what is not in an own folder, queues always show everything of their
+   * state
    */
   private inView(p: ProcessSummary, view: string): boolean {
     const mark = this.marks().get(p.processId);
@@ -272,7 +273,7 @@ export class Workbench {
     return this.workspace().queueColors[q] ?? null;
   }
 
-  /** Farbe am Zeilenrand: eigene Markierung vor eigener Arbeitslistenfarbe; sonst die Farbe des Bearbeitungsstands. */
+  /** row edge colour, own mark before own queue colour, otherwise the processing state colour */
   protected caseColor(p: ProcessSummary): string | null {
     return this.mark(p.processId)?.color ?? (p.queue ? this.queueColor(p.queue) : null);
   }
@@ -306,7 +307,7 @@ export class Workbench {
   }
 
 
-  /** Öffnet den Vorgang in voller Größe. */
+  /** opens the process in full size */
   protected open(id: string | null): void {
     if (!id) return;
     this.active.set(id);
@@ -320,7 +321,7 @@ export class Workbench {
     setTimeout(() => focusRow(document.querySelector<HTMLElement>(`tr[data-id="${id}"]`)));
   }
 
-  /** Klick wie im Explorer: einfach wählt aus, Strg ergänzt, Umschalt wählt einen Bereich. */
+  /** click like in the explorer, single selects, ctrl adds, shift selects a range */
   protected rowClick(event: MouseEvent, p: ProcessSummary): void {
     if (event.target instanceof Element && event.target.closest('input, button, a')) return;
     this.active.set(p.processId);
@@ -428,7 +429,7 @@ export class Workbench {
     if (checked && this.visible().length > 100) this.flash(de.wb.selectionLimit);
   }
 
-  /** Menüleiste wie im bisherigen Fallexplorer. */
+  /** menu bar as in the former case explorer */
   protected readonly menus: readonly { id: string; items: readonly string[] }[] = [
     { id: 'file', items: ['open', 'copy-id', 'copy-result'] },
     { id: 'edit', items: ['select-all', 'clear'] },
@@ -500,7 +501,7 @@ export class Workbench {
     }
   }
 
-  /** Nur ein Menü gleichzeitig offen; Klick außerhalb schließt. */
+  /** only one menu open at a time, a click outside closes it */
   protected menuToggled(event: Event): void {
     const opened = event.target as HTMLDetailsElement;
     if (!opened.open) return;
@@ -608,7 +609,7 @@ export class Workbench {
     return de.wb.columns[id] ?? id;
   }
 
-  /** Anzeigetext einer Zelle; zugleich Grundlage für Filter. */
+  /** display text of a cell, also the base for filters */
   protected cellText(p: ProcessSummary, id: ColumnId): string {
     switch (id) {
       case 'subject': return p.displayName ?? '';
@@ -635,7 +636,7 @@ export class Workbench {
     }
   }
 
-  /** Wert eines Vorgangs für den Abfrage-Editor: Anzeigetext der Liste, dazu Zahl oder Kalendertag. */
+  /** value of a process for the query editor, display text of the list plus number or calendar day */
   private fieldValue(p: ProcessSummary, f: QueryField): FieldValue {
     switch (f) {
       case 'queue': return { text: p.queue ? this.queueLabel(p.queue) : '' };
@@ -726,7 +727,7 @@ export class Workbench {
     this.columnDialog.update((d) => (d && d.length > 1 ? d.filter((c) => c !== id) : d));
   }
 
-  /** Reihenfolge per Ziehen: die Zeile folgt dem Zeiger (Maus, Stift, Touch) und rückt an die Stelle darunter. */
+  /** reorder by dragging, the row follows the pointer for mouse, pen and touch and moves to the spot below */
   protected readonly dragging = signal<ColumnId | null>(null);
   protected readonly columnAnnouncement = signal('');
 
@@ -757,7 +758,7 @@ export class Workbench {
     this.announcePosition(id);
   }
 
-  /** Tastatur am Griff: Pfeil hoch/runter, Pos1/Ende. */
+  /** keyboard on the handle with arrow up and down, home and end */
   protected gripKeys(event: KeyboardEvent, index: number): void {
     const draft = this.columnDialog();
     if (!draft) return;
@@ -799,8 +800,8 @@ export class Workbench {
   }
 
   /**
-   * Ansicht aus dem Konto. Hat das Konto noch keine, wird die Ansicht aus dem Browser einmal übernommen. Danach bleibt
-   * im Browser nichts mehr, außer Abfragen, die noch auf ihre Übernahme warten.
+   * view from the account, if the account has none yet the browser view is taken over once
+   * afterwards nothing stays in the browser except queries still waiting to be moved
    */
   private loadViewPreference(): void {
     this.api.viewPreference().pipe(catchError(() => of(null)), takeUntilDestroyed(this.destroy)).subscribe((r) => {
@@ -824,7 +825,7 @@ export class Workbench {
     this.persistLocal();
   }
 
-  /** Im Browser bleibt nur, was noch übernommen werden muss. */
+  /** only what still needs to be moved stays in the browser */
   private persistLocal(): void {
     const name = this.user().username;
     if (this.view().queries.length) this.store.save(name, { ...DEFAULT_VIEW, queries: this.view().queries });
@@ -840,8 +841,8 @@ export class Workbench {
   }
 
   /**
-   * Abfragen aus dem Browser beim ersten Laden ins Konto übernehmen (#402). Danach liegen sie nur noch auf dem Server;
-   * eine schon vorhandene gleichnamige Abfrage bleibt, wie sie ist.
+   * moves queries from the browser into the account on first load, #402
+   * afterwards they only live on the server, an existing query with the same name stays as it is
    */
   private migrateLocalQueries(server: SavedQueries): void {
     const local = this.view().queries;
@@ -912,9 +913,9 @@ export class Workbench {
     this.updateView({ queries: this.view().queries.filter((q) => q.name !== name) });
   }
 
-  // ---- Meine Ablage: Kontextmenü, Ordner, Markierungen, Lesezeichen, Notizen, Freigabe, Versandpaket ----
+  // my files with context menu, folders, marks, bookmarks, notes, release and shipping package
 
-  /** Ziel von Aktionen: geöffneter Vorgang, sonst Auswahl, sonst die aktive Zeile. */
+  /** target of actions, the open process, otherwise the selection, otherwise the active row */
   protected targetIds(): string[] {
     const opened = this.opened();
     if (opened) return [opened];
@@ -959,7 +960,7 @@ export class Workbench {
     return ids.some((id) => !!this.mark(id)?.folderId);
   }
 
-  /** Rechtsklick oder Umschalt+F10/Kontextmenütaste auf einer Zeile. */
+  /** right click or shift F10 or the context menu key on a row */
   protected rowContext(event: Event, p: ProcessSummary): void {
     event.preventDefault();
     if (!this.selection().has(p.processId)) {
@@ -997,7 +998,7 @@ export class Workbench {
     if (restoreFocus) focusRow(this.returnFocus);
   }
 
-  /** Pfeiltasten im Kontextmenü wie in einem Desktop-Menü. */
+  /** arrow keys in the context menu like in a desktop menu */
   protected menuKeys(event: KeyboardEvent): void {
     if (event.key === 'Tab') { this.closeContextMenus(); return; }
     if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) return;
@@ -1054,7 +1055,7 @@ export class Workbench {
     this.returnFocus = null;
   }
 
-  /** Mögliche übergeordnete Ordner: höchstens vierte Ebene, beim Bearbeiten nicht der Ordner selbst oder darunter. */
+  /** possible parent folders up to the fourth level, when editing not the folder itself or below */
   protected parentOptions(d: AblageDialog): { id: string; label: string }[] {
     const tree = this.folders();
     const excluded = new Set<string>();
@@ -1097,7 +1098,7 @@ export class Workbench {
         this.busy.set(false);
         this.workspace.set(w);
         if (this.ablageDialog()) this.closeDialog();
-        // Was aus der aktuellen Ansicht verschwindet, ist nicht mehr ausgewählt.
+        // whatever leaves the current view is no longer selected
         const shown = new Set(this.visible().map((p) => p.processId));
         this.selection.update((s) => new Set([...s].filter((id) => shown.has(id))));
         this.flash(de.wb.ablage.saved);
@@ -1142,7 +1143,7 @@ export class Workbench {
     this.confirmSelected();
   }
 
-  /** Freigabe je Vorgang einzeln, damit das Vier-Augen-Prinzip für jeden Vorgang geprüft und protokolliert wird. */
+  /** release one process at a time so four eyes is checked and logged for each process */
   private approveAll(ids: string[]): void {
     this.busy.set(true);
     forkJoin(ids.map((id) => this.api.approve(id).pipe(map(() => true), catchError(() => of(false)))))
@@ -1155,7 +1156,7 @@ export class Workbench {
       });
   }
 
-  /** Versandpaket wie im bisherigen Fallexplorer: das übergebene Ergebnis als JSON-Datei. */
+  /** shipping package as in the former case explorer, the returned result as JSON file */
   protected downloadPackage(ids: string[]): void {
     this.closeContextMenus();
     if (!this.canPackage(ids)) return;
@@ -1168,7 +1169,7 @@ export class Workbench {
           outcome: d.outcome, evidenceId: d.evidenceId, confirmedBy: d.confirmedBy,
           history: d.history, assessment: '__ASSESSMENT_' + d.processId + '__',
         }));
-        // Bewertung als exakter JSON-Text: Dezimalzahlen bleiben unverändert.
+        // assessment as exact JSON text, decimals stay unchanged
         let text = JSON.stringify({ format: 'normacase-versandpaket', version: 1, items }, null, 2);
         for (const d of details) text = text.replace(`"__ASSESSMENT_${d.processId}__"`, () => exactJson(d.assessment));
         const name = details.length === 1 ? details[0].externalReference.caseId : `${details.length}-vorgaenge`;
@@ -1211,7 +1212,7 @@ export class Workbench {
     }
   }
 
-  // ---- Extras: Prüfwerkstatt, Referenzfälle, Massenfälle, Nachweise ----
+  // extras with workbench, reference cases, bulk cases and evidence
 
   protected readonly extras = signal<string | null>(null);
   protected readonly extrasRequest = signal<{ releaseId: string; exampleId: string } | null>(null);
@@ -1242,7 +1243,7 @@ export class Workbench {
     setTimeout(() => document.getElementById('tool-title')?.focus());
   }
 
-  /** Fachbereiche für die Übersicht: gleiche Spalte „Auftrag“, damit der Filter genau diese Vorgänge zeigt. */
+  /** domains for the overview use the same order column so the filter shows exactly these processes */
   protected readonly areas = computed<Area[]>(() => {
     const groups = new Map<string, ProcessSummary[]>();
     for (const p of this.scope()) {
@@ -1322,7 +1323,7 @@ export class Workbench {
   }
 }
 
-/** Fokus auf eine Zeile ohne seitliches Mitscrollen: breite Zeilen würden sonst die erste Spalte aus dem Bild schieben. */
+/** focus a row without scrolling sideways, wide rows would push the first column out of view */
 function focusRow(el: HTMLElement | null): void {
   if (!el) return;
   const scroller = el.closest<HTMLElement>('.list-scroll');
@@ -1332,7 +1333,7 @@ function focusRow(el: HTMLElement | null): void {
   if (scroller) scroller.scrollLeft = left;
 }
 
-/** Klartext aus einer Problem-Details-Antwort des Servers, falls vorhanden. */
+/** plain text from a problem details answer of the server, if present */
 function problemDetail(err: unknown): string | null {
   const body = (err as { error?: { detail?: unknown } } | null)?.error;
   return typeof body?.detail === 'string' ? body.detail : null;

@@ -12,23 +12,23 @@ updates:
       angular:
         patterns: ["@angular/*", "@angular-devkit/*", "angular-eslint"]
     ignore:
-      # TypeScript-Hauptversionen folgen Angular, nicht umgekehrt.
+      # typescript major versions follow angular, not the other way round
       - dependency-name: typescript
         update-types: ["version-update:semver-major"]
   - package-ecosystem: github-actions
     directory: /
     schedule: { interval: monthly }
     groups:
-      # init, analyze und upload-sarif müssen dieselbe Version haben, sonst scheitert CodeQL.
+      # init, analyze and upload-sarif must share one version or codeql fails
       codeql:
         patterns: ["github/codeql-action*"]
   - package-ecosystem: docker
     directory: /backend
     schedule: { interval: monthly }
     ignore:
-      # Laufzeit und Build bleiben auf Java-LTS (ADR 0001). Beim Build-Image wechselt Dependabot zwischen Tag-Formen
-      # (3.10-…-25 → 3-…-26) und umgeht damit jede Liste einzelner Tags (#475, #485). Das Maven-Image wird deshalb
-      # von Hand gepflegt, zusammen mit dem nächsten LTS-Wechsel; Maven-Abhängigkeiten im pom.xml prüft Dependabot weiter.
+      # runtime and build stay on java LTS, see ADR 0001
+      # dependabot switches tag formats for the build image and slips past any list of tags, see #475 and #485
+      # so the maven image is updated by hand with the next LTS change, pom dependencies stay under dependabot
       - dependency-name: maven
       - dependency-name: eclipse-temurin
         versions: ["26-jre-alpine", "27-jre-alpine"]

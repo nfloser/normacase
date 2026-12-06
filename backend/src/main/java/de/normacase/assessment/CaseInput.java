@@ -4,7 +4,7 @@ import java.time.LocalDate;
 import java.util.Map;
 import java.util.TreeMap;
 
-/** Strukturierte, normalisierte Eingabe einer Bewertung. Der Stichtag kommt aus dem Fall, nie aus der Uhr. */
+/** structured normalized input of an assessment, the reference date comes from the case, never from the clock */
 public record CaseInput(LocalDate assessmentDate, Map<String, CaseValue> facts, Map<String, EvidenceStatus> evidence) {
 
     public CaseInput {

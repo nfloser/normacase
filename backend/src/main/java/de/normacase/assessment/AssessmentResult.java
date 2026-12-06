@@ -5,7 +5,7 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
 
-/** Ergebnis mit vollständigem Entscheidungspfad: Eingabe → Kriterium → Regel → Quelle → Ergebnis. */
+/** result with the full decision path from input to criterion, rule, source and result */
 public record AssessmentResult(String knowledgeRelease, LocalDate assessmentDate, AssessmentOutcome outcome,
         List<String> missingRequiredFields, RuleTrace ruleTrace, List<OutputTrace> domainOutputs) {
 
@@ -35,7 +35,7 @@ public record AssessmentResult(String knowledgeRelease, LocalDate assessmentDate
         }
     }
 
-    /** {@code value == null} bedeutet: Ergebnis unbekannt. */
+    /** {@code value == null} means the result is unknown */
     public record OutputTrace(String outputId, int outputVersion, String value, ConditionResult conditionResult,
             ConditionTrace condition, SourceTrace source) {
     }

@@ -1,6 +1,6 @@
 package de.normacase.documents;
 
-/** Dokument hat einen nicht erlaubten Typ, passt nicht zu seinem Inhalt oder ist zu groß. */
+/** document has a type that is not allowed, does not match its content or is too large */
 public class InvalidDocumentContentException extends RuntimeException {
 
     private final String documentId;

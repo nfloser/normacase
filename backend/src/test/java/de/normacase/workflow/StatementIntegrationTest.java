@@ -22,7 +22,7 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.test.web.servlet.MockMvc;
 import tools.jackson.databind.JsonNode;
 
-/** Stellungnahme je Frage: Speichern, laufende Vollständigkeit, Abschließen, Freigabe, Rückgabe und Löschung. */
+/** statement per question with saving, live completeness, completion, release, return and deletion */
 @SpringBootTest
 @AutoConfigureMockMvc
 @Import(TestcontainersConfiguration.class)
@@ -91,7 +91,7 @@ class StatementIntegrationTest {
         mvc.perform(put(path(id) + "/questions/01").with(APPROVER).contentType(MediaType.APPLICATION_JSON).content(VALID))
                 .andExpect(status().isForbidden());
 
-        // Erst ohne Beleg: das Ergebnis verlangt einen.
+        // first without evidence, the result requires some
         mvc.perform(put(path(id) + "/questions/01").with(ASSESSOR).contentType(MediaType.APPLICATION_JSON)
                         .content("{\"finding\": \"BESTAETIGT\", \"statement\": \"Notwendig.\"}"))
                 .andExpect(status().isOk())
@@ -105,7 +105,7 @@ class StatementIntegrationTest {
                 .andExpect(jsonPath("$.questions[0].answer.finding").value("BESTAETIGT"))
                 .andExpect(jsonPath("$.questions[0].answer.evidence[0].documentId").value("entlassung"))
                 .andExpect(jsonPath("$.questions[0].answer.updatedBy").value("gutachterin.a"))
-                // Für die primäre Fehlbelegung fehlen noch Klassen, und eine angeforderte Unterlage ist nicht da.
+                // classes are still missing for the primary misallocation and a requested document is not there
                 .andExpect(jsonPath("$.issues[?(@.code == 'DOCUMENTS_MISSING_FOR_QUESTION')].severity").value("HINT"))
                 .andExpect(jsonPath("$.issues[?(@.code == 'REQUESTED_DOCUMENTS_MISSING')].values[0]").value("AU190102"));
 
@@ -118,7 +118,7 @@ class StatementIntegrationTest {
         mvc.perform(put(path(id) + "/questions/01").with(ASSESSOR).contentType(MediaType.APPLICATION_JSON).content(VALID))
                 .andExpect(status().isConflict());
 
-        // Zurückweisen führt zurück in die Sichtung; dort ist die Stellungnahme wieder änderbar.
+        // rejecting goes back to review where the statement can be changed again
         mvc.perform(post("/api/v1/processes/" + id + "/rejection").with(APPROVER)
                         .contentType(MediaType.APPLICATION_JSON).content("{\"reason\": \"EVIDENCE_INSUFFICIENT\"}"))
                 .andExpect(status().isNoContent());
@@ -157,7 +157,7 @@ class StatementIntegrationTest {
     @Test
     void notAssessableNeedsMissingDocumentsAndWithdrawalDeletesTheStatement() throws Exception {
         String id = open("STATEMENT-2");
-        // Für die Frage fehlen Klassen (Notaufnahmebericht u. a.), also ist „nicht beurteilbar“ stimmig.
+        // classes like the emergency report are missing for the question so not assessable is consistent
         mvc.perform(put(path(id) + "/questions/01").with(ASSESSOR).contentType(MediaType.APPLICATION_JSON)
                         .content("{\"finding\": \"NICHT_BEURTEILBAR\", \"statement\": \"Notaufnahmebericht fehlt.\"}"))
                 .andExpect(status().isOk())

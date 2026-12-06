@@ -1,7 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 
-// Läuft gegen den kompletten Compose-Stack; das synthetische Fachsystem (demo-host) hat Vorgänge eingeliefert.
+// runs against the full compose stack, the synthetic host system demo-host delivered the processes
 test.describe.configure({ mode: 'serial' });
 
 async function login(page: Page, user: string) {
@@ -59,7 +59,7 @@ test('Fallakte: Fundstelle aus der Begründung, Formate, Großansicht und eigene
   const file = page.getByRole('region', { name: 'Fallakte' });
   await expect(file.locator('.case-meta-line')).toContainText('KT-2026-208157');
 
-  // Merkzeichen aG: Verordnung und Ausweis sind Fundstellen; der Ausweis öffnet sich an seiner Seite.
+  // mark aG, prescription and ID card are references, the ID card opens at its page
   await file.getByRole('button', { name: 'Alle aufklappen' }).click();
   await file.locator('.source-link').filter({ hasText: 'Schwerbehindertenausweis' }).first().click();
   await expect(file.getByRole('tab', { name: /Dokumente/ })).toHaveAttribute('aria-selected', 'true');
@@ -67,7 +67,7 @@ test('Fallakte: Fundstelle aus der Begründung, Formate, Großansicht und eigene
   await expect(file.locator('.sheet.highlighted img')).toBeVisible();
   await expect(file.locator('.file-group h4')).toContainText(['Auftrag und Antrag', 'Ärztliche Unterlagen', 'Bescheide und Nachweise', 'Sonstige Unterlagen']);
 
-  // Fax als TIFF: Seiten erzeugt der Server; Foto als JPEG; Textexport als Text.
+  // fax as TIFF with pages rendered by the server, photo as JPEG, text export as text
   await file.locator('.file-item').filter({ hasText: 'Fax' }).click();
   const fax = file.locator('.sheet img').first();
   await expect(fax).toBeVisible();
@@ -90,7 +90,7 @@ test('Fallakte: Fundstelle aus der Begründung, Formate, Großansicht und eigene
   const [popup] = await Promise.all([page.waitForEvent('popup'), file.getByRole('button', { name: 'In neuem Fenster öffnen' }).click()]);
   await expect(popup.locator('.sheet img')).toBeVisible();
   expect(await popup.title()).toContain('Verordnung');
-  // Mit dem Vorgang schließt auch das Fenster.
+  // the window closes with the process
   await page.locator('.case-table tbody tr').filter({ hasNotText: 'KT-2026-208157' }).first().click();
   await expect.poll(() => popup.isClosed()).toBe(true);
   await logout(page);
@@ -110,7 +110,7 @@ test('Spaltenoptionen: Reihenfolge durch Ziehen', async ({ page }) => {
   await expect(names.first()).toHaveText('Vorgangsnummer');
   await page.getByRole('button', { name: 'Übernehmen' }).click();
   await expect(page.locator('.case-table thead tr:first-child th').nth(1)).toContainText('Vorgangsnummer');
-  // zurücksetzen, damit die folgenden Abläufe die Standardansicht sehen
+  // reset so the following flows see the default view
   await page.getByRole('button', { name: /Spaltenoptionen/ }).click();
   await page.getByRole('button', { name: 'Standard wiederherstellen' }).click();
   await page.getByRole('button', { name: 'Übernehmen' }).click();
@@ -169,7 +169,7 @@ test('Meine Ablage: Ordner, Kontextmenü, Lesezeichen und Notiz', async ({ page 
   await menu.getByRole('menuitem', { name: folder }).click();
   await expect(page.locator('.toast')).toContainText('Gespeichert');
 
-  // Die Arbeitsliste zeigt den Vorgang weiter; „Alle Vorgänge“ nicht mehr, der Ordner schon.
+  // the queue still shows the process, all processes no longer does, the folder does
   await expect(page.locator('.case-table tbody tr').filter({ hasText: number })).toHaveCount(1);
   await nav.getByRole('button', { name: new RegExp(`^${folder}`) }).click();
   const filed = page.locator('.case-table tbody tr').filter({ hasText: number });
@@ -200,7 +200,7 @@ test('Abfragen: auf dem Server speichern und mit der Rolle Gutachter teilen', as
   await page.getByRole('button', { name: 'Speichern', exact: true }).click();
   const own = page.locator('.nav-query').filter({ hasText: 'Unterlagen fürs Team' });
   await expect(own).toContainText('geteilt');
-  // Nach neuer Anmeldung mit leerem Browserspeicher kommt die Abfrage vom Server.
+  // after a new login with empty browser storage the query comes from the server
   await logout(page);
   await page.evaluate(() => localStorage.clear());
   await login(page, 'gutachterin.a');
@@ -215,7 +215,7 @@ test('Abfragen: auf dem Server speichern und mit der Rolle Gutachter teilen', as
   await logout(page);
 
   await login(page, 'gutachterin.a');
-  // Der Löschknopf erscheint beim Darüberfahren.
+  // the delete button shows on hover
   const mine = page.locator('.nav-query').filter({ hasText: 'Unterlagen fürs Team' });
   await mine.hover();
   await mine.getByRole('button', { name: /löschen/ }).click();
@@ -279,17 +279,17 @@ test('Aktensichtung: große Akte nach der Frage geordnet', async ({ page }) => {
   await expect(first).toHaveAttribute('data-level', 'QUESTION');
   await expect(first.locator('.dossier-item').first()).toContainText('Frage');
   await expect(file.locator('.dossier-group[data-level=DUPLICATE] .dossier-group-head')).toContainText('250');
-  // Vorläufiger und endgültiger Entlassungsbericht: fast gleich, aber beide bleiben bei der Frage.
+  // preliminary and final discharge letter are nearly the same but both stay with the question
   await expect(file.locator('.dossier-similar')).toContainText('fast gleich');
 
-  // Filter über Titel und Klasse, dann Dokument im Leser öffnen.
+  // filter by title and class, then open the document in the reader
   await file.locator('.dossier-filter').fill('Entlassungsbericht');
   await expect(first.locator('.dossier-item').filter({ hasText: 'fast gleich wie „Entlassungsbericht (vorläufig)“' })).toHaveCount(1);
   await file.locator('.dossier-item').first().click();
   await expect(file.getByRole('tab', { name: /Dokumente/ })).toHaveAttribute('aria-selected', 'true');
   await expect(file.locator('.file-item[aria-pressed=true]')).toContainText('Entlassungsbericht');
 
-  // Volltextsuche: ein Wort aus dem Entlassungsbericht findet genau dieses Dokument unter 3.000.
+  // full text search, a word from the discharge letter finds exactly this document among 3000
   await file.getByRole('tab', { name: /Aktensichtung/ }).click();
   await file.locator('.dossier-search-input').fill('Kurzzeitpflege');
   await file.locator('.dossier-search').getByRole('button', { name: 'Suchen' }).click();
@@ -301,7 +301,7 @@ test('Aktensichtung: große Akte nach der Frage geordnet', async ({ page }) => {
   await hits.first().click();
   await expect(file.locator('.file-item[aria-pressed=true]')).toContainText('Entlassungsbericht');
 
-  // Erstauftrag: Entlassungsbericht nach Frist nachgeliefert, Notaufnahmebericht fehlt.
+  // first order, discharge letter delivered after the deadline, emergency report missing
   await page.locator('.case-table tbody tr').filter({ hasText: 'DRG-2026-300101' }).click();
   await expect(file.locator('.dossier-requests')).toContainText('Nach Frist eingegangen');
   await expect(file.locator('.dossier-requests')).toContainText('Fehlt');
@@ -313,7 +313,7 @@ test('Stellungnahme: offene Angaben laufend sehen, Beleg aus dem Leser, abschlie
   await page.getByRole('button', { name: /Unterlagensichtung/ }).click();
   await page.locator('.case-table tbody tr').filter({ hasText: 'DRG-2026-300214' }).click();
   const file = page.getByRole('region', { name: 'Fallakte' });
-  // Folgeauftrag: Unterlagen aus dem Vorauftrag lassen sich ausblenden, ohne dass die Akte umsortiert wird.
+  // follow up order, documents from the previous order can be hidden without reordering the dossier
   await file.getByRole('tab', { name: /Aktensichtung/ }).click();
   await expect(file.locator('.dossier-order-type')).toContainText('Folgeauftrag · Vorauftrag DRG-2026-300214-1');
   await expect(file.locator('.dossier-group[data-level=QUESTION]')).toContainText('OP-Bericht');
@@ -325,7 +325,7 @@ test('Stellungnahme: offene Angaben laufend sehen, Beleg aus dem Leser, abschlie
   const complete = file.locator('.next-step').getByRole('button', { name: /Stellungnahme abschließen/ });
   await expect(complete).toBeDisabled();
 
-  // Kodiervergleich: T84.5 streichen; der synthetische Grouper zeigt die Auswirkung.
+  // coding comparison, remove T84.5 and the synthetic grouper shows the impact
   const coding = file.locator('.coding');
   await expect(coding.locator('.coding-synthetic')).toContainText('erfundene Werte');
   await expect(coding.locator('.coding-side[data-side=hospital]')).toContainText('SYN-I11');
@@ -334,10 +334,10 @@ test('Stellungnahme: offene Angaben laufend sehen, Beleg aus dem Leser, abschlie
   await expect(coding.locator('.coding-side[data-side=assessor]')).toContainText('SYN-I12');
   await expect(coding.locator('.coding-delta')).toContainText('−1.880,00 €');
   await expect(coding.locator('tr[data-kind=REMOVE]')).toContainText('gestrichen');
-  // Prüfumfang vorab: Frage 01 beauftragt Haupt- und Nebendiagnosen, Prozeduren nicht.
+  // scope up front, question 01 asks for main and secondary diagnoses but not procedures
   await expect(coding.locator('tbody[data-target=SECONDARY_DIAGNOSIS] .coding-scope')).toHaveText('Frage 01');
   await expect(coding.locator('tbody[data-target=PROCEDURE] .coding-scope')).toHaveText('nicht beauftragt');
-  // Ersetzen ist etwas anderes als Hinzufügen: unbekannte Kombination, keine Schätzung. Vorher fragt NormaCase nach.
+  // replacing is not adding, unknown combination and no estimate, normacase asks first
   await coding.locator('tbody[data-target=PROCEDURE]').getByRole('button', { name: /Hinzufügen/ }).click();
   await expect(coding.locator('.coding-ask')).toContainText('Zu Prozeduren liegt keine Frage vor');
   await coding.getByRole('button', { name: 'Trotzdem ändern' }).click();
@@ -356,7 +356,7 @@ test('Stellungnahme: offene Angaben laufend sehen, Beleg aus dem Leser, abschlie
   await q1.locator('textarea').fill('T84.5 ist im Entlassungsbericht nicht belegt; nur Harnwegsinfekt (N39.0).');
   await q1.locator('textarea').blur();
   await expect(status).toContainText('Frage 01 Beleg aus der Akte fehlt');
-  // Ein Klick auf den offenen Punkt springt zum Feld.
+  // a click on the open issue jumps to the field
   await status.getByRole('button', { name: /Frage 01 Beleg aus der Akte fehlt/ }).click();
   await expect(q1.getByRole('button', { name: /Blatt als Beleg übernehmen/ })).toBeFocused();
   await file.locator('.split-reader .file-item').filter({ hasText: 'Entlassungsbericht' }).click();

@@ -1,8 +1,8 @@
 package de.normacase.workflow;
 
 /**
- * Arbeitslisten der Prüfwerkstatt wie im bisherigen Fallexplorer: eindeutig bewertet, Angaben fehlen, Gegenprüfung,
- * technische Klärung und reine Unterlagensichtung; danach Freigabe und Erledigt.
+ * workbench queues as in the former case explorer
+ * clear outcome, data missing, cross check, technical clarification and document review, then release and done
  */
 public enum Queue {
     REVIEW("review"),

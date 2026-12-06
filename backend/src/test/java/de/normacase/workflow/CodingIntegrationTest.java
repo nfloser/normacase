@@ -22,7 +22,7 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.test.web.servlet.MockMvc;
 import tools.jackson.databind.JsonNode;
 
-/** Kodiervergleich: Kodierung im Auftrag, Änderungen getrennt nach Art, Gruppierung über den synthetischen Stub. */
+/** coding comparison with coding in the order, changes by kind and grouping through the synthetic stub */
 @SpringBootTest
 @AutoConfigureMockMvc
 @Import(TestcontainersConfiguration.class)
@@ -83,7 +83,7 @@ class CodingIntegrationTest {
                 .andExpect(jsonPath("$.impact.relativeWeightDelta").value("-0.470"))
                 .andExpect(jsonPath("$.impact.amountDelta").value("-1880.00"));
 
-        // Eine Kombination, die der Stub nicht kennt: keine Schätzung, kein Betrag.
+        // a combination the stub does not know, no estimate and no amount
         mvc.perform(put(path + "/changes").with(ASSESSOR).contentType(MediaType.APPLICATION_JSON)
                         .content(changes("[{\"kind\": \"ADD\", \"target\": \"SECONDARY_DIAGNOSIS\", \"toCode\": \"R50.88\"}]")))
                 .andExpect(status().isOk())
@@ -91,11 +91,11 @@ class CodingIntegrationTest {
                 .andExpect(jsonPath("$.assessor.grouping.amount").isEmpty())
                 .andExpect(jsonPath("$.impact").isEmpty());
 
-        // Nicht gruppierbar ist ein Hinweis in der Stellungnahme.
+        // not groupable is a hint in the statement
         mvc.perform(get("/api/v1/processes/" + id + "/statement").with(ASSESSOR))
                 .andExpect(jsonPath("$.issues[?(@.code == 'CODING_NOT_GROUPABLE')].severity").value("HINT"));
 
-        // Unstimmig: Kode, den das Krankenhaus nicht kodiert hat; unbekannte Art; ohne Rolle.
+        // inconsistent, a code the hospital did not code, an unknown kind, no role
         mvc.perform(put(path + "/changes").with(ASSESSOR).contentType(MediaType.APPLICATION_JSON)
                         .content(changes("[{\"kind\": \"REMOVE\", \"target\": \"SECONDARY_DIAGNOSIS\", \"fromCode\": \"E86\"}]")))
                 .andExpect(status().isUnprocessableContent());
@@ -104,13 +104,13 @@ class CodingIntegrationTest {
                 .andExpect(status().isBadRequest());
         mvc.perform(put(path + "/changes").with(APPROVER).contentType(MediaType.APPLICATION_JSON).content(changes("[]")))
                 .andExpect(status().isForbidden());
-        // Abgelehntes lässt den letzten Stand stehen.
+        // a rejected change keeps the last state
         mvc.perform(get(path).with(ASSESSOR)).andExpect(jsonPath("$.changes[0].toCode").value("R50.88"));
 
         mvc.perform(put(path + "/changes").with(ASSESSOR).contentType(MediaType.APPLICATION_JSON)
                         .content(changes("[{\"kind\": \"REMOVE\", \"target\": \"SECONDARY_DIAGNOSIS\", \"fromCode\": \"T84.5\"}]")))
                 .andExpect(status().isOk());
-        // „Bestätigt“ bei geänderter Kodierung: Hinweis an der Frage zur Kodierprüfung.
+        // confirmed with a changed coding gives a hint on the coding question
         mvc.perform(put("/api/v1/processes/" + id + "/statement/questions/01").with(ASSESSOR)
                         .contentType(MediaType.APPLICATION_JSON).content("""
                                 {"finding": "BESTAETIGT", "statement": "Korrekt.",
@@ -176,7 +176,7 @@ class CodingIntegrationTest {
                 .andExpect(jsonPath("$.order.questions[0].codingScope").isEmpty())
                 .andExpect(jsonPath("$.order.questions[1].codingScope[0]").value("MAIN_DIAGNOSIS"));
 
-        // Nebendiagnose gestrichen, obwohl nur nach der Hauptdiagnose gefragt ist: erlaubt, aber benannt.
+        // secondary diagnosis removed although only the main diagnosis is asked, allowed but named
         mvc.perform(put(path + "/changes").with(ASSESSOR).contentType(MediaType.APPLICATION_JSON)
                         .content(changes("[{\"kind\": \"REMOVE\", \"target\": \"SECONDARY_DIAGNOSIS\", \"fromCode\": \"T84.5\"}]")))
                 .andExpect(status().isOk())
@@ -186,7 +186,7 @@ class CodingIntegrationTest {
                 .andExpect(jsonPath("$.issues[?(@.code == 'CODING_CHANGED_OUTSIDE_SCOPE')].severity").value("HINT"))
                 .andExpect(jsonPath("$.issues[?(@.code == 'CODING_CHANGED_OUTSIDE_SCOPE')].values[0]").value("SECONDARY_DIAGNOSIS"));
 
-        // Tausch von Haupt- und Nebendiagnose zählt als Hauptdiagnose und liegt im Umfang.
+        // swapping main and secondary diagnosis counts as main diagnosis and is in scope
         mvc.perform(put(path + "/changes").with(ASSESSOR).contentType(MediaType.APPLICATION_JSON)
                         .content(changes("""
                                 [{"kind": "REPLACE", "target": "MAIN_DIAGNOSIS", "fromCode": "M16.1", "toCode": "N39.0"},

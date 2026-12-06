@@ -4,7 +4,7 @@ import { de, germanDate, label } from '../de';
 import { DocumentMeta, Dossier, DossierEntry, DossierSearch, WorkbenchApi } from './api';
 
 const LEVELS = ['QUESTION', 'CASE', 'OUTSIDE_PERIOD', 'UNASSIGNED', 'DUPLICATE'] as const;
-/** Je Gruppe zunächst so viele Zeilen; große Akten bleiben bedienbar. */
+/** rows per group at first so large dossiers stay usable */
 const PAGE = 100;
 
 interface Row {
@@ -16,8 +16,9 @@ interface Row {
 }
 
 /**
- * Aktensichtung: die Akte nach dem Auftrag geordnet, mit Grund je Dokument. Die Ordnung kommt vom Server; hier wird
- * nur gefiltert und angezeigt. Welche Dokumente geöffnet wurden, gilt nur für die Sitzung und wird nicht gespeichert.
+ * dossier review with the dossier ordered by the order and a reason per document
+ * the server provides the order, here it is only filtered and shown
+ * which documents were opened only lasts for the session and is not stored
  */
 @Component({
   selector: 'nc-dossier',
@@ -38,7 +39,7 @@ export class DossierView {
   protected readonly dossier = signal<Dossier | null>(null);
   protected readonly failed = signal(false);
   protected readonly filter = signal('');
-  /** Im Folgeauftrag nur Dokumente zeigen, die nicht schon im Vorauftrag vorlagen. Gilt nur für die Sitzung. */
+  /** in a follow up order only show documents not already part of the previous order, session only */
   protected readonly onlyNew = signal(false);
   protected readonly open = signal<Record<string, boolean>>({ QUESTION: true });
   protected readonly limit = signal<Record<string, number>>({});
@@ -46,7 +47,7 @@ export class DossierView {
   protected readonly query = signal('');
   protected readonly search = signal<{ state: 'idle' | 'loading' | 'failed' | 'short' } | { state: 'ready'; value: DossierSearch }>({ state: 'idle' });
 
-  /** Fundstellen mit Titel und Ausschnitt; Treffer im Ausschnitt als markierte Teile, nie als HTML. */
+  /** hits with title and snippet, matches as marked parts and never as HTML */
   protected readonly hits = computed(() => {
     const s = this.search();
     if (s.state !== 'ready') return [];
@@ -159,7 +160,7 @@ export class DossierView {
     return `${label(this.classLabels(), code, code)}`;
   }
 
-  /** Bereich der Kodierung, nach dem eine Frage fragt (Prüfumfang). */
+  /** coding part a question asks about, scope */
   protected scopeText(target: string): string {
     return label(de.coding.sections, target, target);
   }

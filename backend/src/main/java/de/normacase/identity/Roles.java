@@ -1,6 +1,6 @@
 package de.normacase.identity;
 
-/** Fachliche Rollen aus dem System Design. Die Namen entsprechen den Realm-Rollen im IdP. */
+/** roles from the system design, names match the realm roles in the IdP */
 public final class Roles {
 
     public static final String ASSESSOR = "gutachter";

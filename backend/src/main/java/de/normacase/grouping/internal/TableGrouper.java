@@ -14,8 +14,8 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
 /**
- * Grouper aus einer Tabelle im Knowledge-Verzeichnis ({@code grouper-table.json}). Die Tabelle ordnet ganze
- * Kodierungen exakt einer DRG zu; es gibt keine Gruppierungslogik. Ohne Tabelle meldet er sich als nicht verfügbar.
+ * grouper backed by a table in the knowledge directory, {@code grouper-table.json}
+ * the table maps whole codings to exactly one DRG, there is no grouping logic, without a table it reports unavailable
  */
 @Component
 class TableGrouper implements Grouper {

@@ -3,7 +3,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { de, germanDate, germanDateTime, label } from '../de';
 import { EvidenceRecord, ExtrasApi } from './extras-api';
 
-/** Nachweise eines Vorgangs: nur Prüfsummen, Versionen, Regel und Ergebnis – keine Fallinhalte. */
+/** evidence of a process, only checksums, versions, rule and outcome and no case content */
 @Component({
   selector: 'nc-evidence-search',
   template: `
@@ -43,7 +43,7 @@ import { EvidenceRecord, ExtrasApi } from './extras-api';
   `,
 })
 export class EvidenceSearch {
-  /** Vorbelegung mit dem aktiven Vorgang der Liste. */
+  /** prefilled with the active process of the list */
   readonly initial = input<{ system: string; caseId: string } | null>(null);
   protected readonly x = de.extras;
   protected readonly date = germanDate;

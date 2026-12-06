@@ -1,8 +1,8 @@
 name: Security
 
-# Statische Analyse (CodeQL) und Abhängigkeits-, Konfigurations- und Image-Scans (Trivy) bei jedem
-# Pull Request, auf main und wöchentlich. Ergebnisse landen unter Security → Code scanning.
-# Kritische Funde mit verfügbarer Korrektur brechen den Build ab.
+# codeql static analysis and trivy scans of dependencies, config and images
+# on every pull request, on main and weekly, results go to security code scanning
+# critical findings with an available fix fail the build
 
 on:
   pull_request:

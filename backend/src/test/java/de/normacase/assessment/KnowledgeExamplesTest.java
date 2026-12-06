@@ -14,7 +14,7 @@ import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 import tools.jackson.databind.JsonNode;
 
-/** Die Beispiele der Regelwerke (Prüfwerkstatt, Referenzfälle) liefern genau das dort dokumentierte Ergebnis. */
+/** ruleset examples for workbench and reference cases give exactly the documented outcome */
 class KnowledgeExamplesTest {
 
     static Stream<Arguments> examples() throws IOException {

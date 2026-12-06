@@ -26,7 +26,7 @@ import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 
-/** Fallakte mit verschiedenen Formaten: Dokumentart, Ausstellungsdatum, Herkunft von Angaben und TIFF-Scans. */
+/** case file with various formats, document type, issue date, source of values and TIFF scans */
 @SpringBootTest
 @AutoConfigureMockMvc
 @Import(TestcontainersConfiguration.class)
@@ -81,7 +81,7 @@ class DocumentIntakeIntegrationTest {
 
         mvc.perform(get("/api/v1/processes/" + id).with(WorkflowIntegrationTest.ASSESSOR))
                 .andExpect(status().isOk())
-                // nach Ausstellungsdatum sortiert
+                // sorted by issue date
                 .andExpect(jsonPath("$.documents[0].id").value("bericht"))
                 .andExpect(jsonPath("$.documents[1].id").value("fax-scan"))
                 .andExpect(jsonPath("$.documents[1].category").value("CARE"))
@@ -110,7 +110,7 @@ class DocumentIntakeIntegrationTest {
             "[{\"id\": \"a\", \"title\": \"A\", \"mediaType\": \"image/tiff\", \"contentBase64\": \"%s\", \"pagesBase64\": [\"%s\"]}]".formatted(
                     scan, Base64.getEncoder().encodeToString(WorkflowIntegrationTest.PNG)),
         };
-        // Formfehler im JSON: 400; unzulässiger Inhalt eines Dokuments (wie bei PDF und PNG): 422.
+        // malformed JSON gives 400, invalid document content like for PDF and PNG gives 422
         int[] expected = {422, 400, 422, 422, 422, 422};
         for (int i = 0; i < invalid.length; i++) {
             mvc.perform(post("/api/v1/intake").with(WorkflowIntegrationTest.HOST).header("Idempotency-Key", "doc-bad-" + i)

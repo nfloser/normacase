@@ -16,8 +16,8 @@ PROFILE = "public-reference.drg-akte"
 SYSTEM = "fachsystem-demo"
 HOSPITAL = "Klinikum Am Weserbogen (fiktiv)"
 FOOTER = "Fiktives Dokument · alle Personen und Angaben frei erfunden · NormaCase-Demonstration"
-# Fristen weit genug in der Zukunft, damit eingelieferte Unterlagen als fristgerecht gelten; eine Anforderung mit
-# abgelaufener Frist zeigt, wie eine verspätete Nachlieferung aussieht.
+# deadlines far enough ahead so delivered documents count as on time
+# one request with an expired deadline shows what a late delivery looks like
 REQUESTED_ON = "2026-11-20"
 DUE_ON = "2027-01-15"
 
@@ -48,7 +48,7 @@ def request(document_class: str, requested_on: str = REQUESTED_ON, due_on: str =
     return {"documentClass": document_class, "requestedOn": requested_on, "dueOn": due_on}
 
 
-# ------------------------------------------------------------------ Erstauftrag, primäre Fehlbelegung
+# first order, primary misallocation
 
 def primary() -> dict:
     stay = ("2026-04-04", "2026-04-06")
@@ -79,7 +79,7 @@ def primary() -> dict:
             "Hauptdiagnose: R55 Synkope und Kollaps", "Verlauf: Monitorüberwachung 36 Stunden ohne Befund",
             "Empfehlung: Kardiologische Abklärung ambulant"]),
     ]
-    # Doppelt geliefert: derselbe Entlassungsbericht noch einmal unter anderer Kennung.
+    # delivered twice, the same discharge letter again under another ID
     later.append({**later[0], "id": "entlassung-fax", "title": "Entlassungsbericht (Fax)"})
     return {
         "number": "DRG-2026-300101", "displayName": "Brandt, Henrik · DRG · Primäre Fehlbelegung",
@@ -92,7 +92,7 @@ def primary() -> dict:
     }
 
 
-# ------------------------------------------------------------------ Folgeauftrag, Kodierprüfung und Verweildauer
+# follow up order, coding check and length of stay
 
 def coding() -> dict:
     stay = ("2026-09-01", "2026-09-12")
@@ -121,8 +121,8 @@ def coding() -> dict:
         if i % 3 == 0:
             docs.append(doc(f"labor-{day}", f"Laborbefund intern {de(day)}", "LB120103", day,
                             [f"CRP {12 + (90 if 3 <= i <= 6 else 0)} mg/l", "Leukozyten im Normbereich" if i < 3 else "Leukozytose"]))
-    # Folgeauftrag: Einweisung, Aufnahme, OP, Röntgen, Entlassungsbericht und Pflegekurven lagen schon im
-    # Vorauftrag vor und kommen erneut mit; neu sind Verlegung, Sonographie, Konsil, Labor und der Scan.
+    # follow up order, admission note, intake, surgery, x ray, discharge letter and care charts were already part of the
+    # previous order and come again, new are transfer, ultrasound, consultation, lab and the scan
     previous = ["einweisung", "aufnahmebogen", "op-bericht", "roentgen-postop", "entlassung"] + [f"kurve-{d}" for d in days]
     return {
         "number": "DRG-2026-300214", "displayName": "Vogt, Ilse · DRG · Folgeauftrag Kodierung und Verweildauer",
@@ -135,14 +135,15 @@ def coding() -> dict:
                       {"id": "02", "topic": "SEKUNDAERE_FEHLBELEGUNG",
                        "text": "War die stationäre Behandlung in vollem Umfang medizinisch notwendig?"}],
                   "requestedDocuments": [request(c) for c in ("AD010103", "OP150103", "VL160106", "VL160105", "AD010106", "LB120103")],
-                  # Abgerechnet mit T84.5; der Entlassungsbericht nennt nur den Harnwegsinfekt. DRG-Kennungen synthetisch.
+                  # billed with T84.5, the discharge letter only names the urinary tract infection, DRG IDs are
+                  # synthetic
                   "hospitalCoding": {"billedDrg": "SYN-I11", "mainDiagnosis": "M16.1",
                                      "secondaryDiagnoses": ["N39.0", "T84.5"], "procedures": ["5-820.00"]}},
         "documents": docs, "later": [],
     }
 
 
-# ------------------------------------------------------------------ große Akte
+# large dossier
 
 LARGE_TOTAL = 3000
 BATCH = 100
@@ -175,7 +176,8 @@ def large() -> dict:
         "Im Verlauf kardiale Dekompensation bei bekannter Herzinsuffizienz, Rekompensation unter Diuretika.",
         "Langsame Mobilisation mit Physiotherapie, Ernährung über Trinknahrung ergänzt.",
     ]
-    # Fast gleiche Fassungen: vorläufiger und endgültiger Entlassungsbericht (nur Verweildauer und Entlassziel anders).
+    # nearly identical versions, preliminary and final discharge letter differ only in length of stay and discharge
+    # target
     add(doc("entlassung-vorlaeufig", "Entlassungsbericht (vorläufig)", "AD010103", "2026-08-13", [
         "Hauptdiagnose: J18.9 Pneumonie, nicht näher bezeichnet", *verlauf, "Verweildauer voraussichtlich 73 Tage"]))
     add(doc("entlassung", "Entlassungsbericht", "AD010103", stay[1], [
@@ -198,14 +200,14 @@ def large() -> dict:
         for k in range(3):
             add(doc(f"medikation-{day}-{k + 1}", f"Medikationsdokumentation {de(day)} ({k + 1})", None, day,
                     ["Gabe laut Anordnung dokumentiert"], "CARE"))
-    # Vorbefunde aus früheren Jahren, außerhalb des Zeitraums
+    # earlier findings from previous years outside the period
     for k in range(420):
         day = (date(2023, 1, 9) + timedelta(days=rnd.randint(0, 1200))).isoformat()
         add(doc(f"vorbefund-{k + 1:03d}", f"Befunde extern {de(day)}", "AD020208", day, ["Vorbefund aus der Hausarztpraxis"]))
-    # Unterlagen ohne Kopfzeile und Datum (schlechte Scans)
+    # documents without header and date, poor scans
     for k in range(140):
         add(doc(f"scan-{k + 1:03d}", f"Scan ohne Kopfzeile ({k + 1})", None, None, [f"Seite {rnd.randint(1, 9)}"], "OTHER"))
-    # Exakte Dubletten: dieselben Laborbefunde noch einmal per Fax
+    # exact duplicates, the same lab results again per fax
     originals = [d for d in docs if d["id"].startswith("labor-")]
     for k, original in enumerate(rnd.sample(originals, 250)):
         add({**original, "id": f"fax-{k + 1:03d}", "title": original["title"] + " (Fax)"})

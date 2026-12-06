@@ -80,7 +80,8 @@ class DossierTriageTest {
         var requests = result.requests().stream()
                 .collect(Collectors.toMap(DossierTriage.RequestStatus::documentClass, Function.identity()));
 
-        // 21:30 UTC am 20.10. ist in Berlin noch der 20.10. und damit nach der Frist; der Vorbefund von 2025 zählt nicht.
+        // 21:30 UTC on 20.10 is still 20.10 in berlin and so after the deadline, the earlier finding from 2025 does not
+        // count
         assertThat(requests.get("AD010103").state()).isEqualTo(RequestState.LATE);
         assertThat(requests.get("AD010103").documentId()).isEqualTo("entlassung");
         assertThat(requests.get("AD010103").receivedOn()).isEqualTo(LocalDate.parse("2026-10-20"));

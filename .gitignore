@@ -1,4 +1,4 @@
-# .NET
+# .NET build output
 **/bin/
 **/obj/
 *.user
@@ -6,27 +6,27 @@
 *.userosscache
 *.sln.docstates
 
-# Test output
+# test output
 TestResults/
 coverage/
 *.trx
 
-# Frontend / Node
+# frontend and node
 node_modules/
 dist/
 .vite/
 .npm/
 
-# Editors
+# editors
 .vs/
 .vscode/
 .idea/
 
-# OS
+# OS files
 .DS_Store
 Thumbs.db
 
-# Local configuration and secrets
+# local configuration and secrets
 .env
 .env.*
 !.env.example
@@ -38,11 +38,11 @@ frontend/test-results/
 frontend/playwright-report/
 src/NormaCase.Api/wwwroot/
 
-# Self-contained preview archives
+# self contained preview archives
 artifacts/
 **/__pycache__/
 
-# Neuaufbau
+# rebuild
 backend/target/
 frontend/node_modules/
 frontend/dist/

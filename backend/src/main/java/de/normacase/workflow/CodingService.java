@@ -18,8 +18,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Kodiervergleich: Kodierung des Krankenhauses, Änderungen des Gutachters und die daraus folgende Kodierung des
- * Medizinischen Dienstes, beide gruppiert. Die Gruppierung wird bei jedem Abruf neu berechnet und nicht gespeichert.
+ * coding comparison with hospital coding, assessor changes and the resulting MD coding, both grouped
+ * grouping is computed on every call and not stored
  */
 @Service
 public class CodingService {
@@ -39,8 +39,9 @@ public class CodingService {
     }
 
     /**
-     * {@code impact} nur, wenn beide Seiten gruppiert sind. {@code scope}: je Bereich der Kodierung die Fragen, die ihn
-     * beauftragen; {@code outsideScope}: geänderte Bereiche ohne Frage dazu.
+     * {@code impact} only when both sides are grouped
+     * {@code scope} lists per coding part the questions that ask about it, {@code outsideScope} changed parts without a
+     * question
      */
     public record Comparison(HospitalCoding hospital, Grouping hospitalGrouping, List<CodingChange> changes,
             HospitalCoding assessor, Grouping assessorGrouping, Grouper.Info grouper, boolean editable,
@@ -51,7 +52,7 @@ public class CodingService {
         }
     }
 
-    /** Leer, wenn der Auftrag keine Kodierung des Krankenhauses enthält. */
+    /** empty when the order has no hospital coding */
     public Optional<Comparison> comparison(UUID processId) {
         WorkflowService.Row row = workflow.find(processId)
                 .orElseThrow(() -> new WorkflowException(WorkflowException.Kind.NOT_FOUND, "Vorgang nicht gefunden"));
@@ -66,7 +67,7 @@ public class CodingService {
         });
     }
 
-    /** Ersetzt die Änderungen; ungültige Änderungen (falscher Kode, doppelt, falsche Art) werden abgelehnt. */
+    /** replaces the changes, invalid ones like a wrong code, a duplicate or a wrong kind are rejected */
     @Transactional
     public Comparison saveChanges(UUID processId, List<CodingChange> changes, Actor actor) {
         WorkflowService.Row row = workflow.lock(processId);

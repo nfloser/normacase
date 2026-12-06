@@ -59,7 +59,7 @@ class CodingScopeTest {
                 new CodingChange(Kind.REPLACE, Target.SECONDARY_DIAGNOSIS, "I50.13", "J18.9"));
         assertThat(CodingScope.touched(swap)).containsExactly(Target.MAIN_DIAGNOSIS);
         assertThat(CodingScope.outside(order(MAIN_ONLY), StatementCheckTest.PROFILE, swap)).isEmpty();
-        // Eine Ersetzung der Nebendiagnose ohne Gegenstück ist kein Tausch.
+        // replacing a secondary diagnosis without counterpart is no swap
         var replace = List.of(new CodingChange(Kind.REPLACE, Target.SECONDARY_DIAGNOSIS, "I50.13", "I50.14"));
         assertThat(CodingScope.outside(order(MAIN_ONLY), StatementCheckTest.PROFILE, replace))
                 .containsExactly(Target.SECONDARY_DIAGNOSIS);

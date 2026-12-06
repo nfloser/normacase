@@ -24,8 +24,8 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * Nachvollziehen ohne gespeicherten Fallinhalt: Revision sieht den Nachweis und kann eine Bewertung prüfen,
- * indem das Fachsystem die Originaleingabe erneut einreicht.
+ * retrace without stored case content
+ * audit sees the evidence and can check an assessment when the host system submits the original input again
  */
 @RestController
 class EvidenceController {

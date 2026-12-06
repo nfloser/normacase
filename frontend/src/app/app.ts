@@ -15,7 +15,7 @@ import { Workbench } from './workbench/workbench';
 export class App {
   protected readonly t = de;
   protected readonly auth = inject(AuthService);
-  /** Wendet Hell/Dunkel schon auf der Anmeldeseite an. */
+  /** applies light or dark already on the login page */
   protected readonly theme = inject(ThemeStore);
   protected readonly user = computed(() => {
     const state = this.auth.state();

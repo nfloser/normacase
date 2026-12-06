@@ -1,6 +1,6 @@
 package de.normacase.common;
 
-/** Ein Austauschdokument ist syntaktisch oder strukturell ungültig. Meldung ohne Inhaltswerte. */
+/** an exchange document is syntactically or structurally invalid, message without content values */
 public class InvalidDocumentException extends RuntimeException {
 
     private final String path;

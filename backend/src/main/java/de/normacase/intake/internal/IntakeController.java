@@ -45,8 +45,8 @@ import org.springframework.web.bind.annotation.RestController;
 import tools.jackson.databind.node.ObjectNode;
 
 /**
- * Generischer Eingang für Fachsysteme. Idempotent über {@code Idempotency-Key}: eine Wiederholung mit gleichem Inhalt
- * liefert denselben Vorgang, ein anderer Inhalt unter gleichem Schlüssel wird abgelehnt.
+ * generic intake for host systems, idempotent via {@code Idempotency-Key}
+ * a retry with the same content returns the same process, other content under the same key is rejected
  */
 @RestController
 class IntakeController {
@@ -105,7 +105,7 @@ class IntakeController {
         return response(HttpStatus.CREATED, ref.processId(), false);
     }
 
-    /** Rückzug durch das Fachsystem: löscht den Vorgang sofort. Fremde Vorgänge sind nicht sichtbar (404). */
+    /** withdrawal by the host system deletes the process at once, foreign processes are not visible, 404 */
     @org.springframework.web.bind.annotation.DeleteMapping("/api/v1/intake/{processId}")
     @PreAuthorize("hasRole('integration')")
     ResponseEntity<Void> withdraw(@org.springframework.web.bind.annotation.PathVariable UUID processId, Authentication authentication) {
@@ -114,8 +114,8 @@ class IntakeController {
     }
 
     /**
-     * Nachlieferung von Unterlagen zu einem eigenen, noch offenen Vorgang. Idempotent über {@code Idempotency-Key} wie
-     * die Einlieferung; je Aufruf höchstens 100 Dokumente.
+     * follow up delivery of documents for an own process that is still open
+     * idempotent via {@code Idempotency-Key} like the intake, at most 100 documents per call
      */
     @PostMapping(path = "/api/v1/intake/{processId}/documents", consumes = MediaType.APPLICATION_JSON_VALUE,
             produces = MediaType.APPLICATION_JSON_VALUE)
@@ -157,7 +157,7 @@ class IntakeController {
         return response(HttpStatus.CREATED, processId, false);
     }
 
-    /** Dokumente des Vorauftrags müssen in derselben Einlieferung stehen. */
+    /** documents of the previous order must be part of the same delivery */
     static void checkPreviousDocuments(OpenProcess request) {
         var previous = request.order().previousOrder();
         if (previous == null) {
@@ -173,7 +173,7 @@ class IntakeController {
         }
     }
 
-    /** Profil, Auftragsart und Prüfgegenstände des Auftrags müssen im Knowledge-Verzeichnis bekannt sein. */
+    /** profile, order type and topics of the order must be known in the knowledge directory */
     static void checkProfile(DossierOrder order, DossierProfiles profiles) {
         DossierProfile profile = profiles.profile(order.profileId())
                 .orElseThrow(() -> new InvalidDocumentException("$.order.profile", "Unbekanntes Aktenprofil"));
@@ -212,7 +212,9 @@ class IntakeController {
                 .body(StrictJson.write(o));
     }
 
-    /** RFC 7240: {@code Prefer: handling=lenient} leitet Vorgänge, die vor der Bewertung scheitern, in die technische Klärung. */
+    /**
+     * RFC 7240, {@code Prefer: handling=lenient} sends processes that fail before assessment to technical clarification
+     */
     static boolean lenient(String prefer) {
         if (prefer == null) {
             return false;
@@ -226,8 +228,8 @@ class IntakeController {
     }
 
     /**
-     * Ohne {@code knowledgeRelease} ist der Vorgang eine reine Unterlagensichtung; dann darf kein {@code case} folgen.
-     * Mit Regelwerk ist {@code case} Pflicht.
+     * without {@code knowledgeRelease} the process is a plain document review and no {@code case} may follow
+     * with a ruleset {@code case} is required
      */
     static OpenProcess parse(String body) {
         Obj root = StrictJson.parseObject(body)
@@ -279,7 +281,7 @@ class IntakeController {
         });
     }
 
-    /** Auftrag zur Akte: Aktenprofil, Bezugszeitraum, Fragen mit Prüfgegenstand, angeforderte Unterlagen. */
+    /** order for the dossier with profile, period, questions with topic and requested documents */
     static DossierOrder order(Obj o) {
         o.allow(Set.of("profile", "period", "questions", "requestedDocuments", "hospitalCoding", "orderType", "previousOrder"));
         Obj period = o.optObject("period");
@@ -301,7 +303,10 @@ class IntakeController {
                 previousOrder(o.optObject("previousOrder")));
     }
 
-    /** Vorauftrag eines Folgeauftrags: Kennung im Fachsystem, Abschlusstag, Dokumente dieser Einlieferung von dort. */
+    /**
+     * previous order of a follow up order with host system ID, completion date and the documents of this delivery from
+     * there
+     */
     static DocumentStore.PreviousOrder previousOrder(Obj o) {
         if (o == null) {
             return null;
@@ -311,7 +316,7 @@ class IntakeController {
                 o.list("documentIds", IntakeController::code));
     }
 
-    /** Kodierung des Krankenhauses: abgerechnete DRG, Haupt- und Nebendiagnosen (ICD-10-GM), Prozeduren (OPS). */
+    /** hospital coding with billed DRG, main and secondary diagnoses, ICD-10-GM, and procedures, OPS */
     static DocumentStore.HospitalCoding hospitalCoding(Obj o) {
         if (o == null) {
             return null;

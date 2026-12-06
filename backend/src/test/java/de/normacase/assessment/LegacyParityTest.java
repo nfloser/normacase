@@ -16,8 +16,9 @@ import org.junit.jupiter.params.provider.MethodSource;
 import tools.jackson.databind.JsonNode;
 
 /**
- * ADR 0005: Die Java-Engine muss für jeden synthetischen Fall exakt das Bewertungsdokument des eingefrorenen
- * .NET-Referenzstands liefern. Die Erwartungen erzeugt {@code scripts/parity/oracle} im CI-Job {@code parity}.
+ * ADR 0005, the java engine must produce exactly the assessment document of the frozen .NET reference for every
+ * synthetic case
+ * {@code scripts/parity/oracle} creates the expectations in the CI job {@code parity}
  */
 class LegacyParityTest {
 

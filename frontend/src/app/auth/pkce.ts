@@ -1,4 +1,4 @@
-/** Hilfsfunktionen für Authorization Code mit PKCE (RFC 7636). */
+/** helpers for authorization code with PKCE, RFC 7636 */
 
 export function base64Url(bytes: Uint8Array): string {
   let binary = '';
@@ -17,7 +17,7 @@ export async function codeChallenge(verifier: string): Promise<string> {
   return base64Url(new Uint8Array(digest));
 }
 
-/** Liest die Nutzdaten eines JWT nur zur Anzeige. Die Prüfung macht ausschließlich das Backend. */
+/** reads the JWT payload for display only, the backend alone validates it */
 export function decodeJwtPayload(token: string): Record<string, unknown> {
   const part = token.split('.')[1] ?? '';
   const padded = part.replace(/-/g, '+').replace(/_/g, '/').padEnd(Math.ceil(part.length / 4) * 4, '=');

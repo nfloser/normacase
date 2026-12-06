@@ -1,9 +1,9 @@
 name: Release
 
-# Auslieferung: Ein Tag vX.Y.Z (z. B. beim Anlegen des GitHub-Releases) baut die drei Images,
-# prüft sie auf Schwachstellen, veröffentlicht sie in der GitHub Container Registry mit SBOM und
-# signiertem Herkunftsnachweis und hängt die Kubernetes-Manifeste mit festen Image-Digests ans Release.
-# Fremde Actions sind auf Commit-SHAs festgelegt (Lehre aus der Kompromittierung von trivy-action 2026).
+# release on a tag vX.Y.Z, for example when a github release is created
+# builds the three images, scans them, publishes them to GHCR with SBOM and signed provenance
+# and attaches kubernetes manifests with fixed image digests
+# third party actions are pinned to commit SHAs after the trivy-action compromise in 2026
 
 on:
   push:
@@ -167,7 +167,7 @@ jobs:
           for pair in "backend:$BACKEND" "frontend:$FRONTEND" "knowledge:$KNOWLEDGE"; do
             name=${pair%%:*}; digest=${pair#*:}
             test -n "$digest"
-            # newTag + digest: lesbare Version und unveränderliches Image
+            # newTag for a readable version, digest for an immutable image
             python3 - "$name" "$digest" "$VERSION" <<'PY'
           import re, sys
           name, digest, version = sys.argv[1:]

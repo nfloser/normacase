@@ -17,7 +17,7 @@ export type SystemState =
 export class SystemService {
   private readonly http = inject(HttpClient);
 
-  /** Zustand der Backend-Verbindung; Fehler werden zu einem verständlichen Zustand, nie zu einer Ausnahme. */
+  /** backend connection state, errors become a readable state and never an exception */
   state(): Observable<SystemState> {
     return this.http.get<SystemInfo>('/api/v1/system').pipe(
       map((info): SystemState => ({ status: 'ok', info })),

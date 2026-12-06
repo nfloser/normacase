@@ -2,17 +2,17 @@ import { Component, computed, input, output } from '@angular/core';
 import { de } from '../de';
 import { ProcessSummary } from '../workbench/api';
 
-/** Ein Fachbereich: Vorgänge mit demselben Auftrag (Regelwerk oder Aktenprofil). */
+/** a domain, processes with the same order, ruleset or dossier profile */
 export interface Area {
   readonly label: string;
-  /** Prüfstand des Regelwerks oder Aktenprofils, z. B. „Öffentliche Referenz“; sonst null. */
+  /** validation level of the ruleset or dossier profile like public reference, otherwise null */
   readonly note: string | null;
   readonly processes: readonly ProcessSummary[];
 }
 
 const OPEN_QUEUES = ['documents', 'review', 'clarification', 'conflict', 'technical', 'approval'];
 
-/** Übersicht: je Fachbereich eine Kachel mit offenen Vorgängen je Arbeitsliste. */
+/** overview with one tile per domain showing open processes per queue */
 @Component({
   selector: 'nc-area-overview',
   template: `

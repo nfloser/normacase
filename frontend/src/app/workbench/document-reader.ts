@@ -11,22 +11,24 @@ const EXTENSIONS: Record<string, string> = {
   'application/pdf': '.pdf', 'image/png': '.png', 'image/jpeg': '.jpg', 'image/tiff': '.tiff', 'text/plain': '.txt',
 };
 
-/** Sprungziel aus der Begründung: Dokument und Seite, aus der eine Angabe stammt. {@code seq} löst erneut aus. */
+/** jump target from the reasoning with document and page a value comes from, {@code seq} triggers again */
 export interface ReaderTarget { readonly documentId: string; readonly page: number; readonly seq: number }
-/** Nachweis, den das Regelwerk verlangt und der in der Akte fehlt oder widersprüchlich ist. */
+/** evidence the ruleset requires that is missing or contradictory in the dossier */
 export interface MissingProof { readonly id: string; readonly label: string; readonly status: string }
 
-/** Seiten mit eigener Vorschau: PDF über die Vorschau des Fachsystems, TIFF über die serverseitig erzeugten Seiten. */
+/** pages with own preview, PDF via the host system preview, TIFF via the pages rendered by the server */
 function paged(doc: DocumentMeta): boolean {
   return doc.mediaType === 'application/pdf' || doc.mediaType === 'image/tiff';
 }
 
 /**
- * Dokumentleser der Fallakte. Seiten werden mit dem Access Token geladen und nur als Blob-URL im Speicher
- * gehalten; beim Wechsel oder Schließen werden sie freigegeben. NormaCase interpretiert die Dokumente nicht.
+ * document reader of the case file
+ * pages are loaded with the access token and only kept in memory as blob URL, they are released on change or close
+ * normacase does not interpret the documents
  *
- * Großansicht und eigenes Fenster zeigen dieselben Blob-URLs. Das Fenster wird aus dieser Seite heraus
- * aufgebaut (gleiche Herkunft, gleiche CSP, keine Skripte im Fenster) und schließt sich mit dem Vorgang.
+ * large view and own window show the same blob URLs
+ * the window is built from this page with same origin, same CSP and no scripts in the window and closes with the
+ * process
  */
 @Component({
   selector: 'nc-pdf-reader',
@@ -39,7 +41,7 @@ export class DocumentReader implements OnDestroy {
   readonly fieldLabels = input<Record<string, string>>({});
   readonly missing = input<readonly MissingProof[]>([]);
   readonly target = input<ReaderTarget | null>(null);
-  /** Dokument und Blatt, die gerade im Leser stehen; für „Blatt als Beleg übernehmen“. */
+  /** document and sheet currently in the reader, for take sheet as evidence */
   readonly position = output<{ documentId: string; page: number } | null>();
   protected readonly t = de.reader;
   private readonly api = inject(WorkbenchApi);
@@ -69,7 +71,7 @@ export class DocumentReader implements OnDestroy {
     const z = this.zoom();
     return z === 'width' ? '100%' : z === 'page' ? null : `${z}%`;
   });
-  /** Akte nach Dokumentart, innerhalb der Gruppe nach Ausstellungsdatum (ohne Datum zuletzt). */
+  /** dossier by document type, within a group by issue date, without date last */
   protected readonly groups = computed(() => CATEGORIES
     .map((category) => ({
       category, label: this.t.categories[category],
@@ -95,7 +97,7 @@ export class DocumentReader implements OnDestroy {
       const target = this.target();
       if (target) untracked(() => this.jump(target.documentId, target.page));
     });
-    // Ein anderer Vorgang: Fenster mit Unterlagen des alten Vorgangs schließen.
+    // another process, close the window with documents of the old process
     effect(() => {
       this.processId();
       untracked(() => this.closeWindows());
@@ -134,7 +136,7 @@ export class DocumentReader implements OnDestroy {
     });
   }
 
-  /** Springt aus der Begründung an die Fundstelle einer Angabe und hebt die Seite hervor. */
+  /** jumps from the reasoning to the reference of a value and highlights the page */
   protected jump(documentId: string, page: number): void {
     const doc = this.documents().find((d) => d.id === documentId);
     if (!doc) return;
@@ -155,7 +157,7 @@ export class DocumentReader implements OnDestroy {
     return parts.join(' · ');
   }
 
-  /** Welche Angaben der Bewertung aus diesem Dokument stammen, für Hinweis und Screenreader. */
+  /** which assessment values come from this document, for the hint and screen readers */
   protected usedFor(doc: DocumentMeta): string {
     const fields = [...new Set((doc.references ?? []).map((r) => label(this.fieldLabels(), r.field, r.field)))];
     return fields.length ? `${this.t.usedFor}: ${fields.join(', ')}` : '';
@@ -227,7 +229,7 @@ export class DocumentReader implements OnDestroy {
     });
   }
 
-  /** PDF ohne Seitenvorschau: im PDF-Betrachter des Browsers öffnen. Nur für geprüfte PDFs (Signatur beim Eingang). */
+  /** PDF without page preview opens in the browser PDF viewer, only for checked PDFs with signature at intake */
   protected openInBrowser(): void {
     const doc = this.selected();
     if (!doc || doc.mediaType !== 'application/pdf') return;
@@ -243,8 +245,8 @@ export class DocumentReader implements OnDestroy {
   }
 
   /**
-   * Öffnet das Dokument in einem eigenen Fenster, z. B. auf einem zweiten Bildschirm neben der Begründung.
-   * Das Fenster lädt seine Seiten selbst nach und gibt sie frei, sobald es geschlossen wird.
+   * opens the document in its own window, for example on a second screen next to the reasoning
+   * the window loads its pages itself and releases them once it is closed
    */
   protected openWindow(): void {
     const doc = this.selected();
@@ -287,7 +289,7 @@ export class DocumentReader implements OnDestroy {
     return Array.from({ length: paged(doc) ? doc.pageCount : 1 }, (_, i) => i + 1);
   }
 
-  /** Scrollt nur innerhalb des Lesers; die Arbeitsfläche selbst bleibt stehen. */
+  /** scrolls only inside the reader, the work area itself stays */
   private scrollTo(n: number): void {
     setTimeout(() => {
       const sheet = this.host.querySelector<HTMLElement>(`#${CSS.escape(this.pageAnchor(n))}`);
@@ -319,8 +321,8 @@ export class DocumentReader implements OnDestroy {
 }
 
 /**
- * Inhalt des eigenen Fensters. Aufbau nur über DOM-Methoden und textContent: Titel und Text der Dokumente
- * werden nie als HTML interpretiert. Stylesheets werden als Verweis übernommen (CSP style-src 'self').
+ * content of the own window, built only with DOM methods and textContent
+ * document titles and text are never interpreted as HTML, stylesheets are linked, CSP style-src 'self'
  */
 class DocumentWindow {
   private readonly urls: string[] = [];

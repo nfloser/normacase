@@ -23,7 +23,7 @@ class SystemController {
                 .body(new SystemInfo("NormaCase", platformVersion, "zero-retention"));
     }
 
-    /** Technische Auskunft; enthält nie Fall- oder Personenbezug. */
+    /** technical info only, never case or personal data */
     record SystemInfo(String product, String platformVersion, String retentionMode) {
     }
 }

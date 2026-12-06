@@ -71,7 +71,7 @@ describe('CodingView', () => {
 
   it('trennt Ersetzen und Hinzufügen und hängt an die bestehenden Änderungen an', () => {
     const { fixture, el, http } = render(removed);
-    // Hauptdiagnose: nur Ersetzen, kein Streichen.
+    // main diagnosis only replace, no remove
     const main = el.querySelector('tbody[data-target=MAIN_DIAGNOSIS] tr')!;
     expect(Array.from(main.querySelectorAll('button')).map((b) => b.textContent)).toEqual(['Ersetzen']);
     (main.querySelector('button') as HTMLButtonElement).click();
@@ -96,7 +96,7 @@ describe('CodingView', () => {
       { kind: 'REPLACE', target: 'SECONDARY_DIAGNOSIS', fromCode: 'N39.0', toCode: 'M16.1' },
     ] as const;
     expect(http.expectOne('/api/v1/processes/p-1/coding/changes').request.body.changes).toEqual(swap);
-    // Ersetzen der Hauptdiagnose durch eine vorhandene Nebendiagnose ergibt denselben Tausch.
+    // replacing the main diagnosis with an existing secondary diagnosis gives the same swap
     const main = el.querySelector('tbody[data-target=MAIN_DIAGNOSIS] tr')!;
     (main.querySelector('button') as HTMLButtonElement).click();
     fixture.detectChanges();
@@ -111,7 +111,7 @@ describe('CodingView', () => {
       grouping: { status: 'UNKNOWN', drg: null, label: null, relativeWeight: null, amount: null } }, impact: null }));
     fixture.detectChanges();
     expect(Array.from(el.querySelectorAll('.coding-tag')).map((t) => t.textContent)).toEqual(['getauscht', 'getauscht']);
-    // Kein zweiter Tausch, solange die Hauptdiagnose geändert ist.
+    // no second swap while the main diagnosis is changed
     expect(Array.from(el.querySelectorAll('.coding-table button')).map((b) => b.textContent)).not.toContain('Als Hauptdiagnose');
     el.querySelector<HTMLButtonElement>('tbody[data-target=SECONDARY_DIAGNOSIS] tr[data-kind=REPLACE] button')!.click();
     expect(http.expectOne('/api/v1/processes/p-1/coding/changes').request.body.changes).toEqual([]);
@@ -163,7 +163,7 @@ describe('CodingView', () => {
     const ask = el.querySelector('tbody[data-target=SECONDARY_DIAGNOSIS] .coding-ask')!;
     expect(text(ask)).toContain('Zu Nebendiagnosen liegt keine Frage vor. Trotzdem ändern?');
 
-    // Abbrechen lässt alles, wie es war.
+    // cancel leaves everything as it was
     Array.from(ask.querySelectorAll<HTMLButtonElement>('button')).find((b) => b.textContent === 'Abbrechen')!.click();
     fixture.detectChanges();
     expect(el.querySelector('.coding-ask')).toBeNull();
@@ -176,7 +176,7 @@ describe('CodingView', () => {
     req.flush({ ...removed, scope: { MAIN_DIAGNOSIS: ['02'], SECONDARY_DIAGNOSIS: [], PROCEDURE: [] }, outsideScope: ['SECONDARY_DIAGNOSIS'] });
     fixture.detectChanges();
 
-    // Einmal bestätigt, fragt derselbe Bereich nicht erneut.
+    // once confirmed the same part does not ask again
     Array.from(el.querySelectorAll<HTMLButtonElement>('tbody[data-target=SECONDARY_DIAGNOSIS] button')).find((b) => b.textContent!.includes('Hinzufügen'))!.click();
     fixture.detectChanges();
     expect(el.querySelector('.coding-ask')).toBeNull();

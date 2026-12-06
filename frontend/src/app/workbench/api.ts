@@ -17,11 +17,11 @@ export interface ProcessSummary {
   readonly confirmedBy: string | null;
   readonly documentCount: number;
   readonly missingFieldCount: number;
-  /** Aktenprofil des Auftrags, falls einer mitgeliefert wurde. */
+  /** dossier profile of the order if one was sent */
   readonly dossierProfile?: string | null;
-  /** Auftragsart mit Bezeichnung aus dem Aktenprofil; fehlt bei älteren Servern. */
+  /** order type with label from the dossier profile, missing on older servers */
   readonly orderType?: { readonly id: string; readonly label: string } | null;
-  /** Arbeitsliste, aus der der Vorgang geladen wurde (von der Oberfläche gesetzt). */
+  /** queue the process was loaded from, set by the UI */
   readonly queue?: string;
 }
 
@@ -48,17 +48,17 @@ export interface DocumentMeta {
   readonly sha256: string;
   readonly sizeBytes: number;
   readonly pageCount: number;
-  /** Dokumentart laut Fachsystem: ORDER, MEDICAL, CARE, PROOF oder OTHER. */
+  /** document type from the host system, ORDER, MEDICAL, CARE, PROOF or OTHER */
   readonly category?: string;
   readonly issuedOn?: string | null;
-  /** Angaben der Falleingabe, die laut Fachsystem aus diesem Dokument stammen (Feld und Seite). */
+  /** case input values that come from this document according to the host system, field and page */
   readonly references?: readonly DocumentReference[];
-  /** Dokumentklasse als KDL-Code, z. B. AD010103. */
+  /** document class as KDL code like AD010103 */
   readonly documentClass?: string | null;
   readonly receivedAt?: string | null;
 }
 
-/** Aktensichtung: Akte nach dem Auftrag geordnet (GET /api/v1/processes/{id}/dossier). */
+/** dossier review ordered by the order, GET /api/v1/processes/{id}/dossier */
 export interface Dossier {
   readonly profile: {
     readonly id: string; readonly releaseId: string; readonly label: string;
@@ -66,22 +66,22 @@ export interface Dossier {
     readonly documentClasses: Record<string, string>; readonly topics: Record<string, string>;
   } | null;
   readonly order: {
-    /** Auftragsart aus dem Aktenprofil; fehlt bei älteren Servern. */
+    /** order type from the dossier profile, missing on older servers */
     readonly orderType?: { readonly id: string; readonly label: string; readonly followUp: boolean } | null;
-    /** Vorauftrag eines Folgeauftrags. */
+    /** previous order of a follow up order */
     readonly previousOrder?: { readonly reference: string; readonly completedOn: string | null; readonly documentCount: number } | null;
     readonly periodFrom: string | null; readonly periodTo: string | null;
     readonly questions: readonly DossierQuestion[];
     readonly requestedDocuments: readonly DossierRequest[];
   } | null;
   readonly counts: Record<string, number>;
-  /** Zahl der Dokumente mit fast gleichem Text wie ein früheres; fehlt bei älteren Servern. */
+  /** number of documents with nearly the same text as an earlier one, missing on older servers */
   readonly similarCount?: number;
   readonly entries: readonly DossierEntry[];
 }
 export interface DossierQuestion {
   readonly id: string; readonly topic: string; readonly text: string;
-  /** Prüfumfang der Kodierung; leer heißt nicht eingeschränkt. Fehlt bei älteren Servern. */
+  /** coding scope, empty means unrestricted, missing on older servers */
   readonly codingScope?: readonly CodingTarget[];
   readonly documentClasses: readonly string[]; readonly missingClasses: readonly string[];
 }
@@ -94,7 +94,7 @@ export interface DossierEntry {
   readonly level: 'QUESTION' | 'CASE' | 'OUTSIDE_PERIOD' | 'UNASSIGNED' | 'DUPLICATE';
   readonly reasons: readonly { kind: string; value: string | null }[];
   readonly duplicateOf: string | null;
-  /** Früheres Dokument mit fast gleichem Text; die Stufe bleibt davon unberührt. */
+  /** earlier document with nearly the same text, the level stays untouched */
   readonly similarTo?: string | null;
 }
 
@@ -102,7 +102,7 @@ export interface DocumentReference { readonly field: string; readonly page: numb
 
 export interface HistoryEntry { readonly at: string; readonly actor: string; readonly action: string; readonly reason: string | null }
 
-/** Fallakte. {@code assessment} und {@code caseInput} sind exakt geparst (Zahlen als ExactNumber). */
+/** case file, {@code assessment} and {@code caseInput} are parsed exactly with numbers as ExactNumber */
 export interface ProcessDetail {
   readonly processId: string;
   readonly externalReference: { system: string; caseId: string };
@@ -121,7 +121,7 @@ export interface ProcessDetail {
   readonly documents: DocumentMeta[];
   readonly history: HistoryEntry[];
   readonly actions: string[];
-  /** Vorgang hat einen Auftrag zur Akte; dann gibt es eine Stellungnahme je Frage. */
+  /** process has an order for the dossier, then there is a statement per question */
   readonly hasOrder?: boolean;
 }
 
@@ -146,7 +146,7 @@ export interface StatementFinding {
   readonly requiresEvidence: boolean;
   readonly onlyWhenDocumentsMissing: boolean;
 }
-/** Stellungnahme je Frage mit Vollständigkeit (GET /api/v1/processes/{id}/statement). */
+/** statement per question with completeness, GET /api/v1/processes/{id}/statement */
 export interface Statement {
   readonly editable: boolean;
   readonly complete: boolean;
@@ -165,7 +165,7 @@ export interface Grouping {
   readonly status: 'GROUPED' | 'UNKNOWN' | 'UNAVAILABLE';
   readonly drg: string | null;
   readonly label: string | null;
-  /** Dezimaltext mit Punkt, exakt wie vom Server. */
+  /** decimal text with a dot exactly as sent by the server */
   readonly relativeWeight: string | null;
   readonly amount: string | null;
 }
@@ -176,16 +176,16 @@ export interface Coding {
   readonly billedDrg?: string | null;
   readonly grouping: Grouping;
 }
-/** Kodiervergleich (GET /api/v1/processes/{id}/coding). */
+/** coding comparison, GET /api/v1/processes/{id}/coding */
 export interface CodingComparison {
   readonly editable: boolean;
   readonly grouper: { available: boolean; id: string | null; releaseId: string | null; label: string | null; validationLevel: string | null; currency: string | null };
   readonly hospital: Coding;
   readonly assessor: Coding;
   readonly changes: CodingChange[];
-  /** Prüfumfang: je Bereich die Fragen, die ihn beauftragen; leer heißt nicht beauftragt. Fehlt bei älteren Servern. */
+  /** scope with the questions per coding part that ask about it, empty means not asked, missing on older servers */
   readonly scope?: Partial<Record<CodingTarget, string[]>>;
-  /** Geänderte Bereiche ohne Frage dazu. */
+  /** changed parts without a question */
   readonly outsideScope?: CodingTarget[];
   readonly impact: { drgChanged: boolean; relativeWeightDelta: string; amountDelta: string } | null;
 }
@@ -211,7 +211,7 @@ export interface ReleaseSummary {
 
 export interface BatchResult { readonly processId: string; readonly result: string }
 
-/** Meine Ablage: eigene Ordner, Markierungen je Vorgang und Arbeitslistenfarben des angemeldeten Kontos. */
+/** my files with own folders, marks per process and queue colours of the signed in account */
 export interface Folder { readonly id: string; readonly parentId: string | null; readonly label: string; readonly color: string }
 export interface Mark {
   readonly processId: string;
@@ -324,7 +324,7 @@ export class WorkbenchApi {
     return this.http.post<void>(`/api/v1/processes/${encodeURIComponent(id)}/rejection`, { reason });
   }
 
-  /** Die Falleingabe wird als fertiger JSON-Text gesendet, damit Dezimalzahlen exakt bleiben. */
+  /** the case input is sent as finished JSON text so decimals stay exact */
   clarify(id: string, caseInputJson: string): Observable<unknown> {
     return this.http.post(`/api/v1/processes/${encodeURIComponent(id)}/clarification`, caseInputJson, {
       headers: { 'Content-Type': 'application/json' },
@@ -391,7 +391,7 @@ export class WorkbenchApi {
   }
 }
 
-/** Gespeicherte Abfrage auf dem Server; {@code definition} ist die Ansicht der Fallliste ohne Namen. */
+/** saved query on the server, {@code definition} is the case list view without names */
 export interface ServerQuery {
   readonly id: string;
   readonly name: string;

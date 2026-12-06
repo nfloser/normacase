@@ -4,7 +4,7 @@ import de.normacase.knowledge.TruthValue;
 import java.math.BigDecimal;
 import java.util.Objects;
 
-/** Wert eines Falls. {@link Unknown} ist ausdrücklich und wird nie zu ja oder nein umgedeutet. */
+/** value of a case, {@link Unknown} is explicit and never turned into yes or no */
 public sealed interface CaseValue {
 
     Unknown UNKNOWN = new Unknown();

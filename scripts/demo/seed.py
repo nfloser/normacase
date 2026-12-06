@@ -39,13 +39,13 @@ LEGACY = Path(os.environ.get("NORMACASE_LEGACY_CASES", "legacy/examples/document
 SYSTEM = "fachsystem-demo"
 PLATFORM_SYSTEM = "plattform-demo"
 
-# Regelwerke der bisherigen Demo und ihre Releases in dieser Plattform.
+# rulesets of the former demo and their releases in this platform
 RELEASES = {
     "kt-rl-8-3": "kt-rl-8-3-2025-08-06-public-reference.1",
     "pflege-adult-score": "pflege-adult-score-2026-10-01-public-reference.1",
     "demo-g": "demo-g-2026.1",
 }
-# Technische Eingänge: ein Regelwerk, das es nicht gibt, bzw. Falldaten, die nicht zum Regelwerk passen.
+# technical intakes, a ruleset that does not exist or case data that does not fit the ruleset
 UNKNOWN_RELEASE = "demo-g-2025.0"
 
 
@@ -91,7 +91,7 @@ def document(doc_id, title, media_type, file, pages, category=None, issued_on=No
     return out
 
 
-# Die bisherige Demo kennt keine Dokumentart; der Titel genügt für eine grobe Zuordnung in der Fallakte.
+# the former demo has no document type, the title is enough for a rough mapping in the case file
 LEGACY_CATEGORIES = (("ORDER", ("auftrag", "antrag", "verordnung")),
                      ("PROOF", ("bescheid", "ausweis", "nachweis", "bestätigung")),
                      ("CARE", ("pflege",)),
@@ -120,7 +120,7 @@ def legacy_cases():
         docs = legacy_documents(folder, c["documents"])
         pack = c.get("packPath")
         if c["caseId"].startswith("reference-"):
-            # Titel: "NC-2026-4101 · Marlene Berg · Krankenfahrt: ambulante Behandlung"
+            # title holds case number, person name and reason
             number, person, subject = (part.strip() for part in c["title"].split("·", 2))
             first, last = person.rsplit(" ", 1)
             item = {"number": number, "system": SYSTEM, "displayName": f"{last}, {first} · {subject}",
@@ -131,7 +131,7 @@ def legacy_cases():
                 item.update(release=None, case=None, expected=("NOT_ASSESSED", "DOCUMENT_REVIEW"))
             yield item
             continue
-        # Massen- und Technikfälle der bisherigen Demo als Plattformfälle.
+        # bulk and technical cases of the former demo as platform cases
         kind = re.sub(r"^demo-(volume-)?", "", c["caseId"])
         if c["caseId"].startswith("demo-volume-"):
             volume += 1
@@ -144,7 +144,7 @@ def legacy_cases():
         if pack:
             item.update(release=RELEASES[pack], case=case_input, expected=(c["expectedOutcome"], None), lenient=False)
         elif c["caseId"] == "demo-technical":
-            # Falldaten mit einer Angabe, die das Regelwerk nicht kennt; als Eingang des Fachsystems sichtbar.
+            # case data with a value the ruleset does not know, visible as host system intake
             item.update(number="NC-2026-4190", system=SYSTEM,
                         displayName="Übermittlung mit unbekannter Angabe · technischer Eingang")
             bad = dict(case_input)

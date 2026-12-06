@@ -27,9 +27,9 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
 
 /**
- * Lädt beim Start alle {@code pack.json} aus dem Knowledge-Verzeichnis. Releases sind unveränderlich: Taucht eine
- * bekannte Release-ID mit anderem Inhalt auf, startet die Anwendung nicht. Unveränderliche Releases werden im
- * Speicher gehalten (Caching ohne Invalidierung).
+ * loads all {@code pack.json} from the knowledge directory at startup
+ * releases are immutable, a known release ID with other content stops the startup
+ * immutable releases are cached in memory without invalidation
  */
 @Component
 class FileKnowledgeCatalog implements KnowledgeCatalog {
@@ -99,7 +99,7 @@ class FileKnowledgeCatalog implements KnowledgeCatalog {
         return Map.copyOf(result);
     }
 
-    /** Beispiele aus {@code examples/} neben dem Pack; nur einfache Dateinamen, jedes Beispiel muss vorhanden sein. */
+    /** examples from {@code examples/} next to the pack, plain file names only and every example must exist */
     private static Map<String, String> readExamples(Path folder, String presentationJson) throws IOException {
         Map<String, String> found = new TreeMap<>();
         var listed = de.normacase.common.StrictJson.parseObject(presentationJson).raw("examples");
@@ -123,7 +123,7 @@ class FileKnowledgeCatalog implements KnowledgeCatalog {
         return Map.copyOf(found);
     }
 
-    /** Bezeichnung aus der Präsentation, dokumentiertes Ergebnis aus {@code expected-outcomes.json} (falls vorhanden). */
+    /** label from the presentation, documented outcome from {@code expected-outcomes.json} if present */
     private static List<Example> readIndex(Path folder, String presentationJson) throws IOException {
         var listed = de.normacase.common.StrictJson.parseObject(presentationJson).raw("examples");
         if (listed == null || !listed.isArray()) {

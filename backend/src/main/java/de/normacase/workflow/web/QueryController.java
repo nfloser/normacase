@@ -31,9 +31,10 @@ import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.ObjectNode;
 
 /**
- * Gespeicherte Abfragen der Prüfwerkstatt je Konto. Eine Abfrage kann für eine Rolle geteilt werden, die die anlegende
- * Person selbst hat; dann sehen alle Konten mit dieser Rolle sie, ändern und löschen kann sie nur die anlegende Person.
- * Abfragen ordnen nur die Fallliste und enthalten keine Fallinhalte ({@link QueryDefinition}).
+ * saved workbench queries per account
+ * a query can be shared with a role the creator holds, then all accounts with that role see it but only the creator
+ * can change or delete it
+ * queries only order the case list and hold no case content, see {@link QueryDefinition}
  */
 @RestController
 class QueryController {
@@ -52,7 +53,7 @@ class QueryController {
     private record Row(UUID id, String owner, String name, String sharedWith, String definition, Timestamp updatedAt) {
     }
 
-    /** Eigene Abfragen und die für eine eigene Rolle geteilten Abfragen anderer, jeweils nach Name. */
+    /** own queries and queries of others shared with an own role, each sorted by name */
     @GetMapping(path = "/api/v1/queries", produces = MediaType.APPLICATION_JSON_VALUE)
     ResponseEntity<String> list(Authentication auth) {
         String owner = reader(auth);
@@ -135,8 +136,8 @@ class QueryController {
     }
 
     /**
-     * Eine fremde Abfrage gibt es für diese Person nicht (404), auch wenn sie geteilt ist: Ändern und Löschen darf nur
-     * die anlegende Person, und die Antwort verrät nicht, welche Kennungen andere vergeben haben.
+     * a foreign query does not exist for this person, 404, even when shared
+     * only the creator may change or delete it and the answer does not reveal which IDs others use
      */
     private void requireOwn(UUID id, String owner) {
         boolean own = jdbc.sql("select count(*) from workflow.saved_query where query_id = :id and owner = :o")
@@ -180,7 +181,7 @@ class QueryController {
                 .filter(a -> a.startsWith("ROLE_")).map(a -> a.substring(5)).filter(SHAREABLE::contains).sorted().toList();
     }
 
-    /** Wie die Ablage: nur Gutachter und Freigabe arbeiten mit der Fallliste. */
+    /** like my files, only assessor and release work with the case list */
     private static String reader(Authentication auth) {
         if (roles(auth).isEmpty()) {
             throw new WorkflowException(WorkflowException.Kind.NOT_FOUND, "Nicht gefunden");

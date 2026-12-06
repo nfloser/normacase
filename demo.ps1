@@ -25,7 +25,7 @@ param(
   [int]$TimeoutMinutes = 20
 )
 
-# Docker schreibt Fortschritt auf stderr; das ist kein Fehler. Fehler werden über Exit-Codes geprüft.
+# docker writes progress to stderr which is no error, errors are checked by exit codes
 $ErrorActionPreference = 'Continue'
 Set-Location -LiteralPath $PSScriptRoot -ErrorAction Stop
 $url = 'http://localhost:4200'
@@ -41,7 +41,7 @@ function Test-DockerRunning {
   return $LASTEXITCODE -eq 0
 }
 
-# 1. Docker vorhanden und gestartet?
+# step 1, docker installed and running
 if (-not (Get-Command docker -ErrorAction SilentlyContinue)) {
   Stop-WithError 'Docker wurde nicht gefunden. Bitte Docker Desktop installieren: https://www.docker.com/products/docker-desktop/'
 }
@@ -70,7 +70,7 @@ if ($LASTEXITCODE -ne 0) {
 $compose = @('compose')
 if ($Monitoring) { $compose += @('--profile', 'monitoring') }
 
-# 2. Beenden oder zurücksetzen
+# step 2, stop or reset
 if ($Stop) {
   Write-Step 'Beende die Demo'
   & docker @compose down
@@ -82,16 +82,16 @@ if ($Reset) {
   & docker @compose down -v
 }
 
-# 3. Bauen und starten
+# step 3, build and start
 Write-Step 'Baue und starte NormaCase (der erste Start dauert einige Minuten)'
-# Docker direkt aufrufen, ohne Umleitung: Der Build braucht das Konsolenfenster (sonst unter Windows
-# "failed to get console: Das Handle ist ungültig").
+# call docker directly without redirect, the build needs the console window
+# otherwise windows fails with failed to get console
 & docker @compose up --build -d
 if ($LASTEXITCODE -ne 0) {
   Stop-WithError 'Der Start ist fehlgeschlagen. Details mit: docker compose logs'
 }
 
-# 4. Warten, bis die Oberfläche und das Backend antworten
+# step 4, wait until UI and backend answer
 $deadline = (Get-Date).AddMinutes($TimeoutMinutes)
 Write-Step 'Warte, bis NormaCase bereit ist'
 $ready = $false
@@ -108,7 +108,7 @@ while (-not $ready) {
   }
 }
 
-# 5. Warten, bis die Fachsystem-Attrappe die Demo-Vorgänge eingeliefert hat
+# step 5, wait until the host system mock delivered the demo processes
 Write-Step 'Warte auf die Demo-Vorgänge'
 while ($true) {
   $state = (& docker compose ps -a --format '{{.State}} {{.ExitCode}}' demo-host 2>$null) -join ' '
@@ -123,7 +123,7 @@ while ($true) {
 $seeded = (& docker compose logs --no-log-prefix demo-host 2>$null | Select-Object -Last 1)
 if ($seeded) { Write-Host "    $seeded" }
 
-# 6. Fertig
+# step 6, done
 Write-Host ''
 Write-Host 'NormaCase läuft.' -ForegroundColor Green
 Write-Host "  Prüfwerkstatt:  $url"

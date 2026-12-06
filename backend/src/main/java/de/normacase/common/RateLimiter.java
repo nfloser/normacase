@@ -5,8 +5,9 @@ import java.time.Duration;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * Token-Bucket je Schlüssel (z. B. je technischem Konto). Bewusst ohne Fremdbibliothek, damit Verhalten und
- * Grenzen im Test exakt prüfbar sind. Im Cluster gilt die Grenze je Instanz; der Ingress begrenzt zusätzlich.
+ * token bucket per key, for example per technical account
+ * no library on purpose so behaviour and limits are exactly testable
+ * in a cluster the limit applies per instance, the ingress limits as well
  */
 public final class RateLimiter {
 
@@ -21,7 +22,7 @@ public final class RateLimiter {
         this.clock = clock;
     }
 
-    /** {@code Duration.ZERO} wenn erlaubt, sonst die Wartezeit bis zum nächsten freien Platz. */
+    /** {@code Duration.ZERO} when allowed, otherwise the wait until the next free slot */
     public Duration acquire(String key) {
         long now = clock.instant().getEpochSecond() * 1_000_000_000L + clock.instant().getNano();
         Bucket bucket = buckets.computeIfAbsent(key, k -> new Bucket(capacity, now));

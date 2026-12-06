@@ -14,18 +14,18 @@ import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.ObjectNode;
 
 /**
- * Inhalt einer gespeicherten Abfrage der Prüfwerkstatt: Arbeitsliste, Spalten, Sortierung, Filter je Spalte und
- * Bedingungen des Abfrage-Editors. Das ist ein Vertrag der Oberfläche, kein Fachinhalt; die Feldnamen entsprechen den
- * Spalten der Fallliste ({@code frontend/src/app/workbench/case-view.ts} und {@code query.ts}).
+ * content of a saved workbench query with queue, columns, sorting, filters per column and query editor conditions
+ * a UI contract, not domain content, field names match the case list columns in
+ * {@code frontend/src/app/workbench/case-view.ts} and {@code query.ts}
  *
- * <p>Gespeichert wird nur die geprüfte, normierte Form. Filter und Bedingungen auf Namensfelder werden abgelehnt,
- * nicht stillschweigend entfernt: Die Oberfläche lässt sie vorher weg, ein anderer Aufrufer soll den Fehler sehen.
+ * <p><p>only the checked normalised form is stored, filters and conditions on name fields are rejected and not silently
+ * dropped, the UI leaves them out beforehand and any other caller should see the error
  */
 final class QueryDefinition {
 
-    /** Spalten der Fallliste und ihre Art (für die passenden Operatoren). */
+    /** case list columns and their kind for the matching operators */
     static final Map<String, String> COLUMNS = columns();
-    /** Felder, die Personennamen enthalten können; nie gespeichert. */
+    /** fields that may hold person names, never stored */
     static final Set<String> NAME_FIELDS = Set.of("subject");
     static final Map<String, List<String>> OPERATORS = Map.of(
             "text", List.of("contains", "is", "isNot"),
@@ -51,7 +51,7 @@ final class QueryDefinition {
         return Map.copyOf(m);
     }
 
-    /** Prüft die Definition und gibt sie in normierter Form zurück. */
+    /** checks the definition and returns it normalised */
     static ObjectNode canonical(Obj o) {
         o.allow(Set.of("queue", "columns", "filters", "clauses", "sort"));
         ObjectNode out = StrictJson.object();

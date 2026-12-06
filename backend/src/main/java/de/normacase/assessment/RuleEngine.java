@@ -24,8 +24,8 @@ import java.util.TreeMap;
 import java.util.stream.Collectors;
 
 /**
- * Deterministische Regelauswertung als reine Funktion {@code (Regelwerk, Fall, Stichtag) → Ergebnis}.
- * Keine Systemuhr, kein Netzwerk, kein Zufall, keine Fremdlogik. Verhalten entspricht dem Referenzstand.
+ * deterministic rule evaluation as a pure function {@code (ruleset, case, reference date) to result}
+ * no system clock, no network, no randomness, no foreign logic, behaves like the reference
  */
 public final class RuleEngine {
 
@@ -220,7 +220,7 @@ public final class RuleEngine {
         return new NumericTrace(e.kind(), value, null, null, null, null, children);
     }
 
-    /** Wie {@code Enumerable.Max} im Referenzstand: bei gleichem Wert gewinnt der erste. */
+    /** like {@code Enumerable.Max} in the reference, the first wins on equal values */
     private static BigDecimal max(List<BigDecimal> numbers) {
         BigDecimal best = numbers.getFirst();
         for (BigDecimal n : numbers) {

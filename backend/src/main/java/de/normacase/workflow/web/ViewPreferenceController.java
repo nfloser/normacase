@@ -26,9 +26,9 @@ import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.ObjectNode;
 
 /**
- * Ansicht der Prüfwerkstatt je Konto, damit der Browserspeicher leer bleiben kann. Nur Darstellung: Spalten,
- * Sortierung, Zeilenfärbung, Filterzeile, Vorschau, Dichte, Explorer, Plattformfälle. Gespeichert wird die geprüfte,
- * normierte Form; Unbekanntes wird abgelehnt.
+ * workbench view per account so browser storage can stay empty
+ * display only with columns, sorting, row colours, filter row, preview, density, explorer and platform cases
+ * the checked normalised form is stored, anything unknown is rejected
  */
 @RestController
 class ViewPreferenceController {
@@ -45,7 +45,7 @@ class ViewPreferenceController {
         this.clock = clock;
     }
 
-    /** {@code settings} ist {@code null}, solange das Konto keine eigene Ansicht gespeichert hat. */
+    /** {@code settings} is {@code null} as long as the account has no own view */
     @GetMapping(path = "/api/v1/preferences/view", produces = MediaType.APPLICATION_JSON_VALUE)
     ResponseEntity<String> get(Authentication auth) {
         String owner = owner(auth);
@@ -70,7 +70,7 @@ class ViewPreferenceController {
         return json(o);
     }
 
-    /** „Ansicht zurücksetzen“: Das Konto hat danach wieder keine eigene Ansicht. */
+    /** reset view, the account has no own view afterwards */
     @Transactional
     @DeleteMapping("/api/v1/preferences/view")
     ResponseEntity<Void> delete(Authentication auth) {

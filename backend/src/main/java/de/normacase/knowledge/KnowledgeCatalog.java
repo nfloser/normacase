@@ -3,7 +3,7 @@ package de.normacase.knowledge;
 import java.util.List;
 import java.util.Optional;
 
-/** Zugriff auf die geladenen Knowledge Releases. */
+/** access to the loaded knowledge releases */
 public interface KnowledgeCatalog {
 
     Optional<KnowledgeRelease> release(String releaseId);
@@ -11,14 +11,15 @@ public interface KnowledgeCatalog {
     List<KnowledgeRelease> releases();
 
     /**
-     * Synthetisches Beispiel eines Releases als Falleingabe (JSON), wie in {@code presentation.de-DE.json} unter
-     * {@code examples} aufgeführt. Beispiele sind Vorführ- und Prüfmaterial, keine Fallakten.
+     * synthetic example of a release as case input, JSON, as listed under {@code examples} in
+     * {@code presentation.de-DE.json}
+     * examples are demo and test material, not case files
      */
     default Optional<String> example(String releaseId, String exampleId) {
         return Optional.empty();
     }
 
-    /** Beispiele eines Releases mit Bezeichnung und dokumentiertem Ergebnis (aus {@code examples/expected-outcomes.json}). */
+    /** examples of a release with label and documented outcome from {@code examples/expected-outcomes.json} */
     default List<Example> examples(String releaseId) {
         return List.of();
     }

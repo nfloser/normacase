@@ -36,8 +36,9 @@ import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.node.ObjectNode;
 
 /**
- * Vorgänge von der Einlieferung bis zur Rückgabe: Bewertung, Routing in Körbe, Bestätigung, Vier-Augen-Freigabe,
- * Rückgabe und Löschung. Fallinhalte sind befristet; nach Quittung des Fachsystems bleiben nur Metadaten.
+ * processes from intake to return with assessment, routing into queues, confirmation, four eyes release,
+ * return and deletion
+ * case content is time limited, after the host system acknowledges only metadata stays
  */
 @Service
 public class WorkflowService {
@@ -69,7 +70,7 @@ public class WorkflowService {
         this.closedRetention = closedRetention;
     }
 
-    /** {@code order} ist der optionale Auftrag zur Akte (Fragen, Zeitraum, angeforderte Unterlagen). */
+    /** {@code order} is the optional order for the dossier with questions, period and requested documents */
     public record OpenProcess(String knowledgeRelease, ExternalReference reference, String displayName, CaseInput input,
             List<IncomingDocument> documents, DossierOrder order) {
 
@@ -79,14 +80,14 @@ public class WorkflowService {
         }
     }
 
-    /** {@code outcome} ist ein {@link AssessmentOutcome} oder {@link #NOT_ASSESSED}. */
+    /** {@code outcome} is an {@link AssessmentOutcome} or {@link #NOT_ASSESSED} */
     public record ProcessRef(UUID processId, ProcessState state, String outcome, UUID evidenceId) {
     }
 
-    /** Ergebnis für Vorgänge ohne Bewertung (Unterlagensichtung, technische Klärung). */
+    /** outcome for processes without assessment, document review and technical clarification */
     public static final String NOT_ASSESSED = "NOT_ASSESSED";
 
-    /** Fehlercodes der technischen Klärung; technische Bezeichner ohne Fallinhalt. */
+    /** error codes of technical clarification, technical identifiers without case content */
     public static final String UNKNOWN_RELEASE = "UNKNOWN_RELEASE";
     public static final String INVALID_CASE_INPUT = "INVALID_CASE_INPUT";
 
@@ -96,9 +97,10 @@ public class WorkflowService {
     }
 
     /**
-     * Öffnet einen Vorgang. Ohne Regelwerk geht er in die Unterlagensichtung. Mit {@code lenient} landen Vorgänge,
-     * die vor der Bewertung scheitern, in der technischen Klärung statt abgelehnt zu werden (RFC 7240,
-     * {@code Prefer: handling=lenient}). Die Vorprüfung schreibt nichts und markiert keine Transaktion.
+     * opens a process, without a ruleset it goes to document review
+     * with {@code lenient} processes failing before assessment go to technical clarification instead of being rejected,
+     * RFC 7240 {@code Prefer: handling=lenient}
+     * the precheck writes nothing and marks no transaction
      */
     @Transactional
     public ProcessRef open(OpenProcess request, Actor actor, boolean lenient) {
@@ -169,7 +171,7 @@ public class WorkflowService {
         return new ProcessRef(processId, state, assessment.result().outcome().name(), assessment.evidenceId());
     }
 
-    /** Angaben ergänzen ist möglich, solange bewertet werden kann und noch nicht bestätigt wurde. */
+    /** data can be added as long as assessment is possible and nothing is confirmed yet */
     public static boolean clarifiable(Row row) {
         return switch (row.state()) {
             case IN_CLARIFICATION, IN_CONFLICT_REVIEW, IN_REVIEW -> true;
@@ -216,21 +218,21 @@ public class WorkflowService {
     public void reject(UUID processId, RejectionReason reason, Actor actor) {
         Row row = require(processId);
         expect(row, ProcessState.AWAITING_APPROVAL);
-        // Ohne Regelwerk kam der Vorgang aus der Sichtung mit Stellungnahme und geht dorthin zurück.
+        // without a ruleset the process came from review with a statement and goes back there
         ProcessState back = row.knowledgeRelease() == null ? ProcessState.DOCUMENT_REVIEW : ProcessState.IN_REVIEW;
         transition(row, back, "confirmed_by = null", q -> q);
         record(processId, row.reference(), ProcessEvent.Action.REJECTED, actor.id(), row.outcome(), reason.name());
     }
 
-    /** Stand der Stellungnahme: Auftrag, Profil, Sichtung, Antworten und Vollständigkeit aus einem Guss. */
+    /** statement state with order, profile, triage, answers and completeness in one piece */
     public record Statement(DossierOrder order, DossierProfile profile, DossierTriage.Result triage, List<Answer> answers,
             StatementCheck.Result check, boolean editable) {
     }
 
-    /** Fristen gelten in deutscher Zeit, wie in der Aktensichtung. */
+    /** deadlines use german time as in the dossier review */
     static final java.time.ZoneId DEADLINE_ZONE = java.time.ZoneId.of("Europe/Berlin");
 
-    /** Stellungnahme lesen; leer, wenn der Vorgang keinen Auftrag zur Akte hat. */
+    /** reads the statement, empty when the process has no order for the dossier */
     public Optional<Statement> statement(UUID processId) {
         Row row = require(processId);
         return documents.order(processId).map(order -> {
@@ -256,14 +258,15 @@ public class WorkflowService {
                 de.normacase.documents.CodingScope.outside(order, profiles.profile(order.profileId()).orElse(null), changes));
     }
 
-    /** Antworten lassen sich nur in der Sichtung ändern, nicht während der Freigabe. */
+    /** answers can only change during review, not during release */
     public static boolean statementEditable(Row row) {
         return row.state() == ProcessState.DOCUMENT_REVIEW && row.knowledgeRelease() == null;
     }
 
     /**
-     * Antwort auf eine Frage speichern. Das Ergebnis muss im Aktenprofil stehen; ob es zur Akte passt, meldet die
-     * Vollständigkeitsprüfung, nicht das Speichern, damit der Gutachter in beliebiger Reihenfolge arbeiten kann.
+     * saves the answer to a question, the result must be in the dossier profile
+     * whether it fits the dossier is reported by the completeness check and not by saving so the assessor can work in
+     * any order
      */
     @Transactional
     public Statement saveAnswer(UUID processId, String questionId, String finding, String statement,
@@ -283,8 +286,8 @@ public class WorkflowService {
     }
 
     /**
-     * Stellungnahme abschließen: nur ohne blockierende Punkte. Der Vorgang geht in die Vier-Augen-Freigabe; wer
-     * abschließt, gilt als bestätigende Person und darf nicht selbst freigeben.
+     * completes the statement, only without blocking issues
+     * the process goes to four eyes release, whoever completes counts as confirming person and may not release it
      */
     @Transactional
     public void completeStatement(UUID processId, Actor actor) {
@@ -349,7 +352,7 @@ public class WorkflowService {
         return require(processId);
     }
 
-    /** Nach Quittung durch das Fachsystem: Fallinhalte, Identifikationsdaten und Dokumente sofort löschen. */
+    /** after the host system acknowledges delete case content, identity data and documents at once */
     @EventListener
     void on(OutboundAcknowledged event) {
         Row row = require(event.processId());
@@ -357,15 +360,15 @@ public class WorkflowService {
         transition(row, ProcessState.CLOSED, "case_input = null, assessment = null, expires_at = :expires",
                 q -> q.param("expires", Timestamp.from(clock.instant().plus(closedRetention))));
         jdbc.sql("delete from workflow.process_subject where process_id = :id").param("id", row.processId()).update();
-        // Notizen in „Meine Ablage“ sind Freitext und gehen mit den Fallinhalten; Ordner, Farbe und Lesezeichen bleiben.
+        // notes in my files are free text and go with the case content, folder, colour and bookmark stay
         jdbc.sql("update workflow.personal_mark set note = null where process_id = :id").param("id", row.processId()).update();
         documents.deleteAll(row.processId());
         record(row.processId(), row.reference(), ProcessEvent.Action.ACKNOWLEDGED, event.acknowledgedBy(), row.outcome(), null);
     }
 
     /**
-     * Nachlieferung von Unterlagen durch das einliefernde Fachsystem, solange der Vorgang nicht zurückgegeben ist.
-     * Große Akten kommen so in Teilen an; jede Unterlage trägt ihren eigenen Eingangszeitpunkt.
+     * follow up delivery of documents by the delivering host system as long as the process is not returned
+     * large dossiers arrive in parts this way, each document keeps its own receipt time
      */
     @Transactional
     public int addDocuments(UUID processId, List<IncomingDocument> incoming, Actor actor) {
@@ -383,8 +386,8 @@ public class WorkflowService {
     }
 
     /**
-     * Das einliefernde Fachsystem zieht einen Vorgang zurück (Intervenierbarkeit): Inhalte, Identifikationsdaten,
-     * Dokumente und nicht abgeholte Ergebnisse werden sofort gelöscht; der Nachweis bleibt.
+     * the delivering host system withdraws a process, intervenability
+     * content, identity data, documents and results not yet picked up are deleted at once, the audit trail stays
      */
     @Transactional
     public void withdraw(UUID processId, Actor actor) {
@@ -396,7 +399,7 @@ public class WorkflowService {
         record(processId, row.reference(), ProcessEvent.Action.WITHDRAWN, actor.id(), row.outcome(), null);
     }
 
-    /** Löscht abgelaufene Vorgänge vollständig. Mehrere Instanzen sperren sich gegenseitig zeilenweise aus. */
+    /** fully deletes expired processes, several instances lock each other out row by row */
     @Transactional
     public int purgeExpired(Instant now) {
         List<Row> expired = jdbc.sql(SELECT + " where expires_at <= :now order by expires_at limit 500 for update skip locked")
@@ -472,7 +475,7 @@ public class WorkflowService {
                 rs.getTimestamp(13).toInstant(), rs.getString(14));
     }
 
-    /** Interne Sicht auf einen Vorgang. {@code assessmentJson} ist nach Abschluss {@code null}. */
+    /** internal view of a process, {@code assessmentJson} is {@code null} after completion */
     public record Row(UUID processId, ExternalReference reference, String submittedBy, String knowledgeRelease,
             ProcessState state, String outcome, String assessmentJson, UUID evidenceId, String confirmedBy, int version,
             Instant receivedAt, Instant expiresAt, String technicalError) {

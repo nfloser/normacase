@@ -1,5 +1,5 @@
 package de.normacase.assessment;
 
-/** Kennung des Vorgangs im führenden Fachsystem. Pseudonym: der Schlüssel liegt dort. */
+/** process ID in the leading host system, a pseudonym whose key stays there */
 public record ExternalReference(String system, String caseId) {
 }

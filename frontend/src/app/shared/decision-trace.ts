@@ -6,11 +6,11 @@ const demo = de.trace;
 import { AssessmentView, ConditionView, displayValue, NumericView, ValueView } from './assessment';
 import { germanDecimal, ExactNumber } from './json';
 export interface OutputLabel { label: string; choices: Record<string, string> }
-/** Fundstelle einer Angabe in der Fallakte (Dokument und Seite laut Fachsystem). */
+/** reference of a value in the case file, document and page as sent by the host system */
 export interface SourceRef { readonly field: string; readonly documentId: string; readonly title: string; readonly page: number }
 interface ShownSource { readonly ref: SourceRef; readonly title: string; readonly page: number; readonly fields: string }
 
-/** Read-only rendering of the recorded decision trace: input → condition → rule → source → outcome. */
+/** read only rendering of the recorded decision trace from input over condition, rule and source to outcome */
 @Component({
   selector: 'nc-decision-trace',
   imports: [NgTemplateOutlet],
@@ -114,12 +114,12 @@ export class DecisionTrace {
   readonly fieldLabels = input<Record<string, string>>({});
   readonly evidenceLabels = input<Record<string, string>>({});
   readonly outputLabels = input<Record<string, OutputLabel>>({});
-  /** Fundstellen je Feld-ID; ohne Eintrag zeigt die Begründung keinen Verweis. */
+  /** references per field ID, without an entry the reasoning shows no link */
   readonly sources = input<Record<string, readonly SourceRef[]>>({});
   readonly openSource = output<SourceRef>();
   protected readonly text = de.trace;
 
-  /** Auf- und Zuklappen: Voreinstellung zeigt den Weg zu allem, was nicht erfüllt oder offen ist. */
+  /** expand and collapse, by default shows the path to everything not met or open */
   private readonly mode = signal<'default' | 'all' | 'none'>('default');
   private readonly overrides = signal(new Map<ConditionView, boolean>());
 
@@ -138,7 +138,7 @@ export class DecisionTrace {
     if (own !== undefined) return own;
     const mode = this.mode();
     if (mode !== 'default') return mode === 'all';
-    if (level === 0) return false; // Teilbewertungen: erst auf Wunsch
+    if (level === 0) return false; // partial assessments only on request
     return level === 1 || !!c.numeric || c.result !== 'MATCHED';
   }
 
@@ -156,7 +156,7 @@ export class DecisionTrace {
     return result === 'MATCHED' ? '✓' : result === 'NOT_MATCHED' ? '✕' : '?';
   }
 
-  /** Fundstellen aller Felder dieser Bedingung, auch der Felder in einer Berechnung. */
+  /** references of all fields of this condition, also fields inside a calculation */
   protected sourcesOf(c: ConditionView): ShownSource[] {
     const fields = new Set<string>();
     if (c.field) fields.add(c.field);
@@ -166,7 +166,7 @@ export class DecisionTrace {
       n.children.forEach(walk);
     };
     walk(c.numeric);
-    // Mehrere Felder aus derselben Seite (z. B. alle Module eines Erhebungsbogens) ergeben einen Verweis.
+    // several fields from the same page like all modules of an assessment form give one link
     const all = this.sources();
     const byPage = new Map<string, { ref: SourceRef; labels: string[] }>();
     for (const f of fields) {
@@ -190,7 +190,7 @@ export class DecisionTrace {
     return displayValue(value, demo.values);
   }
   protected germanDate(iso: string): string {
-    // de-DE: TT.MM.JJJJ
+    // de-DE as DD.MM.YYYY
     const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso);
     return match ? `${match[3]}.${match[2]}.${match[1]}` : iso;
   }
@@ -203,7 +203,7 @@ export class DecisionTrace {
       case 'field_equals':
         return `${this.fieldLabel(c.field ?? '')}: ${demo.expected} ${value(c.expected)}, ${demo.actual} ${value(c.actual)}`;
       case 'number_gte':
-        // Die Schwelle steht im Nachweis als erwarteter Zahlenwert; ohne Feld stammt der Wert aus einer Berechnung.
+        // the threshold is stored as expected number, without a field the value comes from a calculation
         return `${c.field ? this.fieldLabel(c.field) : kind}: ${demo.minimum} ${c.minimum ? num(c.minimum) : value(c.expected)}, ${demo.actual} ${value(c.actual)}`;
       case 'number_in_range':
         return `${c.field ? this.fieldLabel(c.field) : kind}: ${demo.range} ${num(c.minimum)} – ${num(c.maximum)}, ${demo.actual} ${value(c.actual)}`;
@@ -216,7 +216,7 @@ export class DecisionTrace {
         return c.field ? `${kind}: ${this.fieldLabel(c.field)}` : kind;
     }
   }
-  /** Zerlegt eine Berechnung in lesbare Zeilen: je Bestandteil eine Zeile, zuletzt das Ergebnis. */
+  /** splits a calculation into readable lines, one per part and the result last */
   protected numericLines(n: NumericView): string[] {
     const v = (node: NumericView) => displayValue(node.value, demo.values);
     const known = (node: NumericView) => node.value?.kind === 'NUMBER';

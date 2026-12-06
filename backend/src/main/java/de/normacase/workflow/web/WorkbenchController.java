@@ -36,13 +36,13 @@ import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.ObjectNode;
 
 /**
- * Prüfwerkstatt: Körbe, Vorgangsliste, Fallakte und Aktionen. Ohne passende Rolle ist ein Vorgang nicht sichtbar;
- * die Antwort ist dann dieselbe wie für einen nicht vorhandenen Vorgang (404).
+ * workbench with queues, process list, case file and actions
+ * without a matching role a process is not visible and the answer is the same as for a missing one, 404
  */
 @RestController
 class WorkbenchController {
 
-    /** Fristen gelten in deutscher Zeit: ein Eingang am Abend zählt nicht als Folgetag. */
+    /** deadlines use german time, a receipt in the evening does not count as the next day */
     private static final java.time.ZoneId DEADLINE_ZONE = java.time.ZoneId.of("Europe/Berlin");
 
     private final JdbcClient jdbc;
@@ -102,7 +102,7 @@ class WorkbenchController {
                     o.put("documentCount", rs.getInt(11));
                     o.put("missingFieldCount", rs.getInt(12));
                     o.put("dossierProfile", rs.getString(13));
-                    // Auftragsart mit Bezeichnung aus dem Aktenprofil; unbekannt bleibt die Kennung stehen.
+                    // order type with label from the dossier profile, unknown types keep their ID
                     String type = rs.getString(14);
                     if (type == null) {
                         o.putNull("orderType");
@@ -173,12 +173,14 @@ class WorkbenchController {
     }
 
     /**
-     * Aktensichtung: Dokumente nach Bezug zum Auftrag geordnet, mit Grund je Dokument, Dubletten und dem Stand der
-     * angeforderten Unterlagen. Ordnet nur nach Metadaten und Prüfsummen, wertet keinen Inhalt aus.
+     * dossier review with documents ordered by relation to the order, a reason per document, duplicates and the state
+     * of requested documents
+     * orders by metadata and checksums only, no content is evaluated
      */
     /**
-     * Volltextsuche in der Akte über den Text der Seiten. Der Suchbegriff ist Fallinhalt: er wird weder gespeichert
-     * noch protokolliert. Antwort mit Anzahl durchsuchbarer und gefundener Dokumente und höchstens 50 Fundstellen.
+     * full text search over the page text of the dossier
+     * the search term is case content and is neither stored nor logged
+     * returns the number of searchable and matching documents and at most 50 hits
      */
     @GetMapping(path = "/api/v1/processes/{id}/dossier/search", produces = {MediaType.APPLICATION_JSON_VALUE,
             MediaType.APPLICATION_PROBLEM_JSON_VALUE})
@@ -304,7 +306,7 @@ class WorkbenchController {
         return ResponseEntity.noContent().build();
     }
 
-    /** Sammelbestätigung eindeutiger Fälle; jeder Vorgang wird einzeln geprüft und protokolliert. */
+    /** bulk confirmation of clear cases, every process is checked and logged on its own */
     @PostMapping(path = "/api/v1/processes/confirmation", produces = MediaType.APPLICATION_JSON_VALUE)
     ResponseEntity<String> confirmBatch(@RequestBody String body, Authentication auth) {
         requireRole(auth, Roles.ASSESSOR);

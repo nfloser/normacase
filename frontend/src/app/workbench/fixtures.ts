@@ -15,7 +15,7 @@ export const summary = (id: string, overrides: Partial<ProcessSummary> = {}): Pr
   ...overrides,
 });
 
-/** Fallakte als JSON-Text, wie sie die API liefert; Zahlen mit Nachkommastellen bleiben exakt. */
+/** case file as JSON text like the API sends it, decimals stay exact */
 export const detailJson = (id: string, overrides: Partial<Record<keyof ProcessDetail, unknown>> = {}): string => JSON.stringify({
   processId: id,
   externalReference: { system: 'host-a', caseId: 'VG-' + id },

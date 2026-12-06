@@ -13,19 +13,19 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * Prüfumfang der Kodierung: welche Fragen des Auftrags nach welchem Bereich der Kodierung fragen. Ein Bereich ist
- * beauftragt, wenn eine Frage mit einem Prüfgegenstand zur Kodierung ihn nennt oder keinen Bereich einschränkt.
+ * scope of the coding review, which questions of the order ask about which part of the coding
+ * a part is in scope when a coding question names it or does not restrict the parts
  *
- * <p>Der Prüfumfang sperrt nichts. Er zeigt vor der Bearbeitung, welche Bereiche beauftragt sind, und benennt danach
- * Änderungen außerhalb davon als Hinweis. Ob eine Prüferweiterung zulässig ist, entscheidet der Gutachter bzw. das
- * führende Fachsystem.
+ * <p>the scope blocks nothing, it shows what is in scope before editing and names changes outside it as a hint
+ * afterwards
+ * whether extending the review is allowed is up to the assessor or the leading host system
  */
 public final class CodingScope {
 
     private CodingScope() {
     }
 
-    /** Je Bereich die Fragen, die ihn beauftragen, in Auftragsreihenfolge; leere Liste heißt nicht beauftragt. */
+    /** questions per part in order, an empty list means not in scope */
     public static Map<Target, List<String>> coverage(DossierOrder order, DossierProfile profile) {
         Map<Target, List<String>> out = new EnumMap<>(Target.class);
         for (Target t : Target.values()) {
@@ -45,8 +45,9 @@ public final class CodingScope {
     }
 
     /**
-     * Bereiche, die die Änderungen berühren. Ein Tausch von Haupt- und Nebendiagnose (beide Ersetzungen gegenläufig)
-     * gilt als Änderung der Hauptdiagnose: Die Nebendiagnose ändert sich nur als Folge davon.
+     * parts touched by the changes
+     * swapping main and secondary diagnosis counts as a main diagnosis change, the secondary one only changes as a
+     * consequence
      */
     public static Set<Target> touched(List<CodingChange> changes) {
         Set<Target> out = new LinkedHashSet<>();
@@ -62,7 +63,7 @@ public final class CodingScope {
         return out;
     }
 
-    /** Geänderte Bereiche ohne Frage dazu, in der Reihenfolge Hauptdiagnose, Nebendiagnosen, Prozeduren. */
+    /** changed parts without a question, in the order main diagnosis, secondary diagnoses, procedures */
     public static List<Target> outside(DossierOrder order, DossierProfile profile, List<CodingChange> changes) {
         Map<Target, List<String>> coverage = coverage(order, profile);
         Set<Target> touched = touched(changes);

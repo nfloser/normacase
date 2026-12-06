@@ -7,7 +7,7 @@ export interface AssessmentResponse {
   readonly evidenceId: string;
   readonly inputSha256: string;
   readonly knowledgeSha256: string;
-  /** Bewertungsdokument, exakt geparst (Zahlen als ExactNumber). */
+  /** assessment document parsed exactly with numbers as ExactNumber */
   readonly document: unknown;
 }
 
@@ -37,7 +37,7 @@ export interface EvidenceRecord {
   readonly actorKind: string;
 }
 
-/** Extras: Regelwerke ausprobieren, Beispiele abgleichen, Nachweise ansehen und nachprüfen. */
+/** extras to try rulesets, compare examples and view and verify evidence */
 @Injectable({ providedIn: 'root' })
 export class ExtrasApi {
   private readonly http = inject(HttpClient);
@@ -47,13 +47,13 @@ export class ExtrasApi {
       `/api/v1/knowledge/releases/${encodeURIComponent(releaseId)}/examples`);
   }
 
-  /** Beispiel als JSON-Text; Dezimalzahlen bleiben exakt. */
+  /** example as JSON text, decimals stay exact */
   example(releaseId: string, exampleId: string): Observable<string> {
     return this.http.get(`/api/v1/knowledge/releases/${encodeURIComponent(releaseId)}/examples/${encodeURIComponent(exampleId)}`,
       { responseType: 'text' });
   }
 
-  /** Bewertet ohne Vorgang; es bleibt nur der Entscheidungsnachweis. Die Falleingabe geht als fertiger JSON-Text. */
+  /** assesses without a process so only the decision evidence stays, the case input goes as finished JSON text */
   assess(releaseId: string, caseJson: string): Observable<AssessmentResponse> {
     const body = `{"knowledgeRelease":${JSON.stringify(releaseId)},"case":${caseJson}}`;
     return this.http.post('/api/v1/assessments', body, { headers: { 'Content-Type': 'application/json' }, responseType: 'text' }).pipe(

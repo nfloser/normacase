@@ -10,7 +10,7 @@ import time
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 DPI = 150
-A4 = (1240, 1754)  # A4 bei 150 dpi
+A4 = (1240, 1754)  # A4 at 150 dpi
 FONT_DIR = "/usr/share/fonts/truetype/dejavu/"
 NOTICE = "Fiktives Dokument · alle Personen und Angaben frei erfunden · NormaCase-Demonstration"
 
@@ -98,7 +98,7 @@ def scanned(img, seed, angle=0.6, noise=10, gray=True):
         if gray:
             px[x, y] = max(0, min(255, v + rnd.randint(-noise, noise)))
     d = ImageDraw.Draw(img)
-    for i in range(18):  # Schatten an der Bindekante
+    for i in range(18):  # shadow at the binding edge
         shade = 255 - (18 - i) * 6
         d.line([(i, 0), (i, h)], fill=shade if gray else (shade, shade, shade))
     return img.filter(ImageFilter.GaussianBlur(0.35))
@@ -120,7 +120,7 @@ def photo(img, seed):
     sheet = img.convert("RGB").resize((A4[0] * 3 // 4, A4[1] * 3 // 4))
     w, h = sheet.size
     canvas = Image.new("RGB", (w + 160, h + 160), (118, 96, 74))
-    # Holzmaserung
+    # wood grain
     d = ImageDraw.Draw(canvas)
     for y in range(0, canvas.size[1], 6):
         tone = 100 + int(18 * ((y // 6) % 5) / 5) + rnd.randint(-4, 4)
@@ -130,7 +130,7 @@ def photo(img, seed):
     sheet = sheet.transform(sheet.size, Image.PERSPECTIVE, coeffs, Image.BICUBIC, fillcolor=(118, 96, 74))
     canvas.paste(sheet, (80, 80))
     canvas = canvas.rotate(rnd.uniform(-2.5, 2.5), resample=Image.BICUBIC, fillcolor=(118, 96, 74))
-    # Lichtverlauf von oben nach unten
+    # light gradient from top to bottom
     light = Image.linear_gradient("L").resize(canvas.size)
     warm = Image.new("RGB", canvas.size, (255, 236, 205))
     canvas = Image.composite(canvas, Image.blend(canvas, warm, 0.18), light)
@@ -196,6 +196,6 @@ def medication_plan(person, born, rows, issuer, date):
 def to_image_pdf(images, path):
     """Bild-PDF wie aus einem Scanner: keine Textebene, nur Seitenbilder."""
     first, rest = images[0], images[1:]
-    fixed = time.gmtime(1793491200)  # 01.11.2026, reproduzierbar
+    fixed = time.gmtime(1793491200)  # first of november 2026 for reproducible output
     first.save(path, "PDF", resolution=DPI, save_all=True, append_images=rest, title="Scan",
                creationDate=fixed, modDate=fixed)

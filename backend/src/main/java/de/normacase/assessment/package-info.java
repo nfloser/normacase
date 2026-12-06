@@ -1,6 +1,4 @@
-/**
- * Deterministische Regel-Engine ohne Framework- und Datenbankabhängigkeit.
- */
+/** deterministic rule engine without framework or database dependencies */
 @ApplicationModule(displayName = "Bewertung")
 package de.normacase.assessment;
 

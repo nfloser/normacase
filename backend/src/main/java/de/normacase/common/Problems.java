@@ -4,7 +4,7 @@ import java.net.URI;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 
-/** RFC 9457 Problem Details mit stabilen Typen. Meldungen enthalten nie Fallinhalte. */
+/** RFC 9457 problem details with stable types, messages never contain case content */
 public final class Problems {
 
     public static final String BASE = "https://normacase.local/problems/";

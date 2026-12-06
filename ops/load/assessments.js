@@ -1,5 +1,5 @@
-// Lasttest der Headless-Bewertung (k6). Prüft das Qualitätsziel p95 < 200 ms ohne Netzlatenz.
-// Start: k6 run -e TOKEN=$(...) -e BASE_URL=http://localhost:4200 ops/load/assessments.js
+// k6 load test of the headless assessment, checks the quality goal p95 below 200 ms without network latency
+// start with k6 run -e TOKEN=$(...) -e BASE_URL=http://localhost:4200 ops/load/assessments.js
 import http from 'k6/http';
 import { check } from 'k6';
 

@@ -131,7 +131,7 @@
             <goals><goal>report</goal></goals>
           </execution>
           <execution>
-            <!-- Mindestabdeckung nur dort, wo Fehler fachlich teuer sind: Regelwerk und Bewertung. -->
+            <!-- minimum coverage only where errors are costly, ruleset and assessment -->
             <id>check</id>
             <phase>verify</phase>
             <goals><goal>check</goal></goals>

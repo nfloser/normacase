@@ -27,8 +27,8 @@ import org.springframework.web.bind.annotation.RestController;
 import tools.jackson.databind.node.ObjectNode;
 
 /**
- * Kodiervergleich Krankenhaus gegen Medizinischen Dienst. Beträge und Relativgewichte gehen als Text mit Punkt
- * hinaus, damit nichts gerundet wird; die Oberfläche formatiert sie.
+ * coding comparison hospital against MD
+ * amounts and relative weights go out as text with a dot so nothing is rounded, the UI formats them
  */
 @RestController
 class CodingController {

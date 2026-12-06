@@ -4,8 +4,8 @@ import { SESSION_ONLY_FILTERS, type ColumnId } from './case-view';
 import { Clause, FIELD_KIND, Join, OPERATORS, QUERY_FIELDS, QueryField, QueryOp, MAX_CLAUSES, MAX_VALUE, activeCount, complete, newClause } from './query';
 
 /**
- * Abfrage-Editor über der Fallliste: Zeilen aus Und/Oder, Klammer, Feld, Operator und Wert. Jede Änderung wirkt
- * sofort auf die Liste; gespeichert wird erst mit „Als Abfrage speichern“.
+ * query editor above the case list with rows of and or, group, field, operator and value
+ * every change applies to the list at once, it is only stored with save as query
  */
 @Component({
   selector: 'nc-query-editor',
@@ -13,9 +13,9 @@ import { Clause, FIELD_KIND, Join, OPERATORS, QUERY_FIELDS, QueryField, QueryOp,
 })
 export class QueryEditor {
   readonly clauses = input.required<readonly Clause[]>();
-  /** Bezeichnung je Feld (Spaltennamen der Liste, Arbeitsliste). */
+  /** label per field, column names of the list and queue */
   readonly labels = input.required<Readonly<Record<QueryField, string>>>();
-  /** Auswahlwerte je Feld aus den geladenen Vorgängen, für „ist“ und „ist nicht“. */
+  /** picklist values per field from the loaded processes, for is and is not */
   readonly options = input<Partial<Record<QueryField, readonly string[]>>>({});
   readonly changed = output<Clause[]>();
   readonly closed = output<void>();
@@ -39,7 +39,7 @@ export class QueryEditor {
     return complete(c);
   }
 
-  /** Auswahlliste statt Freitext, wenn für „ist“/„ist nicht“ bekannte Werte vorliegen. */
+  /** picklist instead of free text when known values exist for is and is not */
   protected choices(c: Clause): readonly string[] | null {
     if (FIELD_KIND[c.field] !== 'text' || c.op === 'contains') return null;
     const list = this.options()[c.field];
@@ -54,7 +54,7 @@ export class QueryEditor {
 
   protected remove(i: number): void {
     const next = this.clauses().filter((_, j) => j !== i);
-    // Die neue erste Zeile kann nicht mit einer vorigen geklammert sein.
+    // the new first row cannot be grouped with a previous one
     this.changed.emit(next.map((c, j) => (j === 0 && c.grouped ? { ...c, grouped: false } : c)));
   }
 
@@ -68,7 +68,7 @@ export class QueryEditor {
 
   protected setOp(i: number, op: QueryOp): void {
     const c = this.clauses()[i];
-    // Beim Wechsel zwischen Datum und „in den nächsten N Tagen“ passt der alte Wert nicht mehr.
+    // switching between date and in the next N days makes the old value invalid
     const reset = (c.op === 'next') !== (op === 'next');
     this.update(i, { ...c, op, value: reset ? '' : c.value, value2: op === 'between' ? c.value2 : '' });
   }
@@ -90,7 +90,7 @@ export class QueryEditor {
     this.changed.emit(this.clauses().map((c, j) => (j === i ? clause : c)));
   }
 
-  /** Beginnt hier eine Klammer (die nächste Zeile gehört dazu, diese nicht zur vorigen)? */
+  /** does a group start here, the next row belongs to it and this one not to the previous */
   protected opens(i: number): boolean {
     const list = this.clauses();
     return !list[i].grouped && !!list[i + 1]?.grouped;

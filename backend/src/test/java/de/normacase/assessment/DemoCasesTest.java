@@ -15,7 +15,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 import tools.jackson.databind.JsonNode;
 
-/** Die fiktiven Vorführfälle (demo/cases) liefern genau das dokumentierte Ergebnis, auch nach der Rückfrage. */
+/** the fictional demo cases in demo/cases give exactly the documented outcome, also after a follow up question */
 class DemoCasesTest {
 
     static final Path CASES = Path.of("../demo/cases");
@@ -62,7 +62,7 @@ class DemoCasesTest {
                     .isLessThanOrEqualTo(meta.has("expectedOutcomeAfterClarification") ? "2026-11-13" : AssessmentJson
                             .readCase(Files.readString(folder.resolve("input.json"))).assessmentDate().toString());
             for (JsonNode ref : doc.get("references")) {
-                // Fundstellen zeigen nur auf Angaben, die der Vorgang tatsächlich enthält.
+                // references only point to data the process really contains
                 assertThat(facts.has(ref.get("field").stringValue())).as(ref.toString()).isTrue();
             }
         }

@@ -2,7 +2,7 @@ package de.normacase.workflow;
 
 import de.normacase.documents.StatementCheck;
 
-/** Abschließen abgelehnt: die Stellungnahme hat noch blockierende Punkte. Trägt nur Codes, keinen Fallinhalt. */
+/** completion rejected because the statement still has blocking issues, carries codes only and no case content */
 public class StatementIncompleteException extends RuntimeException {
 
     private final transient StatementCheck.Result check;

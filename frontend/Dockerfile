@@ -1,4 +1,4 @@
-# Build-Stufe läuft auf der Plattform des Builders: das Ergebnis sind statische Dateien.
+# build stage runs on the builder platform since the result is static files
 FROM --platform=$BUILDPLATFORM node:26-alpine AS build
 WORKDIR /src
 COPY package.json package-lock.json ./
@@ -7,7 +7,7 @@ COPY . .
 RUN npx ng build
 
 FROM nginxinc/nginx-unprivileged:1.31-alpine
-# Sicherheitskorrekturen des Basis-Images einspielen (Trivy bricht sonst bei kritischen Funden ab).
+# apply security fixes of the base image, trivy fails on critical findings otherwise
 USER root
 RUN apk upgrade --no-cache
 USER 101

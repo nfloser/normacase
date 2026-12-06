@@ -1,4 +1,4 @@
-# Standard: nichts erlaubt. Danach nur die nötigen Wege freigeben.
+# default allows nothing, then only open the needed paths
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
@@ -54,6 +54,6 @@ spec:
               kubernetes.io/metadata.name: monitoring
       ports: [{ port: 8080 }]
   egress:
-    # PostgreSQL und Identitätsanbieter des Hauses; Adressen je Umgebung im Overlay anpassen.
+    # PostgreSQL and the in house identity provider, adjust addresses per environment in the overlay
     - ports: [{ port: 5432 }, { port: 443 }]
     - ports: [{ port: 53, protocol: UDP }, { port: 53, protocol: TCP }]

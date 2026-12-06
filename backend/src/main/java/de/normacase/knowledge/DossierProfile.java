@@ -13,9 +13,9 @@ import java.util.Set;
 import java.util.regex.Pattern;
 
 /**
- * Aktenprofil ({@code dossier-profile.json}): Dokumentklassen, welche Klassen je Prüfgegenstand zuerst gesichtet
- * werden, welche Ergebnisse der Gutachter je Frage wählen kann und welche Auftragsarten es gibt. Kein Regelwerk; es
- * ordnet die Akte und beschreibt die Form der Stellungnahme, bewertet aber nichts.
+ * dossier profile, {@code dossier-profile.json}, with document classes, which classes come first per topic,
+ * which results the assessor can pick per question and which order types exist
+ * not a ruleset, it orders the dossier and shapes the statement but assesses nothing
  */
 public record DossierProfile(String profileId, String releaseId, String label, String validationLevel,
         String reviewState, List<Source> sources, List<DocumentClass> documentClasses, List<Topic> topics,
@@ -52,7 +52,7 @@ public record DossierProfile(String profileId, String releaseId, String label, S
     public record DocumentClass(String code, String label, String sourceId) {
     }
 
-    /** {@code coding}: Der Prüfgegenstand betrifft die Kodierung; Antworten werden mit dem Kodiervergleich abgeglichen. */
+    /** {@code coding} means the topic concerns the coding, answers are matched against the coding comparison */
     public record Topic(String id, String label, String sourceId, List<String> documentClasses, boolean coding) {
         public Topic {
             documentClasses = List.copyOf(documentClasses);
@@ -64,9 +64,10 @@ public record DossierProfile(String profileId, String releaseId, String label, S
     }
 
     /**
-     * Ergebnis, das der Gutachter je Frage wählt. {@code requiresEvidence}: ohne Beleg aus der Akte nicht abschließbar.
-     * {@code onlyWhenDocumentsMissing}: nur wählbar, wenn für den Prüfgegenstand der Frage Unterlagen fehlen.
-     * {@code agreesWithHospital}: Das Ergebnis stimmt den Angaben des Krankenhauses zu.
+     * result the assessor picks per question
+     * {@code requiresEvidence} cannot be completed without evidence from the dossier
+     * {@code onlyWhenDocumentsMissing} only selectable when documents for the topic of the question are missing
+     * {@code agreesWithHospital} the result agrees with the hospital
      */
     public record Finding(String id, String label, String sourceId, boolean requiresEvidence,
             boolean onlyWhenDocumentsMissing, boolean agreesWithHospital) {
@@ -77,8 +78,8 @@ public record DossierProfile(String profileId, String releaseId, String label, S
     }
 
     /**
-     * Auftragsart. {@code followUp}: Der Auftrag folgt auf einen Vorauftrag; das Fachsystem nennt ihn und welche
-     * Unterlagen schon dort vorlagen.
+     * order type, {@code followUp} means the order follows a previous one, the host system names it and which documents
+     * were already there
      */
     public record OrderType(String id, String label, String sourceId, boolean followUp) {
     }
@@ -101,7 +102,7 @@ public record DossierProfile(String profileId, String releaseId, String label, S
         return labels;
     }
 
-    /** Liest ein Profil strikt und prüft die inneren Verweise. */
+    /** reads a profile strictly and checks its internal references */
     public static DossierProfile read(String json) {
         Obj root = StrictJson.parseObject(json).allow(Set.of("formatVersion", "profileId", "releaseId", "label",
                 "validationLevel", "reviewState", "sources", "documentClasses", "topics", "findings", "orderTypes"));

@@ -19,8 +19,8 @@ import org.springframework.web.bind.annotation.RestController;
 import tools.jackson.databind.node.ObjectNode;
 
 /**
- * Headless-Bewertung für Fachsysteme und Prüfwerkstatt. Der Fall wird bewertet und nicht gespeichert;
- * es bleibt nur der Entscheidungsnachweis.
+ * headless assessment for host systems and the workbench
+ * the case is assessed and not stored, only the decision evidence remains
  */
 @RestController
 class AssessmentController {

@@ -16,9 +16,8 @@ import java.util.TreeSet;
 import java.util.regex.Pattern;
 
 /**
- * Tabelle eines Groupers. Nur {@code SYNTHETIC} ist erlaubt: eine Tabelle im Repository darf keine echten
- * Katalogwerte vortäuschen. Ein Eintrag gilt nur für genau seine Kodierung (Hauptdiagnose, Menge der Nebendiagnosen,
- * Menge der Prozeduren).
+ * grouper table, only {@code SYNTHETIC} is allowed so no table in the repo can fake real catalogue values
+ * an entry only matches its exact coding, main diagnosis, set of secondary diagnoses and set of procedures
  */
 record GrouperTable(String grouperId, String releaseId, String label, String validationLevel, String currency,
         BigDecimal baseRate, List<Entry> entries, Map<String, Entry> byKey) {

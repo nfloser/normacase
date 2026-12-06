@@ -1,6 +1,6 @@
 package de.normacase.assessment;
 
-/** Vom Aufrufer gemeldete Beleglage; NormaCase interpretiert keine Dokumente. */
+/** evidence status reported by the caller, normacase does not interpret documents */
 public enum EvidenceStatus {
     MISSING,
     PRESENT,

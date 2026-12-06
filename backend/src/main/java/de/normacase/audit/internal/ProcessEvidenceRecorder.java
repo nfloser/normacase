@@ -7,7 +7,7 @@ import org.springframework.context.event.EventListener;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
 
-/** Dauerhafter Nachweis jeder Bearbeitungshandlung (wer, was, wann) ohne Fallinhalt. */
+/** permanent evidence of every action, who, what, when, without case content */
 @Component
 class ProcessEvidenceRecorder {
 

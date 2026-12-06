@@ -5,7 +5,7 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.scheduling.annotation.EnableScheduling;
 import org.springframework.scheduling.annotation.Scheduled;
 
-/** Fristablauf: befristete Vorgänge werden regelmäßig vollständig gelöscht. */
+/** retention, processes with a deadline are fully deleted on a schedule */
 @Configuration(proxyBeanMethods = false)
 @EnableScheduling
 class WorkflowConfiguration {

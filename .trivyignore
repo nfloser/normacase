@@ -1,2 +1,2 @@
-# Bewusst akzeptierte Funde. Jede Zeile braucht eine Begründung und ein Prüfdatum.
-# Format: <ID>  # Begründung · erneut prüfen bis JJJJ-MM-TT
+# findings accepted on purpose, every line needs a reason and a review date
+# format is <ID>  # reason, review again by YYYY-MM-DD

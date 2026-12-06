@@ -17,40 +17,37 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * Aktensichtung: ordnet die Dokumente eines Vorgangs nach dem Auftrag, ohne ihren Inhalt auszuwerten. Grundlage sind
- * nur Dokumentklasse, Ausstellungsdatum, Eingangszeitpunkt und Prüfsumme. Gleiche Eingaben ergeben immer dieselbe
- * Reihenfolge; die Uhrzeit des Aufrufs spielt keine Rolle.
- *
- * <p>Fast gleiche Dokumente (andere Fassung, erneuter Scan) erkennt die Sichtung noch nicht. Ein Bild-Hash der Seite
- * trennt Textseiten gleichen Layouts nicht zuverlässig; dafür braucht es den Text der Seite (siehe docs/02).
+ * dossier view, orders the documents of a process by the order without reading their content
+ * uses document class, issue date, receipt time and checksum, plus text trigrams for near duplicates
+ * the same input always gives the same order, the time of the call does not matter
  */
 public final class DossierTriage {
 
     public enum Level {
-        /** Klasse gehört zu einem Prüfgegenstand des Auftrags und liegt nicht außerhalb des Zeitraums. */
+        /** class belongs to a topic of the order and lies inside the period */
         QUESTION,
-        /** Zum Vorgang: im Zeitraum oder mit Klasse, aber ohne Bezug zu einer Frage. */
+        /** belongs to the process, inside the period or with a class, but not related to a question */
         CASE,
-        /** Ausstellungsdatum vor oder nach dem Bezugszeitraum. */
+        /** issue date before or after the period */
         OUTSIDE_PERIOD,
-        /** Weder Klasse noch Datum bekannt. */
+        /** neither class nor date known */
         UNASSIGNED,
-        /** Inhalt identisch mit einem anderen Dokument (gleiche Prüfsumme). */
+        /** content identical to another document, same checksum */
         DUPLICATE
     }
 
     public enum ReasonKind {
         QUESTION, DOCUMENT_CLASS, IN_PERIOD, BEFORE_PERIOD, AFTER_PERIOD, NO_DATE, NO_CLASS, SAME_CONTENT,
-        /** Text fast gleich wie ein früheres Dokument derselben Klasse; die Einordnung bleibt unverändert. */
+        /** text nearly the same as an earlier document of the same class, the level stays */
         SIMILAR_CONTENT,
-        /** Lag laut Fachsystem schon im Vorauftrag vor; Wert ist dessen Kennung. Die Einordnung bleibt unverändert. */
+        /** already part of the previous order according to the host system, value is its ID, the level stays */
         PREVIOUS_ORDER
     }
 
     public record Reason(ReasonKind kind, String value) {
     }
 
-    /** {@code similarTo}: früheres Dokument mit fast gleichem Text; nur ein Hinweis, die Stufe bleibt. */
+    /** {@code similarTo} is an earlier document with nearly the same text, only a hint, the level stays */
     public record Entry(String documentId, Level level, List<Reason> reasons, String duplicateOf, String similarTo) {
         public Entry {
             reasons = List.copyOf(reasons);
@@ -95,9 +92,9 @@ public final class DossierTriage {
     }
 
     /**
-     * @param order   Auftrag; ohne Auftrag gibt es keine Fragen und keinen Zeitraum
-     * @param profile Aktenprofil des Auftrags; ohne Profil zählt keine Klasse als fragebezogen
-     * @param zone    Zeitzone, in der ein Eingang als Kalendertag gilt (für Fristen)
+     * @param order   order, without one there are no questions and no period
+     * @param profile dossier profile of the order, without one no class counts as question related
+     * @param zone    time zone in which a receipt counts as a calendar day, for deadlines
      */
     public static Result triage(List<DocumentInfo> documents, DossierOrder order,
             DossierProfile profile, ZoneId zone) {
@@ -105,8 +102,8 @@ public final class DossierTriage {
     }
 
     /**
-     * Wie oben, dazu fast gleiche Dokumente aus den Wort-Dreiergruppen ({@link DocumentStore#textShingles}); ohne sie
-     * bleibt {@code similarTo} leer.
+     * like above plus near duplicates from word trigrams, see {@link DocumentStore#textShingles}, without them
+     * {@code similarTo} stays empty
      */
     public static Result triage(List<DocumentInfo> documents, DossierOrder order,
             DossierProfile profile, ZoneId zone, Map<String, int[]> shingles) {
@@ -179,8 +176,8 @@ public final class DossierTriage {
         }
         entries.forEach(e -> counts.merge(e.level(), 1, Integer::sum));
 
-        // Eine angeforderte Unterlage gilt nur als eingegangen, wenn sie nicht außerhalb des Zeitraums liegt; ein
-        // Entlassungsbericht eines früheren Aufenthalts erfüllt die Anforderung nicht.
+        // a requested document only counts as received when it lies inside the period
+        // a discharge letter from an earlier stay does not fulfil the request
         Set<String> outsidePeriod = new java.util.HashSet<>();
         entries.stream().filter(e -> e.level() == Level.OUTSIDE_PERIOD).forEach(e -> outsidePeriod.add(e.documentId()));
         Map<String, DocumentInfo> firstByClass = new LinkedHashMap<>();
@@ -215,7 +212,7 @@ public final class DossierTriage {
         return new Result(entries, counts, requests, questionStatus);
     }
 
-    /** Fast gleiche Dokumente nach {@link TextFingerprint}; exakte Dubletten sind schon zugeordnet und zählen nicht mit. */
+    /** near duplicates by {@link TextFingerprint}, exact duplicates are already assigned and do not count */
     private static Map<String, String> similar(List<DocumentInfo> chronological, Map<String, String> duplicateOf,
             Map<String, int[]> shingles) {
         if (shingles.isEmpty()) {

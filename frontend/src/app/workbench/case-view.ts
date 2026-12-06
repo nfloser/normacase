@@ -2,27 +2,27 @@ import { Injectable } from '@angular/core';
 import { ProcessSummary } from './api';
 import { Clause, storableClauses } from './query';
 
-/** Spalten der Fallliste. Die Fachwerte kommen aus der API; hier wird nur angezeigt, sortiert und gefiltert. */
+/** case list columns, domain values come from the API and are only shown, sorted and filtered here */
 export const COLUMN_IDS = ['subject', 'number', 'status', 'request', 'orderType', 'next', 'result', 'received', 'expires', 'missing', 'documents', 'confirmedBy', 'release', 'system', 'folder'] as const;
 export type ColumnId = (typeof COLUMN_IDS)[number];
 
-/** Breite je Spalte in Pixeln; der Vorgang bekommt den Rest, mindestens aber diese Breite. */
+/** width per column in pixels, the process column gets the rest but at least this width */
 export const COLUMN_WIDTHS: Readonly<Record<ColumnId, number>> = {
   subject: 200, number: 130, status: 190, request: 180, orderType: 150, next: 180, result: 230, received: 140, expires: 140,
   missing: 120, documents: 90, confirmedBy: 140, release: 210, system: 140, folder: 160,
 };
 
-/** Kennung der Plattform-Testfälle (Massenfälle); wie „Plattformfälle einbeziehen“ im bisherigen Fallexplorer. */
+/** ID of the platform test cases, bulk cases, like include platform cases in the former case explorer */
 export const PLATFORM_SYSTEM = 'plattform-demo';
 
 export const DEFAULT_COLUMNS: readonly ColumnId[] = ['subject', 'number', 'status', 'request', 'next', 'result', 'documents'];
 
-/** Spalten, deren Filter eine Auswahlliste statt Freitext anbietet. */
+/** columns whose filter offers a picklist instead of free text */
 export const SELECT_COLUMNS: ReadonlySet<ColumnId> = new Set<ColumnId>(['status', 'request', 'orderType', 'result', 'release', 'system', 'folder']);
 
 /**
- * Filter auf diesen Spalten können Personennamen enthalten. Sie gelten nur in der laufenden Sitzung
- * und werden weder im Browser gespeichert noch in Abfragen übernommen.
+ * filters on these columns may hold person names
+ * they only apply in the running session and are neither stored in the browser nor taken into queries
  */
 export const SESSION_ONLY_FILTERS: ReadonlySet<ColumnId> = new Set<ColumnId>(['subject']);
 
@@ -34,7 +34,7 @@ export interface SavedQuery {
   readonly queue: string;
   readonly columns: readonly ColumnId[];
   readonly filters: Filters;
-  /** Bedingungen des Abfrage-Editors; ohne Namensfelder. */
+  /** query editor conditions without name fields */
   readonly clauses: readonly Clause[];
   readonly sort: SortState;
 }
@@ -49,17 +49,17 @@ export interface ViewSettings {
   readonly columns: readonly ColumnId[];
   readonly rowColors: boolean;
   readonly showFilters: boolean;
-  /** Vorschau der Fallakte neben der Liste; ausgeblendet hat die Liste den ganzen Platz (F4). */
+  /** case file preview next to the list, hidden gives the list the whole space, F4 */
   readonly showDetails: boolean;
-  /** Lage der Vorschau wie im bisherigen Fallexplorer: unten (Standard) oder rechts. */
+  /** preview position as in the former case explorer, bottom by default or right */
   readonly previewPosition: PreviewPosition;
-  /** Anteil der Vorschau am Arbeitsbereich in Prozent. */
+  /** share of the preview in the work area in percent */
   readonly previewSize: number;
-  /** Zeilendichte der Liste wie im bisherigen Fallexplorer. */
+  /** row density of the list as in the former case explorer */
   readonly density: Density;
-  /** Explorer (Körbe und Ablage) links ein- oder ausgeblendet. */
+  /** explorer with queues and my files shown or hidden on the left */
   readonly showNav: boolean;
-  /** Plattformfälle (Massen- und Technikfälle der Demo) einbeziehen. */
+  /** include platform cases, bulk and technical cases of the demo */
   readonly includePlatform: boolean;
   readonly sort: SortState;
   readonly queries: readonly SavedQuery[];
@@ -80,8 +80,8 @@ export const DEFAULT_VIEW: ViewSettings = {
 };
 
 /**
- * Farbton einer Zeile nach Bearbeitungsstand, wie im bisherigen Fallexplorer:
- * grün bereit, gelb Angaben fehlen, orange Gegenprüfung, rot technische Klärung, lila Unterlagensichtung, grau erledigt.
+ * row tint by processing state as in the former case explorer
+ * green ready, yellow data missing, orange cross check, red technical clarification, purple document review, grey done
  */
 export function rowTone(p: Pick<ProcessSummary, 'state' | 'outcome'>): 'ready' | 'missing' | 'conflict' | 'technical' | 'documents' | 'done' {
   switch (p.state) {
@@ -95,8 +95,8 @@ export function rowTone(p: Pick<ProcessSummary, 'state' | 'outcome'>): 'ready' |
 }
 
 /**
- * Ansicht im Browser für ältere Server ohne Kontospeicher und als Quelle für die einmalige Übernahme ins Konto.
- * Speicher kann fehlen oder gesperrt sein; dann gilt der Standard.
+ * view in the browser for older servers without account storage and as source for the one time move into the account
+ * storage may be missing or blocked, then the default applies
  */
 @Injectable({ providedIn: 'root' })
 export class ViewStore {
@@ -113,7 +113,7 @@ export class ViewStore {
     try {
       globalThis.localStorage?.setItem(this.key(username), JSON.stringify(view));
     } catch {
-      // Ohne Speicher bleibt die Ansicht nur für diese Sitzung erhalten.
+      // without storage the view only lasts for this session
     }
   }
 
@@ -129,7 +129,7 @@ export class ViewStore {
     try {
       globalThis.localStorage?.removeItem(this.key(username));
     } catch {
-      // nichts zu tun
+      // nothing to do
     }
   }
 
@@ -155,7 +155,7 @@ function sort(v: unknown): SortState {
   return s && isColumn(s.key) ? { key: s.key, asc: s.asc !== false } : DEFAULT_VIEW.sort;
 }
 
-/** Nur bekannte, unkritische Filter übernehmen; Texte begrenzt. */
+/** take over only known harmless filters, texts are limited */
 export function storableFilters(v: unknown): Filters {
   const out: Filters = {};
   if (!v || typeof v !== 'object') return out;
@@ -183,7 +183,7 @@ export function sanitize(v: unknown): ViewSettings {
   };
 }
 
-/** Eine gespeicherte Abfrage aus Browser oder Server; unbekannte Felder und Namensfilter fallen weg. */
+/** a saved query from browser or server, unknown fields and name filters are dropped */
 export function savedQuery(v: unknown, name?: string): SavedQuery | null {
   if (!v || typeof v !== 'object') return null;
   const q = v as Record<string, unknown>;
@@ -199,7 +199,7 @@ export function savedQuery(v: unknown, name?: string): SavedQuery | null {
   };
 }
 
-/** Darstellung ohne Abfragen, wie sie das Konto speichert ({@code PUT /api/v1/preferences/view}). */
+/** display without queries as the account stores it, {@code PUT /api/v1/preferences/view} */
 export function displaySettings(v: ViewSettings): Omit<ViewSettings, 'queries'> {
   return {
     columns: v.columns, rowColors: v.rowColors, showFilters: v.showFilters, showDetails: v.showDetails,

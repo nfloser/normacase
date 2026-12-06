@@ -1,8 +1,8 @@
 import { ExactNumber, germanDecimal, isObject, isText, parseExact, textOr } from './json';
 
 /**
- * Presentation model of a recorded assessment document (format v1/v2).
- * It only reshapes what the deterministic core already decided; nothing is evaluated here.
+ * presentation model of a recorded assessment document, format v1 and v2
+ * it only reshapes what the deterministic core decided, nothing is evaluated here
  */
 export interface ValueView { kind: 'UNKNOWN' | 'TRUTH' | 'NUMBER' | 'CHOICE' | 'OTHER'; code: string; number?: ExactNumber }
 export interface SourceView {
@@ -37,7 +37,7 @@ export interface AssessmentView {
 
 const MAX_DEPTH = 64;
 
-/** `null` when absent, `undefined` when present but unreadable. */
+/** null when absent, undefined when present but unreadable */
 export function readAssessment(json: string | null | undefined): AssessmentView | null | undefined {
   if (json === null || json === undefined || json === '') return null;
   let root: unknown;
@@ -45,7 +45,7 @@ export function readAssessment(json: string | null | undefined): AssessmentView 
   return readAssessmentDocument(root);
 }
 
-/** Wie {@link readAssessment}, aber für ein bereits exakt geparstes Bewertungsdokument. */
+/** like {@link readAssessment} but for an assessment document already parsed exactly */
 export function readAssessmentDocument(root: unknown): AssessmentView | null | undefined {
   if (root === null || root === undefined) return null;
   if (!isObject(root) || !isObject(root['assessment'])) return undefined;
@@ -145,7 +145,7 @@ function versionText(value: unknown): string {
   return isText(value) ? value : '';
 }
 
-/** German display for a traced value; numbers keep every digit. */
+/** german display of a traced value, numbers keep every digit */
 export function displayValue(value: ValueView | null, labels: { yes: string; no: string; na: string; unknown: string; unrecorded: string }): string {
   if (!value) return labels.unrecorded;
   if (value.kind === 'UNKNOWN') return labels.unknown;

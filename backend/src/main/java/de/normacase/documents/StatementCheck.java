@@ -18,19 +18,20 @@ import java.util.Optional;
 import java.util.Set;
 
 /**
- * Vollständigkeit der Stellungnahme. Prüft nur Form und Stimmigkeit mit der Akte: ob jede Frage ein Ergebnis, eine
- * Stellungnahme und, wo das Profil es verlangt, einen Beleg hat, und ob das gewählte Ergebnis zum Stand der
- * Unterlagen passt. Was fachlich zutrifft, entscheidet der Gutachter; die Prüfung wertet keinen Text aus.
+ * completeness of the statement, checks form and consistency with the dossier only
+ * every question needs a result, a statement and evidence where the profile asks for it, and the result must fit the
+ * documents
+ * what is clinically right is up to the assessor, no text is evaluated
  *
- * <p>Gleiche Eingaben ergeben dieselben Punkte in derselben Reihenfolge: erst die Fragen in Auftragsreihenfolge, je
- * Frage Ergebnis, Stellungnahme, Belege; danach Punkte zum ganzen Vorgang.
+ * <p>the same input gives the same issues in the same order
+ * questions in order of the order, per question result, statement, evidence, then issues for the whole process
  */
 public final class StatementCheck {
 
     public enum Severity {
-        /** Verhindert das Abschließen. */
+        /** blocks completion */
         BLOCKING,
-        /** Wird angezeigt, verhindert aber nichts. */
+        /** shown but blocks nothing */
         HINT
     }
 
@@ -68,14 +69,14 @@ public final class StatementCheck {
         }
     }
 
-    /** Eingabefeld, zu dem ein Punkt springt; {@code null} bei Punkten zum ganzen Vorgang. */
+    /** input field an issue jumps to, {@code null} for issues of the whole process */
     public enum Field {
         FINDING, STATEMENT, EVIDENCE
     }
 
     /**
-     * @param questionId Frage oder {@code null} für den ganzen Vorgang
-     * @param values     technische Werte zum Punkt (Dokumentklassen, Dokument-IDs), keine Freitexte
+     * @param questionId question or {@code null} for the whole process
+     * @param values     technical values like document classes or document IDs, no free text
      */
     public record Issue(String questionId, Code code, List<String> values) {
         public Issue {
@@ -101,9 +102,9 @@ public final class StatementCheck {
     }
 
     /**
-     * Stand des Kodiervergleichs, soweit die Prüfung ihn braucht. {@code assessorGroupable} ist nur {@code false}, wenn
-     * ein Grouper angebunden ist und die Kodierung des MD nicht kennt. {@code outsideScope}: geänderte Bereiche der
-     * Kodierung, nach denen keine Frage fragt ({@link CodingScope#outside}).
+     * state of the coding comparison as far as the check needs it
+     * {@code assessorGroupable} is only {@code false} when a grouper is connected and does not know the MD coding
+     * {@code outsideScope} lists changed coding parts no question asks about, see {@link CodingScope#outside}
      */
     public record CodingState(int changes, boolean assessorGroupable, List<CodingChange.Target> outsideScope) {
         public CodingState {
@@ -119,10 +120,8 @@ public final class StatementCheck {
         return check(order, profile, triage, answers, null);
     }
 
-    /**
-     * @param triage Ergebnis der Aktensichtung für denselben Auftrag (fehlende Klassen je Frage, Zeitraum, Dubletten)
-     */
-    /** @param coding Stand des Kodiervergleichs oder {@code null}, wenn der Auftrag keine Kodierung enthält */
+    /** @param triage dossier view for the same order with missing classes per question, period and duplicates */
+    /** @param coding state of the coding comparison or {@code null} when the order has no coding */
     public static Result check(DossierOrder order, DossierProfile profile, DossierTriage.Result triage, List<Answer> answers,
             CodingState coding) {
         List<Issue> issues = new ArrayList<>();
