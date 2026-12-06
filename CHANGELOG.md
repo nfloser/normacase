@@ -2,6 +2,8 @@
 
 ## Unveröffentlicht
 
+- `compose.release.yaml`: Demo mit den veröffentlichten Images starten, ohne lokalen Build
+
 ## 1.2.0 – 2026-12-06
 
 DRG-Prüfung näher am Ablauf des Gutachters und Abfragen wie in Azure DevOps. Version 1.1.0 (Krankenhausabrechnungsprüfung mit Aktensichtung, Stellungnahme und Kodiervergleich) wurde nicht separat veröffentlicht und ist hier enthalten.
