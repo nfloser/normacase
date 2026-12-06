@@ -10,7 +10,7 @@ NormaCase prüft Anträge nach festen, versionierten Regeln und zeigt zu jedem E
 
 *In English:* NormaCase is a rule-based decision support platform for medical assessments. Every result shows its full decision trail; missing information leads to a targeted follow-up request, conflicting evidence goes to a human, and approval follows the four-eyes principle. Built with Java/Spring Boot, Angular and PostgreSQL.
 
-**Angular · TypeScript · RxJS · Java 25 · Spring Boot 4.1 · PostgreSQL 17 · Docker · Kubernetes**
+**Angular · TypeScript · RxJS · Java 25 · Spring Boot 4.2 · PostgreSQL 17 · Docker · Kubernetes**
 
 [Lokal starten](#lokal-starten) · [So arbeitet NormaCase](#so-arbeitet-normacase) · [API-Vertrag](backend/src/main/resources/static/api/v1/openapi.yaml) · [Dokumentation](#dokumentation)
 
@@ -22,6 +22,20 @@ NormaCase prüft Anträge nach festen, versionierten Regeln und zeigt zu jedem E
 |---|---|
 | 118 Paritätsfälle exakt wie die frühere .NET-Engine | 135 fiktive Demo-Vorgänge in allen Arbeitslisten |
 | Bewertung p95 rund 5 ms (k6 in der CI) | Barrierefreiheit mit axe geprüft |
+
+## Warum NormaCase
+
+Sozialmedizinische Gutachten entscheiden über Pflegegrade, Hilfsmittel, Krankenfahrten oder darüber, ob eine Krankenhausrechnung stimmt. Heute heißt das oft: eine Akte mit hunderten oder tausenden Seiten, Vorgaben, die sich zum Stichtag ändern, Unterlagen, die fehlen oder sich widersprechen, und ein Ergebnis, das auch Jahre später noch nachvollziehbar sein muss. Viel Zeit geht dabei nicht in die eigentliche Beurteilung, sondern ins Suchen, Ordnen und Nachfragen.
+
+NormaCase nimmt diese Arbeit ab, ohne dem Menschen die Entscheidung abzunehmen:
+
+- **Regeln getrennt vom Code.** Vorgaben liegen als versionierte Regelwerke vor und gelten zum richtigen Stichtag. Eine neue Fassung ist ein neues Regelwerk, kein Software-Update.
+- **Jedes Ergebnis begründet.** Die Bewertung ist deterministisch und zeigt den vollständigen Weg von der Angabe über die Regel bis zur Quelle, mit Verweis auf die Seite in der Akte.
+- **Ausnahmen statt Stapel.** Eindeutige Fälle sind zur Bestätigung vorbereitet, fehlende Angaben werden gezielt nachgefordert, Widersprüche gehen an einen Menschen. Freigegeben wird immer nach dem Vier-Augen-Prinzip.
+- **Akten, die sich ordnen.** Wo kein Regelwerk entscheidet, wie bei der Krankenhausabrechnungsprüfung, ordnet NormaCase die Akte nach den Fragen des Auftrags, findet Dubletten und durchsucht den Text. Die Stellungnahme prüft laufend, was noch fehlt.
+- **Daten nur so lange wie nötig.** NormaCase hängt per API zwischen den bestehenden Fachsystemen und löscht Fallinhalte, sobald das Ergebnis übernommen ist. Es bleibt nur ein Nachweis ohne Fallinhalt.
+
+NormaCase trifft keine Entscheidung mit KI und ersetzt keine Gutachterin. Es sorgt dafür, dass sie mit vollständigen, geordneten Unterlagen und einer nachvollziehbaren Begründung arbeitet.
 
 NormaCase ist ein Neuaufbau: Die erste Fassung (.NET/React) liegt eingefroren unter [`legacy/`](legacy/). Die neue Java-Regel-Engine muss in der CI für alle 118 Prüffälle exakt dieselben Ergebnisse liefern wie die alte.
 
