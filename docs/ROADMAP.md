@@ -47,12 +47,13 @@ System Design, Architektur, Datenschutz und Datenhaltung, Qualität und Betrieb,
 - Kodiervergleich Krankenhaus gegen MD mit Grouper-Schnittstelle und synthetischem Stub
 - Übersicht mit Fachbereichen
 
-## Nächste Version – DRG-Auftrag (in `main`: #478, #479)
+## Version 1.2.0 – DRG-Auftrag und Abfragen (erledigt: #478–#498)
 - Prüfumfang der Kodierung je Frage, vorab sichtbar, Nachfrage vor Änderungen außerhalb
 - Auftragsart und Folgeauftrag mit Unterlagen aus dem Vorauftrag
-- Offen: Sozialmedizinische Fallberatung (SFB) als eigenes Profil, sobald ihre Kapitel und Ergebnisse fachlich beschrieben sind; Korrespondenz mit Versandstatus
+- Auftragsart als Spalte der Fallliste
+- Anforderungsregister Sicherheit und Datenschutz
 
-## Phase 6 – Abfragen wie in Azure DevOps (in `main`: #481, #483, #484)
+## Phase 6 – Abfragen wie in Azure DevOps (erledigt in 1.2.0)
 - Spaltenbreiten per Ziehen anpassen (#400)
 - Abfrage-Editor mit Bedingungen und Und/Oder (#401)
 - Abfragen serverseitig speichern und im Team teilen (#402)
@@ -60,6 +61,9 @@ System Design, Architektur, Datenschutz und Datenhaltung, Qualität und Betrieb,
 
 ## Danach
 
+- Sozialmedizinische Fallberatung (SFB) als eigenes Aktenprofil, sobald Kapitel und Ergebnisarten fachlich beschrieben sind
+- Korrespondenz mit Versandstatus und Fehlerursache; Rückgabe von Änderungen außerhalb des Prüfumfangs an das Fachsystem (fachlich klären)
+- Fallbezogene Rechte je Team oder Zuständigkeit (Anforderungsregister TZ-03)
 - Verbindliche Schnittstellenbeschreibung eines Fachsystems einholen und den ersten echten Adapter hinter dem Eingangsvertrag bauen
 - Regelwerk-Redaktion in der Oberfläche (Entwurf, Review, Aktivierung mit Vier-Augen-Prinzip)
 - Asynchroner Eingang (Nachrichten) und Rückgabe per Push, wenn ein Fachsystem es verlangt

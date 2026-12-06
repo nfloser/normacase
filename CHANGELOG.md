@@ -2,50 +2,42 @@
 
 ## Unveröffentlicht
 
-**Wartung**
-- Dependabot schlägt keine Maven-Build-Images mehr vor; das Image folgt von Hand dem Java-LTS (ADR 0001)
+## 1.2.0 – 2026-12-06
 
-**Behoben**
-- Die Vorschau zeigt nach Filter, Suche oder Abfrage keinen herausgefilterten Vorgang mehr, sondern den ersten sichtbaren; bei leerer Liste bleibt sie leer
+DRG-Prüfung näher am Ablauf des Gutachters und Abfragen wie in Azure DevOps. Version 1.1.0 (Krankenhausabrechnungsprüfung mit Aktensichtung, Stellungnahme und Kodiervergleich) wurde nicht separat veröffentlicht und ist hier enthalten.
 
-**Auftragsart in der Fallliste**
-- Neue wählbare Spalte „Auftragsart“ (Erstauftrag, Folgeauftrag) mit Bezeichnung aus dem Aktenprofil, als Auswahl filterbar und im Abfrage-Editor nutzbar
-
-**Sicherheit und Datenschutz**
-- Anforderungsregister (`docs/sicherheit/anforderungsregister.md`): DSGVO, SGB I/V/X, SDM und BSI TR-03161 je Anforderung mit Zuständigkeit (NormaCase, Haus, Fachsystem), Umsetzung, Nachweis und Stand; keine Prüfbescheinigung
-- Die CI prüft, dass jeder genannte Test und jede Datei existiert
+**Prüfumfang der Kodierung**
+- Fragen zur Kodierung nennen optional die beauftragten Bereiche (`codingScope`: Hauptdiagnose, Nebendiagnosen, Prozeduren); ohne Angabe gilt die ganze Kodierung
+- Der Kodiervergleich zeigt je Bereich vorab „Frage 02“ oder „nicht beauftragt“ und fragt vor der ersten Änderung außerhalb nach, statt erst hinterher zu warnen; gesperrt wird nichts
+- Die laufende Vollständigkeitsprüfung nennt Änderungen außerhalb des Prüfumfangs; ein Tausch von Haupt- und Nebendiagnose zählt als Hauptdiagnose
 
 **Auftragsart und Folgeauftrag**
 - Auftragsarten im Aktenprofil (`orderTypes`), im DRG-Profil Erstauftrag und Folgeauftrag als Entwurf
-- Folgeauftrag nennt den Vorauftrag mit Kennung, Abschlusstag und den Dokumenten, die schon dort vorlagen; unstimmige Angaben werden beim Eingang abgelehnt
-- Aktensichtung zeigt Auftragsart und Vorauftrag, nennt Dokumente aus dem Vorauftrag als Grund und schränkt auf Wunsch auf das Neue ein
-- Vorführfall 300214 als Folgeauftrag
+- Ein Folgeauftrag nennt den Vorauftrag und die Unterlagen, die schon dort vorlagen; die Aktensichtung zeigt das am Dokument und blendet auf Wunsch alles aus, was schon begutachtet wurde
+- Neue Spalte „Auftragsart“ in der Fallliste, als Auswahl filterbar und im Abfrage-Editor nutzbar
+- Vorführfall 300214 ist ein Folgeauftrag, 300214 und 300417 haben einen Prüfumfang
 
-**Prüfumfang**
-- Fragen zur Kodierung nennen optional die beauftragten Bereiche (`codingScope`: Hauptdiagnose, Nebendiagnosen, Prozeduren); ohne Angabe gilt die ganze Kodierung
-- Kodiervergleich zeigt je Bereich vorab „Frage 02“ oder „nicht beauftragt“ und fragt vor der ersten Änderung außerhalb nach, statt sie zu sperren
-- Hinweis in der laufenden Vollständigkeit bei Änderungen außerhalb des Prüfumfangs; ein Tausch von Haupt- und Nebendiagnose zählt als Hauptdiagnose
-- Prüfumfang an den Fragen in Aktensichtung und Stellungnahme; Vorführfälle 300214 und 300417 mit Prüfumfang
+**Abfragen und Ansicht**
+- Abfrage-Editor über der Fallliste: Bedingungen aus Feld, Operator und Wert mit Und/Oder und Klammern; Fristen „in den nächsten N Tagen“
+- Gespeicherte Abfragen liegen im Konto und lassen sich lesend mit einer eigenen Rolle teilen; ändern und löschen kann nur, wer sie angelegt hat
+- Die Ansicht der Prüfwerkstatt (Spalten, Sortierung, Färbung, Vorschau, Dichte) liegt ebenfalls im Konto; im Browser bleibt nur das Farbschema
+- Filter und Bedingungen auf Namen werden nie gespeichert; der Server lehnt sie ab
 
-**Ansicht im Konto**
-- Spalten, Sortierung, Zeilenfärbung, Vorschau, Dichte und Explorer liegen im Konto (`/api/v1/preferences/view`) statt im Browser; die Browser-Ansicht wird einmal übernommen und dann entfernt
-- Im Browser bleibt nur das Farbschema
+**Sicherheit und Datenschutz**
+- Anforderungsregister (`docs/sicherheit/anforderungsregister.md`): DSGVO, SGB I/V/X, SDM und BSI TR-03161 je Anforderung mit Zuständigkeit, Umsetzung, Nachweis und Stand; die CI prüft, dass jeder genannte Nachweis existiert. Keine Prüfbescheinigung
 
-**Abfragen auf dem Server und im Team**
-- Gespeicherte Abfragen liegen im Konto statt im Browser (`/api/v1/queries`), bis 50 je Konto
-- Lesend teilen mit einer eigenen Rolle (Gutachter, Freigabe); ändern und löschen nur durch die anlegende Person; links „Geteilte Abfragen“ mit Besitzer
-- Filter und Bedingungen auf Namen lehnt der Server ab; Abfragen aus dem Browser werden beim ersten Laden übernommen
-
-**Abfrage-Editor**
-- Bedingungen wie in Azure DevOps: Feld (alle Spalten und Arbeitsliste), Operator je Feldart, Wert, verknüpft mit Und/Oder, aufeinanderfolgende Zeilen in Klammern gruppierbar
-- Text: enthält, ist, ist nicht (mit Auswahl der vorhandenen Werte); Zahl und Datum: =, <, >, zwischen; Fristen „in den nächsten N Tagen“ nach deutschem Kalendertag
-- Klammern zuerst, Und vor Oder; halb ausgefüllte Zeilen zählen nicht
-- Bedingungen werden mit der Abfrage gespeichert, Bedingungen auf Namen nur in der Sitzung; Auswertung im Browser auf den geladenen Vorgängen
+**Behoben**
+- Die Vorschau zeigt nach Filter, Suche oder Abfrage keinen herausgefilterten Vorgang mehr, sondern den ersten sichtbaren
 
 **Wartung**
-- Build-Image des Backends auf Maven 3.10 mit Java 25 (LTS); Dependabot schlägt keine Nicht-LTS-Images mehr vor
-- CodeQL-Aktionen gemeinsam auf 4.39.5, Dependabot aktualisiert sie künftig als Gruppe
-- `actions/checkout` in der CI auf v7
+- Angular 22.3.2, vitest 5.1.2, eslint 10.16.0, Playwright 1.65.2, Prettier 3.10.2
+- Build-Image Maven 3.10 auf Java 25 (LTS); Dependabot schlägt keine Build-Images mehr vor, sie folgen von Hand dem Java-LTS
+- CodeQL-Aktionen gemeinsam auf 4.39.5, `actions/checkout` 7.0.1, `softprops/action-gh-release` 3.0.5
+
+**Hinweise zum Update**
+- Datenbank: Flyway-Migrationen V13 bis V16 (Prüfumfang, Vorauftrag, gespeicherte Abfragen, Ansicht) laufen beim Start automatisch
+- API: neue Endpunkte `/api/v1/queries` und `/api/v1/preferences/view`; neue optionale Felder `order.orderType`, `order.previousOrder` und `questions[].codingScope` im Eingang, `orderType` in der Vorgangsliste. Bestehende Aufrufer müssen nichts ändern
+- Abfragen und Ansicht aus dem Browser werden beim ersten Anmelden ins Konto übernommen
 
 ## 1.1.0 – 2026-11-30
 
