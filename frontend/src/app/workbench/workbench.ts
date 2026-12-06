@@ -616,6 +616,7 @@ export class Workbench {
         ? (this.profiles().get(p.dossierProfile)?.label ?? p.dossierProfile)
         : p.knowledgeRelease
         ? (this.requestNames().get(p.knowledgeRelease) ?? p.knowledgeRelease) : de.queues['documents'];
+      case 'orderType': return p.orderType?.label ?? '';
       case 'next': return this.nextStep(p);
       case 'number': return p.externalReference.caseId;
       case 'status': return this.stateLabel(p.state);
