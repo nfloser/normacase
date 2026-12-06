@@ -1,0 +1,10 @@
+# start with the published release images instead of a local build
+# docker compose -f compose.yaml -f compose.release.yaml up --no-build
+# NORMACASE_VERSION picks another release, default is the current one
+services:
+  backend:
+    image: ghcr.io/nfloser/normacase-backend:${NORMACASE_VERSION:-1.2.0}
+    pull_policy: always
+  frontend:
+    image: ghcr.io/nfloser/normacase-frontend:${NORMACASE_VERSION:-1.2.0}
+    pull_policy: always

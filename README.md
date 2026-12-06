@@ -155,6 +155,13 @@ gh attestation verify oci://ghcr.io/nfloser/normacase-backend:1.2.0 --owner nflo
 kubectl apply -f normacase-1.2.0-kubernetes.yaml   # liegt am Release, Images mit festem Digest
 ```
 
+Die Demo lässt sich auch mit den fertigen Images statt eines lokalen Builds starten, im Repo auf dem Release-Tag:
+
+```bash
+git checkout v1.2.0
+docker compose -f compose.yaml -f compose.release.yaml up --no-build
+```
+
 ## So arbeitet NormaCase
 
 1. Ein Fachsystem liefert einen Vorgang über `POST /api/v1/intake` ein (oder bewertet nur, ohne Vorgang, über `POST /api/v1/assessments`).
