@@ -155,10 +155,9 @@ gh attestation verify oci://ghcr.io/nfloser/normacase-backend:1.2.0 --owner nflo
 kubectl apply -f normacase-1.2.0-kubernetes.yaml   # liegt am Release, Images mit festem Digest
 ```
 
-Die Demo lässt sich auch mit den fertigen Images statt eines lokalen Builds starten, im Repo auf dem Release-Tag:
+Die Demo lässt sich auch mit den fertigen Images statt eines lokalen Builds starten:
 
 ```bash
-git checkout v1.2.0
 docker compose -f compose.yaml -f compose.release.yaml up --no-build
 ```
 
