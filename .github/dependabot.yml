@@ -26,15 +26,10 @@ updates:
     directory: /backend
     schedule: { interval: monthly }
     ignore:
-      # Laufzeit bleibt auf Java-LTS (ADR 0001); Nicht-LTS-Images nicht vorschlagen.
+      # Laufzeit und Build bleiben auf Java-LTS (ADR 0001). Beim Build-Image wechselt Dependabot zwischen Tag-Formen
+      # (3.10-…-25 → 3-…-26) und umgeht damit jede Liste einzelner Tags (#475, #485). Das Maven-Image wird deshalb
+      # von Hand gepflegt, zusammen mit dem nächsten LTS-Wechsel; Maven-Abhängigkeiten im pom.xml prüft Dependabot weiter.
       - dependency-name: maven
-        versions:
-          - "3.9-eclipse-temurin-26"
-          - "3.9-eclipse-temurin-27"
-          - "3.10-eclipse-temurin-26"
-          - "3.10-eclipse-temurin-27"
-          - "3.10.0-eclipse-temurin-26"
-          - "3.10.0-eclipse-temurin-27"
       - dependency-name: eclipse-temurin
         versions: ["26-jre-alpine", "27-jre-alpine"]
   - package-ecosystem: docker

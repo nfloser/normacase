@@ -2,6 +2,9 @@
 
 ## Unveröffentlicht
 
+**Wartung**
+- Dependabot schlägt keine Maven-Build-Images mehr vor; das Image folgt von Hand dem Java-LTS (ADR 0001)
+
 **Behoben**
 - Die Vorschau zeigt nach Filter, Suche oder Abfrage keinen herausgefilterten Vorgang mehr, sondern den ersten sichtbaren; bei leerer Liste bleibt sie leer
 
