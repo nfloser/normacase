@@ -17,8 +17,9 @@
   <name>NormaCase Backend</name>
   <description>Deterministische Entscheidungsunterstützung für sozialmedizinische Begutachtung</description>
 
-  <properties>
+    <properties>
     <java.version>25</java.version>
+    <tomcat.version>11.0.29</tomcat.version>
     <spring-modulith.version>2.2.0</spring-modulith.version>
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
   </properties>
