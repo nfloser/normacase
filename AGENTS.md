@@ -78,7 +78,7 @@ Use:
 `Issue -> Branch -> Tests/TDD -> Implementation -> Documentation -> Pull Request -> CI -> Review -> Fixes -> Merge`.
 
 - Do not develop directly on `main`.
-- Commits and pull requests are authored by the repository owner. Do not add co-author or tool attribution lines.
+- Commits and pull requests are authored by the repository owner. AI tools are used during development.
 - Read this file plus relevant area-specific `AGENTS.md`, architecture docs, ADRs, security docs, issues, PRs and CI before changes.
 - Keep changes small and code-complete.
 - Write failing/reproducing tests first for bugs and behavior changes where practical.
